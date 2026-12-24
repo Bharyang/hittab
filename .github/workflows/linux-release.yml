@@ -10,9 +10,14 @@ on:
         description: "Version to build, such as 1.0.0"
         required: true
         type: string
+      app_run:
+        description: "Repackage the app compiled by this run id, when only the packaging changed"
+        required: false
+        type: string
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: linux-release-${{ inputs.version }}
@@ -24,6 +29,7 @@ env:
 
 jobs:
   server:
+    if: ${{ inputs.app_run == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +61,7 @@ jobs:
           retention-days: 3
 
   desktop:
+    if: ${{ inputs.app_run == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -98,6 +105,7 @@ jobs:
 
   package:
     needs: [server, desktop]
+    if: ${{ !cancelled() && !failure() }}
     strategy:
       fail-fast: false
       matrix:
@@ -117,10 +125,14 @@ jobs:
         with:
           name: app-${{ matrix.arch }}
           path: ${{ runner.temp }}/app
+          run-id: ${{ inputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           name: server-${{ matrix.arch }}
           path: ${{ runner.temp }}/server
+          run-id: ${{ inputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Build the packages
         working-directory: packages/desktop
         env:
@@ -152,7 +164,7 @@ jobs:
       - name: Install and start each package
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
-          sudo apt-get install -y --no-install-recommends xvfb xauth imagemagick mesa-vulkan-drivers xdg-utils desktop-file-utils
+          sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils imagemagick mesa-vulkan-drivers xdg-utils desktop-file-utils
           sudo apt-get install -y "$RUNNER_TEMP"/out/*.deb
           hittab --version
           /usr/share/hittab/hittab-cli --version | grep -F "$HITTAB_VERSION"
@@ -162,6 +174,7 @@ jobs:
             name=$1; shift
             xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
               shot=$1; shift
+              for _ in $(seq 30); do xdpyinfo >/dev/null 2>&1 && break; sleep 1; done
               "$@" & app=$!
               sleep 30
               import -window root "$shot"
