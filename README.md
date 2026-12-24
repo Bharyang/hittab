@@ -1,8 +1,5 @@
 <p align="center">
-  <picture>
-    <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-    <img src=".github/assets/logo-ornate-light.svg" alt="HitTab, open source AI coding agent">
-  </picture>
+  <img src=".github/assets/hittab-icon.png" width="112" height="112" alt="HitTab logo">
 </p>
 
 <h1 align="center">HitTab: open source alternative to Claude Code, Codex and OpenCode</h1>
