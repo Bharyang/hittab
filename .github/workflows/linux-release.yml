@@ -1,0 +1,181 @@
+name: linux-release
+
+# Builds the Linux desktop app with its bundled local server for x64 and arm64, installs and starts each package on a
+# clean machine, then keeps the packages as run artifacts. A person tests them and adds them to the GitHub release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, such as 1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-release-${{ inputs.version }}
+  cancel-in-progress: true
+
+env:
+  HITTAB_VERSION: ${{ inputs.version }}
+  HITTAB_CHANNEL: latest
+
+jobs:
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, target: linux-x64-baseline }
+          - { arch: arm64, target: linux-arm64 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          bun-version: 1.4.4
+          cache: "false"
+      - name: Build the local server
+        working-directory: packages/cli
+        env:
+          HITTAB_TARGET: ${{ matrix.target }}
+          HITTAB_RELEASE_NOTES: "The first HitTab release for Linux."
+          GH_TOKEN: ${{ github.token }}
+        run: bun run build --skip-web-ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.arch }}
+          path: packages/cli/dist/cli-${{ matrix.target }}/bin/hittab
+          if-no-files-found: error
+          retention-days: 3
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    env:
+      CARGO_INCREMENTAL: "0"
+      HITTAB_RUNE_VERSION: ${{ inputs.version }}
+      HITTAB_RUNE_BUILD_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev rpm squashfs-tools
+          bash packages/desktop/scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode desktop
+      - name: Install Rust and stamp the version
+        working-directory: packages/desktop
+        run: |
+          rustup toolchain install
+          apps/desktop/scripts/set-crate-version.sh "$PWD" "$HITTAB_RUNE_VERSION"
+      - name: Build the app
+        working-directory: packages/desktop
+        run: cargo build --locked -p hittab-desktop --profile release-thin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.arch }}
+          path: |
+            packages/desktop/target/release-thin/hittab-desktop
+            packages/desktop/target/release-thin/i18n
+          if-no-files-found: error
+          retention-days: 3
+
+  package:
+    needs: [server, desktop]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04, deb: amd64, rpm: x86_64 }
+          - { arch: arm64, runner: ubuntu-24.04-arm, deb: arm64, rpm: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      HITTAB_RUNE_VERSION: ${{ inputs.version }}
+      HITTAB_RUNE_BUILD_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-${{ matrix.arch }}
+          path: ${{ runner.temp }}/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-${{ matrix.arch }}
+          path: ${{ runner.temp }}/server
+      - name: Build the packages
+        working-directory: packages/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HITTAB_RUNE_MAX_GLIBC: "2.31"
+          HITTAB_LINUX_REQUIRE_ZST: "1"
+          HITTAB_RUNE_CLI_BIN: ${{ runner.temp }}/server/hittab
+          ARCH: ${{ matrix.arch }}
+          DEB: ${{ matrix.deb }}
+          RPM: ${{ matrix.rpm }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils zstd rpm squashfs-tools libfontconfig1 libxkbcommon0 libasound2t64
+          chmod +x "$RUNNER_TEMP/app/hittab-desktop" "$RUNNER_TEMP/server/hittab"
+          bash apps/desktop/scripts/package-linux.sh "$RUNNER_TEMP/app/hittab-desktop" "$RUNNER_TEMP/raw"
+          mkdir -p "$RUNNER_TEMP/out"
+          stem="$RUNNER_TEMP/raw/HitTab-Rune-$HITTAB_VERSION-linux-$ARCH"
+          mv "$stem.AppImage" "$RUNNER_TEMP/out/HitTab-$ARCH.AppImage"
+          mv "$stem.deb" "$RUNNER_TEMP/out/HitTab-$DEB.deb"
+          mv "$stem.rpm" "$RUNNER_TEMP/out/HitTab-$RPM.rpm"
+      # Before the test, so a failed start still leaves packages to look into.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Install and start each package
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          sudo apt-get install -y --no-install-recommends xvfb xauth imagemagick mesa-vulkan-drivers xdg-utils desktop-file-utils
+          sudo apt-get install -y "$RUNNER_TEMP"/out/*.deb
+          hittab --version
+          /usr/share/hittab/hittab-cli --version | grep -F "$HITTAB_VERSION"
+          [ "$(xdg-mime query default x-scheme-handler/hittab)" = com.hittab.desktop.desktop ]
+          chmod +x "$RUNNER_TEMP"/out/*.AppImage
+          start() {
+            name=$1; shift
+            xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
+              shot=$1; shift
+              "$@" & app=$!
+              sleep 30
+              import -window root "$shot"
+              kill -0 "$app" || { echo "the app closed by itself"; exit 1; }
+              kill "$app"; wait "$app" || true' _ "$RUNNER_TEMP/shots/$name.png" "$@"
+            pkill -f hittab-cli || true
+          }
+          start deb hittab
+          start appimage "$RUNNER_TEMP"/out/*.AppImage --appimage-extract-and-run
+          docker run --rm -v "$RUNNER_TEMP/out:/out:ro" fedora:42 bash -c \
+            'dnf install -y -q /out/*.rpm && hittab --version && /usr/share/hittab/hittab-cli --version'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.arch }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
