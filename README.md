@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe"><b>Download for Windows</b></a> ·
+  <a href="#download"><b>Download for Linux</b></a> ·
   <a href="https://hittab.com">Website</a> ·
   <a href="#how-hittab-compares">Compare</a> ·
   <a href="#questions">Questions</a> ·
@@ -27,8 +28,13 @@ everything it changed.
 | System | Status |
 | --- | --- |
 | Windows 10 and 11 (64-bit) | [Download the .exe](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe) |
+| Ubuntu, Debian and Mint | [Download the .deb](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-amd64.deb) · ARM: [.deb](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.deb) |
+| Fedora | [Download the .rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x86_64.rpm) · ARM: [.rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-aarch64.rpm) |
+| Other Linux | [Download the AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x64.AppImage) · ARM: [AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.AppImage) |
 | macOS | Coming soon |
-| Linux | Coming soon |
+
+On Ubuntu or Debian, open the `.deb`, or run `sudo apt install ./HitTab-amd64.deb` in your downloads folder. For the
+AppImage, allow it to run as a program in its file properties, then open it.
 
 The Windows app isn't code-signed yet, so Windows warns about an unknown publisher. Choose **More info**, then
 **Run anyway**. PCs with Smart App Control turned on block unsigned apps; please wait for the signed version there.

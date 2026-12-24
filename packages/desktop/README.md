@@ -31,8 +31,10 @@ No Electron, no DOM, no Chromium at startup.
 | System | Status |
 | --- | --- |
 | Windows 10 and 11 (64-bit) | [Download the .exe](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe) |
+| Ubuntu, Debian and Mint | [Download the .deb](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-amd64.deb) · ARM: [.deb](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.deb) |
+| Fedora | [Download the .rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x86_64.rpm) · ARM: [.rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-aarch64.rpm) |
+| Other Linux | [Download the AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x64.AppImage) · ARM: [AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.AppImage) |
 | macOS | Coming soon |
-| Linux | Coming soon |
 
 ## What's inside
 
