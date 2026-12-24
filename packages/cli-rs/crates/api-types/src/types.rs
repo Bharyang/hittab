@@ -14041,24 +14041,6 @@ pub struct ExperimentalUsageSupportOutput {
     pub data: UsageLimitsCardPage,
 }
 
-/// Input of `Client::experimental_usage_link`.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct ExperimentalUsageLinkInput {
-    pub location: Option<LocationQueryInput>,
-    pub code: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub struct UsageLimitsLink {
-    pub email: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
-pub struct ExperimentalUsageLinkOutput {
-    pub location: LocationPublicRef,
-    pub data: UsageLimitsLink,
-}
-
 /// Input of `Client::experimental_flag_get`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ExperimentalFlagGetInput {

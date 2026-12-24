@@ -11,8 +11,8 @@
 //!   session opens, the app coming forward, also when the click started it.
 //! - `console/authorized?window=<id>` is the HitTab Console's return link after a sign-in:
 //!   the window that started it comes forward (Desktop's `consoleReturnWindow`).
-//! - `console/sign-in?code=<code>` is the website's "Open HitTab" button: the account window asks
-//!   before signing in with its one-time code (`crate::account`).
+//! - `console/sign-in` is the website's "Open HitTab" button: the app signs in through the browser,
+//!   as whoever is signed in there (`crate::account`).
 //! - `session/<id>` (`hittab#64180`, `packages/app/src/shell/deep-links/{machine.ts,deep-links.tsx}`)
 //!   opens the session from the app's own server, or the first other listed server that has it,
 //!   without asking for folder confirmation.
@@ -312,9 +312,9 @@ pub fn open(s: &mut App, url: &str, tx: &mut Tx) {
         }
         return;
     }
-    if let Some(code) = console_sign_in(url, scheme) {
+    if console_sign_in(url, scheme) {
         rune_notify::bring_to_front();
-        crate::account::open_link(s, code, tx);
+        crate::account::dispatch(s, crate::account::Event::Browser, tx);
         return;
     }
     if let Some(jump) = jump(url, scheme) {

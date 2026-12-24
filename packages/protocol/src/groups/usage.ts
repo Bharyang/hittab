@@ -88,23 +88,6 @@ export const UsageGroup = HttpApiGroup.make("server.usage")
         }),
       ),
   )
-  .add(
-    HttpApiEndpoint.post("usage.link", "/api/experimental/usage/link", {
-      query: LocationQuery,
-      payload: UsageLimits.LinkInput,
-      success: Location.response(UsageLimits.Link),
-      error: ServiceUnavailableError,
-    })
-      .annotateMerge(locationQueryOpenApi)
-      .annotateMerge(
-        OpenApi.annotations({
-          identifier: "experimental.usage.link",
-          summary: "Check a sign-in link",
-          description:
-            "Return whose account the HitTab website's one-time sign-in code belongs to, without using the code up. Experimental: may change without compatibility guarantees.",
-        }),
-      ),
-  )
   .annotateMerge(
     OpenApi.annotations({
       title: "usage",

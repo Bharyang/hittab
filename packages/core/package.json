@@ -80,6 +80,10 @@
       "node": "./src/effect/websocket-constructor/websocket-constructor.node.ts",
       "default": "./src/effect/websocket-constructor/websocket-constructor.node.ts"
     },
+    "#computer-host": {
+      "bun": "./src/computer/host.bun.ts",
+      "default": "./src/computer/host.ts"
+    },
     "#config-host": {
       "bun": "./src/config/host.bun.ts",
       "default": "./src/config/host.ts"

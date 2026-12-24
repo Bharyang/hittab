@@ -24,6 +24,7 @@ import { Flag } from "../../flag.js"
 import { InstructionDiscovery } from "../../instruction-discovery.js"
 import { Integration } from "../../integration.js"
 import { IntegrationConnection } from "../../integration/connection.js"
+import { OauthLoopback } from "../../oauth/loopback.js"
 import { Provider } from "../../provider.js"
 import { AbsolutePath } from "../../schema.js"
 import { SharedCache } from "../../shared-cache.js"
@@ -122,8 +123,9 @@ function oauth(http: HttpClient.HttpClient) {
         { key: "email", type: "string", hidden: true },
         { key: "password", type: "string", hidden: true },
         { key: "create", type: "boolean", hidden: true },
-        // The one-time code of the website's "Open HitTab" button.
-        { key: "link", type: "string", hidden: true },
+        // Whoever is signed in on the website in this computer's browser is signed in here, with nothing to type. Only
+        // works when the browser and this server share a computer; without it the browser asks to approve a code.
+        { key: "browser", type: "boolean", hidden: true },
       ],
     },
     authorize: (answer) =>
@@ -137,9 +139,22 @@ function oauth(http: HttpClient.HttpClient) {
           })
           return { mode: "auto" as const, url: server, instructions: "", callback: Effect.succeed(signedIn) }
         }
-        if (typeof answer.link === "string") {
-          const signedIn = yield* enter(http, server, { link: answer.link })
-          return { mode: "auto" as const, url: server, instructions: "", callback: Effect.succeed(signedIn) }
+        if (answer.browser === true) {
+          const flow = yield* OauthLoopback.codeFlow({ provider: "HitTab", ignoreStateMismatch: true })
+          const url = new URL(`${server}/app`)
+          url.search = new URLSearchParams({
+            port: String(flow.port),
+            state: flow.state,
+            challenge: flow.challenge,
+          }).toString()
+          return {
+            mode: "auto" as const,
+            url: url.href,
+            instructions: "",
+            // Someone new makes their account on the way.
+            expiresAt: (yield* Clock.currentTimeMillis) + Duration.toMillis(Duration.minutes(30)),
+            callback: flow.callback(({ code }) => enter(http, server, { code, verifier: flow.verifier })),
+          }
         }
         const device = yield* post(
           http,
@@ -215,7 +230,8 @@ function oauth(http: HttpClient.HttpClient) {
         ),
     // Someone's own workspace is called "Default", which names nobody.
     label: (credential) => {
-      const named = credential.metadata?.orgName === "Default" ? credential.metadata.email : credential.metadata?.orgName
+      const named =
+        credential.metadata?.orgName === "Default" ? credential.metadata.email : credential.metadata?.orgName
       return typeof named === "string" ? named : undefined
     },
   } satisfies IntegrationOAuthMethodRegistration
@@ -593,9 +609,7 @@ export const HittabPlugin = define<
     yield* refreshRequests.register(
       "hittab",
       Effect.suspend(() =>
-        snapshot.remote?.providers?.["hittab-go"] === undefined
-          ? refreshGoActive().pipe(Effect.asVoid)
-          : Effect.void,
+        snapshot.remote?.providers?.["hittab-go"] === undefined ? refreshGoActive().pipe(Effect.asVoid) : Effect.void,
       ),
     )
 
@@ -642,9 +656,7 @@ export const HittabPlugin = define<
     // providers hosted elsewhere, and those never receive them.
     const describe = Effect.fnUntraced(function* (event: SessionModelRequest) {
       if (!snapshot.server || !event.baseURL || origin(event.baseURL) !== snapshot.server) return
-      const session = yield* ctx.session
-        .get({ sessionID: event.sessionID })
-        .pipe(Effect.orElseSucceed(() => undefined))
+      const session = yield* ctx.session.get({ sessionID: event.sessionID }).pipe(Effect.orElseSucceed(() => undefined))
       const project = path.basename(ctx.location.project.directory) || path.basename(ctx.location.directory)
       if (project) event.headers["x-hittab-project-name"] = encodeURIComponent(project.slice(0, 200))
       if (session?.title) event.headers["x-hittab-session-title"] = encodeURIComponent(session.title.slice(0, 200))
@@ -890,21 +902,26 @@ function normalizeServer(input: unknown) {
       if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("expected HTTP(S)")
       return `${url.origin}${url.pathname.replace(/\/+$/, "")}`
     },
-    catch: (cause) =>
-      new Error(`Invalid HitTab server URL: ${cause instanceof Error ? cause.message : String(cause)}`),
+    catch: (cause) => new Error(`Invalid HitTab server URL: ${cause instanceof Error ? cause.message : String(cause)}`),
   })
 }
 
-/** Signs in without the browser: with an email and password, making the account first if asked, or a website's code. */
+/** Signs in without a code to approve: with an email and password, making the account first if asked, or with the code the browser brought back. */
 function enter(
   http: HttpClient.HttpClient,
   server: string,
-  input: { readonly email: string; readonly password: string; readonly create: boolean } | { readonly link: string },
+  input:
+    | { readonly email: string; readonly password: string; readonly create: boolean }
+    | { readonly code: string; readonly verifier: string },
 ) {
   return Effect.gen(function* () {
     const response =
-      "link" in input
-        ? yield* send(http, `${server}/auth/account/link`, { client_id: clientID, code: input.link })
+      "code" in input
+        ? yield* send(http, `${server}/auth/account/link`, {
+            client_id: clientID,
+            code: input.code,
+            code_verifier: input.verifier,
+          })
         : yield* send(http, `${server}/auth/account/${input.create ? "sign-up" : "sign-in"}`, {
             client_id: clientID,
             email: input.email,
@@ -922,7 +939,9 @@ function enter(
     Effect.timeout("30 seconds"),
     // The request holds the password, so nothing but the reason leaves here.
     Effect.mapError((error) =>
-      error instanceof Error && !("_tag" in error) ? error : new Error("HitTab couldn't be reached. Try again in a minute."),
+      error instanceof Error && !("_tag" in error)
+        ? error
+        : new Error("HitTab couldn't be reached. Try again in a minute."),
     ),
   )
 }

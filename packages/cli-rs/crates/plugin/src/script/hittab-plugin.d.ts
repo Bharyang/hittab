@@ -4548,10 +4548,6 @@ declare module "hittab:plugin" {
     budgets: UsageLimitsBudget[]
   }
 
-  export type UsageLimitsLink = {
-    email: string
-  }
-
   export type UsageLimitsMeter = {
     percent: number
     limited: boolean
@@ -5607,13 +5603,6 @@ declare module "hittab:plugin" {
         }) => Promise<{
           location: LocationPublicRef
           data: UsageLimitsInfo | null
-        }>
-        link: (input: {
-          location?: { directory?: string }
-          code: string
-        }) => Promise<{
-          location: LocationPublicRef
-          data: UsageLimitsLink
         }>
         purchase: (input: {
           location?: { directory?: string }

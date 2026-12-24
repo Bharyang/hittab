@@ -371,10 +371,6 @@ impl App {
         }
         split::open_connect(self, provider, from_settings, false, tx);
     }
-    /// HitTab's sign-in through the browser, for people whose account form can't be used.
-    pub(crate) fn open_connect_browser(&mut self, tx: &mut Tx) {
-        split::open_connect(self, Some(crate::account::HITTAB), false, false, tx);
-    }
     /// Opens `provider` at its accounts step when it has accounts (`DialogConnectProvider` `accounts: true`, `hittab#66848`).
     pub fn open_connect_accounts(&mut self, provider: &str, from_settings: bool, tx: &mut Tx) {
         split::open_connect(self, Some(provider), from_settings, true, tx);

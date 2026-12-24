@@ -135,15 +135,6 @@ export const SupportInput = Schema.Struct({
   public: Schema.Boolean,
 }).annotate({ identifier: "UsageLimits.SupportInput" })
 
-export interface LinkInput extends Schema.Schema.Type<typeof LinkInput> {}
-export const LinkInput = Schema.Struct({ code: Schema.NonEmptyString }).annotate({ identifier: "UsageLimits.LinkInput" })
-
-export interface Link extends Schema.Schema.Type<typeof Link> {}
-export const Link = Schema.Struct({
-  /** Whose account the website's one-time code signs in to. */
-  email: Schema.String,
-}).annotate({ identifier: "UsageLimits.Link" })
-
 export interface CardPage extends Schema.Schema.Type<typeof CardPage> {}
 export const CardPage = Schema.Struct({
   /** The card company's page where the card is typed in. */

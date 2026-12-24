@@ -87,7 +87,13 @@ impl Client {
     endpoint!(" `POST /api/experimental/generate/video` (`video.create`)", experimental_generate_video_create, experimental_generate_video_create_call, data, ExperimentalGenerateVideoCreateOutput, input: ExperimentalGenerateVideoCreateInput);
     endpoint!(" `GET /api/experimental/generate/video/:id` (`video.get`)", experimental_generate_video_get, experimental_generate_video_get_call, data, ExperimentalGenerateVideoGetOutput, input: ExperimentalGenerateVideoGetInput);
     endpoint!(" `POST /api/experimental/generate/decisions` (`decisions`)", experimental_generate_decisions, experimental_generate_decisions_call, data, ExperimentalGenerateDecisionsOutput, input: ExperimentalGenerateDecisionsInput);
-    endpoint!(" `GET /api/experimental/voice/models` (`models`)", experimental_voice_models, experimental_voice_models_call, data, ExperimentalVoiceModelsOutput);
+    endpoint!(
+        " `GET /api/experimental/voice/models` (`models`)",
+        experimental_voice_models,
+        experimental_voice_models_call,
+        data,
+        ExperimentalVoiceModelsOutput
+    );
     endpoint!(" `POST /api/experimental/voice/session` (`session`)", experimental_voice_session, experimental_voice_session_call, data, ExperimentalVoiceSessionOutput, input: ExperimentalVoiceSessionInput);
     endpoint!(" `GET /api/provider` (`list`)", provider_list, provider_list_call, json, ProviderListOutput, input: ProviderListInput);
     endpoint!(" `GET /api/provider/:providerID` (`get`)", provider_get, provider_get_call, json, ProviderGetOutput, input: ProviderGetInput);
@@ -148,8 +154,20 @@ impl Client {
     endpoint!(" `GET /api/experimental/session/:sessionID/terminal/read` (`persistentPty.read`)", experimental_persistent_pty_read, experimental_persistent_pty_read_call, data, ExperimentalPersistentPtyReadOutput, input: ExperimentalPersistentPtyReadInput);
     endpoint!(" `GET /api/experimental/session/:sessionID/terminal` (`persistentPty.list`)", experimental_persistent_pty_list, experimental_persistent_pty_list_call, data, ExperimentalPersistentPtyListOutput, input: ExperimentalPersistentPtyListInput);
     endpoint!(" `POST /api/experimental/session/:sessionID/terminal` (`persistentPty.create`)", experimental_persistent_pty_create, experimental_persistent_pty_create_call, data, ExperimentalPersistentPtyCreateOutput, input: ExperimentalPersistentPtyCreateInput);
-    endpoint!(" `POST /api/experimental/persistent-pty/shutdown` (`persistentPty.shutdown`)", experimental_persistent_pty_shutdown, experimental_persistent_pty_shutdown_call, empty, ());
-    endpoint!(" `POST /api/experimental/persistent-pty/handoff` (`persistentPty.handoff`)", experimental_persistent_pty_handoff, experimental_persistent_pty_handoff_call, json, ExperimentalPersistentPtyHandoffOutput);
+    endpoint!(
+        " `POST /api/experimental/persistent-pty/shutdown` (`persistentPty.shutdown`)",
+        experimental_persistent_pty_shutdown,
+        experimental_persistent_pty_shutdown_call,
+        empty,
+        ()
+    );
+    endpoint!(
+        " `POST /api/experimental/persistent-pty/handoff` (`persistentPty.handoff`)",
+        experimental_persistent_pty_handoff,
+        experimental_persistent_pty_handoff_call,
+        json,
+        ExperimentalPersistentPtyHandoffOutput
+    );
     endpoint!(" `GET /api/experimental/persistent-pty/:ptyID` (`persistentPty.get`)", experimental_persistent_pty_get, experimental_persistent_pty_get_call, data, ExperimentalPersistentPtyGetOutput, input: ExperimentalPersistentPtyGetInput);
     endpoint!(" `PUT /api/experimental/persistent-pty/:ptyID` (`persistentPty.update`)", experimental_persistent_pty_update, experimental_persistent_pty_update_call, data, ExperimentalPersistentPtyUpdateOutput, input: ExperimentalPersistentPtyUpdateInput);
     endpoint!(" `GET /api/experimental/persistent-pty/:ptyID/snapshot` (`persistentPty.snapshot`)", experimental_persistent_pty_snapshot, experimental_persistent_pty_snapshot_call, data, ExperimentalPersistentPtySnapshotOutput, input: ExperimentalPersistentPtySnapshotInput);
@@ -162,7 +180,13 @@ impl Client {
     endpoint!(" `GET /api/experimental/blob/:blobID/content` (`blob.content`)", experimental_blob_content, experimental_blob_content_call, binary, bytes::Bytes, input: ExperimentalBlobContentInput);
     endpoint!(" `PATCH /api/experimental/blob/:blobID` (`blob.update`)", experimental_blob_update, experimental_blob_update_call, data, ExperimentalBlobUpdateOutput, input: ExperimentalBlobUpdateInput);
     endpoint!(" `DELETE /api/experimental/blob/:blobID` (`blob.remove`)", experimental_blob_remove, experimental_blob_remove_call, empty, (), input: ExperimentalBlobRemoveInput);
-    endpoint!(" `GET /api/experimental/browser/tunnel` (`browser.tunnel`)", experimental_browser_tunnel, experimental_browser_tunnel_call, json, ExperimentalBrowserTunnelOutput);
+    endpoint!(
+        " `GET /api/experimental/browser/tunnel` (`browser.tunnel`)",
+        experimental_browser_tunnel,
+        experimental_browser_tunnel_call,
+        json,
+        ExperimentalBrowserTunnelOutput
+    );
     endpoint!(" `POST /api/experimental/automation` (`automation.create`)", experimental_automation_create, experimental_automation_create_call, data, ExperimentalAutomationCreateOutput, input: ExperimentalAutomationCreateInput);
     endpoint!(" `GET /api/experimental/automation` (`automation.list`)", experimental_automation_list, experimental_automation_list_call, data, ExperimentalAutomationListOutput, input: ExperimentalAutomationListInput);
     endpoint!(" `GET /api/experimental/automation/:automationID` (`automation.get`)", experimental_automation_get, experimental_automation_get_call, data, ExperimentalAutomationGetOutput, input: ExperimentalAutomationGetInput);
@@ -180,14 +204,26 @@ impl Client {
     endpoint!(" `GET /api/experimental/artifacts/:artifactID/view/*` (`artifacts.view`)", experimental_artifacts_view, experimental_artifacts_view_call, binary, bytes::Bytes, input: ExperimentalArtifactsViewInput);
     endpoint!(" `GET /api/experimental/job` (`job.list`)", experimental_job_list, experimental_job_list_call, data, ExperimentalJobListOutput, input: ExperimentalJobListInput);
     endpoint!(" `POST /api/experimental/job/:id/cancel` (`job.cancel`)", experimental_job_cancel, experimental_job_cancel_call, empty, (), input: ExperimentalJobCancelInput);
-    endpoint!(" `GET /api/experimental/machine` (`machine.list`)", experimental_machine_list, experimental_machine_list_call, data, ExperimentalMachineListOutput);
+    endpoint!(
+        " `GET /api/experimental/machine` (`machine.list`)",
+        experimental_machine_list,
+        experimental_machine_list_call,
+        data,
+        ExperimentalMachineListOutput
+    );
     endpoint!(" `POST /api/experimental/machine` (`machine.add`)", experimental_machine_add, experimental_machine_add_call, data, ExperimentalMachineAddOutput, input: ExperimentalMachineAddInput);
     endpoint!(" `DELETE /api/experimental/machine/:name` (`machine.remove`)", experimental_machine_remove, experimental_machine_remove_call, empty, (), input: ExperimentalMachineRemoveInput);
     endpoint!(" `POST /api/experimental/machine/:name/update` (`machine.update`)", experimental_machine_update, experimental_machine_update_call, data, ExperimentalMachineUpdateOutput, input: ExperimentalMachineUpdateInput);
     endpoint!(" `POST /api/experimental/machine/file/ticket` (`machine.file.ticket`)", experimental_machine_file_ticket, experimental_machine_file_ticket_call, data, ExperimentalMachineFileTicketOutput, input: ExperimentalMachineFileTicketInput);
     endpoint!(" `GET /api/experimental/machine/file/read` (`machine.file.read`)", experimental_machine_file_read, experimental_machine_file_read_call, binary, bytes::Bytes, input: ExperimentalMachineFileReadInput);
     endpoint!(" `GET /api/experimental/machine/file/list` (`machine.file.list`)", experimental_machine_file_list, experimental_machine_file_list_call, data, ExperimentalMachineFileListOutput, input: ExperimentalMachineFileListInput);
-    endpoint!(" `GET /api/experimental/push` (`push.get`)", experimental_push_get, experimental_push_get_call, data, ExperimentalPushGetOutput);
+    endpoint!(
+        " `GET /api/experimental/push` (`push.get`)",
+        experimental_push_get,
+        experimental_push_get_call,
+        data,
+        ExperimentalPushGetOutput
+    );
     endpoint!(" `PUT /api/experimental/push/device/:deviceID` (`push.device.register`)", experimental_push_device_register, experimental_push_device_register_call, data, ExperimentalPushDeviceRegisterOutput, input: ExperimentalPushDeviceRegisterInput);
     endpoint!(" `DELETE /api/experimental/push/device/:deviceID` (`push.device.remove`)", experimental_push_device_remove, experimental_push_device_remove_call, empty, (), input: ExperimentalPushDeviceRemoveInput);
     endpoint!(" `PATCH /api/experimental/push/device/:deviceID` (`push.device.update`)", experimental_push_device_update, experimental_push_device_update_call, data, ExperimentalPushDeviceUpdateOutput, input: ExperimentalPushDeviceUpdateInput);
@@ -200,8 +236,20 @@ impl Client {
     endpoint!(" `POST /api/experimental/space/sync` (`space.sync`)", experimental_space_sync, experimental_space_sync_call, json, ExperimentalSpaceSyncOutput, input: ExperimentalSpaceSyncInput);
     endpoint!(" `POST /api/experimental/space/subscribe` (`space.subscribe`)", experimental_space_subscribe, experimental_space_subscribe_call, empty, (), input: ExperimentalSpaceSubscribeInput);
     endpoint!(" `POST /api/experimental/space/unsubscribe` (`space.unsubscribe`)", experimental_space_unsubscribe, experimental_space_unsubscribe_call, empty, (), input: ExperimentalSpaceUnsubscribeInput);
-    endpoint!(" `POST /api/experimental/space/reset` (`space.reset`)", experimental_space_reset, experimental_space_reset_call, empty, ());
-    endpoint!(" `POST /api/experimental/location/scratch` (`location.scratch`)", experimental_location_scratch, experimental_location_scratch_call, json, ExperimentalLocationScratchOutput);
+    endpoint!(
+        " `POST /api/experimental/space/reset` (`space.reset`)",
+        experimental_space_reset,
+        experimental_space_reset_call,
+        empty,
+        ()
+    );
+    endpoint!(
+        " `POST /api/experimental/location/scratch` (`location.scratch`)",
+        experimental_location_scratch,
+        experimental_location_scratch_call,
+        json,
+        ExperimentalLocationScratchOutput
+    );
     endpoint!(" `GET /api/shell` (`list`)", shell_list, shell_list_call, json, ShellListOutput, input: ShellListInput);
     endpoint!(" `POST /api/shell` (`create`)", shell_create, shell_create_call, json, ShellCreateOutput, input: ShellCreateInput);
     endpoint!(" `GET /api/shell/:id` (`get`)", shell_get, shell_get_call, json, ShellGetOutput, input: ShellGetInput);
@@ -219,9 +267,21 @@ impl Client {
     endpoint!(" `GET /api/vcs/branch` (`branch.list`)", vcs_branch_list, vcs_branch_list_call, json, VcsBranchListOutput, input: VcsBranchListInput);
     endpoint!(" `GET /api/vcs/diff` (`diff`)", vcs_diff, vcs_diff_call, json, VcsDiffOutput, input: VcsDiffInput);
     endpoint!(" `POST /api/debug/heap-dump` (`heapDump`)", debug_heap_dump, debug_heap_dump_call, json, DebugHeapDumpOutput, input: DebugHeapDumpInput);
-    endpoint!(" `GET /api/debug/location` (`location.list`)", debug_location_list, debug_location_list_call, json, DebugLocationListOutput);
+    endpoint!(
+        " `GET /api/debug/location` (`location.list`)",
+        debug_location_list,
+        debug_location_list_call,
+        json,
+        DebugLocationListOutput
+    );
     endpoint!(" `DELETE /api/debug/location` (`location.evict`)", debug_location_evict, debug_location_evict_call, empty, (), input: DebugLocationEvictInput);
-    endpoint!(" `GET /api/experimental/migration/v1` (`v1.status`)", experimental_migration_v1_status, experimental_migration_v1_status_call, json, ExperimentalMigrationV1StatusOutput);
+    endpoint!(
+        " `GET /api/experimental/migration/v1` (`v1.status`)",
+        experimental_migration_v1_status,
+        experimental_migration_v1_status_call,
+        json,
+        ExperimentalMigrationV1StatusOutput
+    );
     endpoint!(" `GET /api/websearch/provider` (`providers`)", websearch_providers, websearch_providers_call, json, WebsearchProvidersOutput, input: WebsearchProvidersInput);
     endpoint!(" `POST /api/websearch` (`query`)", websearch_query, websearch_query_call, json, WebsearchQueryOutput, input: WebsearchQueryInput);
     endpoint!(" `GET /api/experimental/usage/limits` (`limits`)", experimental_usage_limits, experimental_usage_limits_call, json, ExperimentalUsageLimitsOutput, input: ExperimentalUsageLimitsInput);
@@ -229,7 +289,6 @@ impl Client {
     endpoint!(" `GET /api/experimental/usage/welcome` (`welcome`)", experimental_usage_welcome, experimental_usage_welcome_call, json, ExperimentalUsageWelcomeOutput, input: ExperimentalUsageWelcomeInput);
     endpoint!(" `POST /api/experimental/usage/card` (`card`)", experimental_usage_card, experimental_usage_card_call, json, ExperimentalUsageCardOutput, input: ExperimentalUsageCardInput);
     endpoint!(" `POST /api/experimental/usage/support` (`support`)", experimental_usage_support, experimental_usage_support_call, json, ExperimentalUsageSupportOutput, input: ExperimentalUsageSupportInput);
-    endpoint!(" `POST /api/experimental/usage/link` (`link`)", experimental_usage_link, experimental_usage_link_call, json, ExperimentalUsageLinkOutput, input: ExperimentalUsageLinkInput);
     endpoint!(" `GET /api/experimental/flag` (`get`)", experimental_flag_get, experimental_flag_get_call, json, ExperimentalFlagGetOutput, input: ExperimentalFlagGetInput);
     endpoint!(" `GET /api/config` (`get`)", config_get, config_get_call, json, ConfigGetOutput, input: ConfigGetInput);
     endpoint!(" `GET /api/config/shell` (`shells`)", config_shells, config_shells_call, json, ConfigShellsOutput);

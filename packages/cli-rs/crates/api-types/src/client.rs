@@ -2577,18 +2577,6 @@ pub fn experimental_usage_support(input: &ExperimentalUsageSupportInput) -> Call
     call
 }
 
-/// `POST /api/experimental/usage/link` (`link`)
-pub fn experimental_usage_link(input: &ExperimentalUsageLinkInput) -> Call<ExperimentalUsageLinkOutput> {
-    let mut call =
-        Call::new("POST", "/api/experimental/usage/link".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
-    call.object();
-    if let Some(value) = &input.location {
-        call.query("location", value);
-    }
-    call.field("code", &input.code);
-    call
-}
-
 /// `GET /api/experimental/flag` (`get`)
 pub fn experimental_flag_get(input: &ExperimentalFlagGetInput) -> Call<ExperimentalFlagGetOutput> {
     let mut call = Call::new("GET", "/api/experimental/flag".to_owned(), Reply::Json, 200, &[400, 401, 404]);
@@ -3955,13 +3943,6 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 cents: field(input, "cents")?,
                 name: field(input, "name")?,
                 public: field(input, "public")?,
-            })
-            .cast())
-        })()),
-        "experimental.usage.link" => Some((|| {
-            Ok(experimental_usage_link(&ExperimentalUsageLinkInput {
-                location: field(input, "location")?,
-                code: field(input, "code")?,
             })
             .cast())
         })()),

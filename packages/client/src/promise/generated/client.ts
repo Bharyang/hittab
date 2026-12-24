@@ -402,8 +402,6 @@ import type {
   ExperimentalUsageCardOutput,
   ExperimentalUsageSupportInput,
   ExperimentalUsageSupportOutput,
-  ExperimentalUsageLinkInput,
-  ExperimentalUsageLinkOutput,
   ExperimentalFlagGetInput,
   ExperimentalFlagGetOutput,
   ConfigGetInput,
@@ -2451,19 +2449,6 @@ export function make(options: ClientOptions) {
               path: `/api/experimental/usage/support`,
               query: { location: input["location"] },
               body: { cents: input["cents"], name: input["name"], public: input["public"] },
-              successStatus: 200,
-              declaredStatuses: [400, 401, 404, 503],
-              empty: false,
-            },
-            requestOptions,
-          ),
-        link: (input: ExperimentalUsageLinkInput, requestOptions?: RequestOptions) =>
-          request<ExperimentalUsageLinkOutput>(
-            {
-              method: "POST",
-              path: `/api/experimental/usage/link`,
-              query: { location: input["location"] },
-              body: { code: input["code"] },
               successStatus: 200,
               declaredStatuses: [400, 401, 404, 503],
               empty: false,

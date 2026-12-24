@@ -398,8 +398,6 @@ import type {
   ExperimentalUsageCardOutput,
   ExperimentalUsageSupportInput,
   ExperimentalUsageSupportOutput,
-  ExperimentalUsageLinkInput,
-  ExperimentalUsageLinkOutput,
   ExperimentalFlagGetInput,
   ExperimentalFlagGetOutput,
   ConfigGetInput,
@@ -2514,20 +2512,12 @@ const EndpointExperimentalUsageSupport = (raw: RawClient["server.usage"]) => (in
     }).pipe(Effect.mapError(mapClientError)),
   )
 
-const EndpointExperimentalUsageLink = (raw: RawClient["server.usage"]) => (input: ExperimentalUsageLinkInput) =>
-  preserveEffect<ExperimentalUsageLinkOutput>()(
-    raw["usage.link"]({ query: { location: input["location"] }, payload: { code: input["code"] } }).pipe(
-      Effect.mapError(mapClientError),
-    ),
-  )
-
 const adaptGroupExperimentalUsage = (raw: RawClient["server.usage"]) => ({
   limits: EndpointExperimentalUsageLimits(raw),
   purchase: EndpointExperimentalUsagePurchase(raw),
   welcome: EndpointExperimentalUsageWelcome(raw),
   card: EndpointExperimentalUsageCard(raw),
   support: EndpointExperimentalUsageSupport(raw),
-  link: EndpointExperimentalUsageLink(raw),
 })
 
 const EndpointExperimentalFlagGet = (raw: RawClient["server.flag"]) => (input?: ExperimentalFlagGetInput) =>

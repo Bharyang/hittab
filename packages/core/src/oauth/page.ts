@@ -20,6 +20,18 @@ export interface CallbackPageOptions {
 
 export function success(options?: CallbackPageOptions) {
   const provider = options?.provider
+  // Signing in to HitTab itself connects nothing to anything.
+  if (provider === "HitTab")
+    return renderDocument({
+      title: "You're signed in",
+      body: renderCard({
+        status: "success",
+        headline: "You're signed in",
+        message: "Go back to the HitTab app. It's ready.",
+        footnote: "You can close this window.",
+      }),
+      script: options?.autoClose === false ? undefined : AUTO_CLOSE_SCRIPT,
+    })
   return renderDocument({
     title: "Authorization successful",
     body: renderCard({
@@ -34,14 +46,17 @@ export function success(options?: CallbackPageOptions) {
 
 export function error(detail: string, options?: CallbackPageOptions) {
   const provider = options?.provider
+  const own = provider === "HitTab"
   return renderDocument({
-    title: "Authorization failed",
+    title: own ? "Sign-in didn't finish" : "Authorization failed",
     body: renderCard({
       status: "error",
-      headline: "Authorization failed",
-      message: provider
-        ? `HitTab couldn't finish connecting to ${escapeHtml(provider)}.`
-        : "HitTab couldn't complete authorization.",
+      headline: own ? "Sign-in didn't finish" : "Authorization failed",
+      message: own
+        ? "The app couldn't sign you in."
+        : provider
+          ? `HitTab couldn't finish connecting to ${escapeHtml(provider)}.`
+          : "HitTab couldn't complete authorization.",
       detail,
       footnote: "Close this window and try again from HitTab.",
     }),

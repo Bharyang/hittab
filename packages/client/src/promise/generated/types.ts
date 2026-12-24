@@ -538,8 +538,6 @@ export type UsageLimitsWelcome = {
 
 export type UsageLimitsCardPage = { url: string }
 
-export type UsageLimitsLink = { email: string }
-
 export type ConfigModelShort = string
 
 export type McpProtocol = "legacy" | "auto" | "2026-07-28"
@@ -5942,13 +5940,6 @@ export type ExperimentalUsageSupportInput = {
 }
 
 export type ExperimentalUsageSupportOutput = { location: LocationPublicRef; data: UsageLimitsCardPage }
-
-export type ExperimentalUsageLinkInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly code: string
-}
-
-export type ExperimentalUsageLinkOutput = { location: LocationPublicRef; data: UsageLimitsLink }
 
 export type ExperimentalFlagGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 

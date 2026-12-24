@@ -3350,22 +3350,12 @@ export type ExperimentalUsageSupportOperation<E = never> = (
   input: ExperimentalUsageSupportInput,
 ) => Effect.Effect<ExperimentalUsageSupportOutput, E>
 
-export type ExperimentalUsageLinkInput = {
-  readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly code: string
-}
-export type ExperimentalUsageLinkOutput = { readonly location: Location.PublicRef; readonly data: UsageLimits.Link }
-export type ExperimentalUsageLinkOperation<E = never> = (
-  input: ExperimentalUsageLinkInput,
-) => Effect.Effect<ExperimentalUsageLinkOutput, E>
-
 export interface ExperimentalUsageApi<E = never> {
   readonly limits: ExperimentalUsageLimitsOperation<E>
   readonly purchase: ExperimentalUsagePurchaseOperation<E>
   readonly welcome: ExperimentalUsageWelcomeOperation<E>
   readonly card: ExperimentalUsageCardOperation<E>
   readonly support: ExperimentalUsageSupportOperation<E>
-  readonly link: ExperimentalUsageLinkOperation<E>
 }
 
 export type ExperimentalFlagGetInput = { readonly location?: { readonly directory?: string | undefined } | undefined }

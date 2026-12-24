@@ -208,7 +208,6 @@
 "experimental.usage.welcome":{"location":{"directory":"s3"}},
 "experimental.usage.card":{"location":{"directory":"s3"}},
 "experimental.usage.support":{"location":{"directory":"s3"},"cents":2,"name":"s0","public":true},
-"experimental.usage.link":{"location":{"directory":"s3"},"code":"s0"},
 "experimental.flag.get":{"location":{"directory":"s3"}},
 "config.get":{"location":{"directory":"s3"}},
 "config.shells":{},

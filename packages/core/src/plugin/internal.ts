@@ -90,6 +90,8 @@ import { McpEventTools } from "../tool/plugin/mcp-events.js"
 import { McpResourceTools } from "../tool/plugin/mcp-resource.js"
 import { HitTabTools } from "../tool/plugin/hittab.js"
 import { QuestionTool } from "../tool/plugin/question.js"
+import { ComputerTool } from "../tool/plugin/computer.js"
+import { TurnOnTool } from "../tool/plugin/turn-on.js"
 import { ReadTool } from "../tool/plugin/read.js"
 import { ArtifactTools } from "../tool/plugin/artifact.js"
 import { AutomationTools } from "../tool/plugin/automation.js"
@@ -257,6 +259,8 @@ const pre = [
   McpEventTools.Plugin,
   McpResourceTools.Plugin,
   QuestionTool.Plugin,
+  ComputerTool.Plugin,
+  TurnOnTool.Plugin,
   ReadTool.Plugin,
   ArtifactTools.Plugin,
   AutomationTools.Plugin,

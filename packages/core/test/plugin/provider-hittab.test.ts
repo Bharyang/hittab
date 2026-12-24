@@ -163,7 +163,7 @@ describe("HittabPlugin", () => {
             { key: "email", type: "string", hidden: true },
             { key: "password", type: "string", hidden: true },
             { key: "create", type: "boolean", hidden: true },
-            { key: "link", type: "string", hidden: true },
+            { key: "browser", type: "boolean", hidden: true },
           ],
         },
         { type: "key", label: "API key (service account)" },
@@ -275,6 +275,66 @@ describe("HittabPlugin", () => {
           expect(yield* credentials.list(integrationID)).toHaveLength(1)
         }),
       (server) => Effect.promise(() => server.stop(true)),
+    ),
+  )
+
+  it.live("signs in as whoever the browser is signed in as, and ignores anyone else's answer", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const used: { code?: string; code_verifier?: string }[] = []
+        const server = Bun.serve({
+          port: 0,
+          fetch: async (request) => {
+            const url = new URL(request.url)
+            if (url.pathname === "/console/auth/account/link") {
+              used.push((await request.json()) as (typeof used)[number])
+              return Response.json({ access_token: "access", refresh_token: "refresh", expires_in: 600, org_id: "org" })
+            }
+            if (url.pathname === "/console/api/user") return Response.json({ id: "user", email: "user@example.com" })
+            if (url.pathname === "/console/api/orgs") return Response.json([{ id: "org", name: "Default" }])
+            return new Response("Not found", { status: 404 })
+          },
+        })
+        return { used, server }
+      }),
+      ({ used, server }) =>
+        Effect.gen(function* () {
+          yield* addPlugin()
+          const integrations = yield* Integration.Service
+          const integrationID = Integration.ID.make("hittab")
+          const attempt = yield* integrations.oauth.connect({
+            integrationID,
+            methodID: Integration.MethodID.make("device"),
+            answer: { server: `${server.url.origin}/console`, browser: true },
+          })
+          const asked = new URL(attempt.url)
+          expect(asked.pathname).toBe("/console/app")
+          const answer = (state: string) =>
+            Effect.promise(() =>
+              fetch(`http://127.0.0.1:${asked.searchParams.get("port")}/callback?code=htl_test&state=${state}`),
+            )
+          expect((yield* answer("someone-else")).status).toBe(400)
+          const page = yield* answer(required(asked.searchParams.get("state") ?? undefined))
+          expect(page.status).toBe(200)
+          expect(yield* Effect.promise(() => page.text())).toContain("Go back to the HitTab app")
+          yield* eventually(
+            integrations.oauth.status({ integrationID, attemptID: attempt.attemptID }),
+            (status) => status.status === "complete",
+          )
+          expect(used).toHaveLength(1)
+          expect(used[0]?.code).toBe("htl_test")
+          const digest = yield* Effect.promise(() =>
+            crypto.subtle.digest("SHA-256", new TextEncoder().encode(used[0]?.code_verifier)),
+          )
+          expect(Buffer.from(digest).toString("base64url")).toBe(
+            required(asked.searchParams.get("challenge") ?? undefined),
+          )
+          const credentials = yield* Credential.Service
+          expect((yield* credentials.list(integrationID)).map((credential) => credential.label)).toEqual([
+            "user@example.com",
+          ])
+        }),
+      ({ server }) => Effect.promise(() => server.stop(true)),
     ),
   )
 
@@ -1684,7 +1744,9 @@ describe("HittabPlugin", () => {
       expect(state.configs).toBe(1)
 
       const limits = yield* UsageLimits.Service.pipe(
-        Effect.provide(UsageLimits.layer.pipe(Layer.provide(Layer.effect(UsageLimits.Purchases, PubSub.unbounded<void>())))),
+        Effect.provide(
+          UsageLimits.layer.pipe(Layer.provide(Layer.effect(UsageLimits.Purchases, PubSub.unbounded<void>()))),
+        ),
       )
       yield* limits.get()
       yield* eventually(
@@ -1716,7 +1778,9 @@ describe("HittabPlugin", () => {
       expect(state.configs).toBe(1)
 
       const limits = yield* UsageLimits.Service.pipe(
-        Effect.provide(UsageLimits.layer.pipe(Layer.provide(Layer.effect(UsageLimits.Purchases, PubSub.unbounded<void>())))),
+        Effect.provide(
+          UsageLimits.layer.pipe(Layer.provide(Layer.effect(UsageLimits.Purchases, PubSub.unbounded<void>()))),
+        ),
       )
       yield* limits.get()
       yield* drain

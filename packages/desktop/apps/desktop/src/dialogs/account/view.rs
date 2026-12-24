@@ -48,16 +48,11 @@ pub(crate) fn view(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
     let (title, body, footer) = match &account.state {
         State::Closed => return Vec::new(),
         State::Form { create, status } => form(s, p, *create, status),
-        State::LinkWaiting { .. } | State::LinkChecking { .. } => {
-            (t!("rune.account.link.title").to_owned(), vec![words(p, t!("common.loading"))], vec![cancel(p)])
-        }
-        State::LinkAsking { email, status, .. } => link(p, email, status),
-        State::LinkFailed(why) => (
-            t!("rune.account.link.title").to_owned(),
-            vec![alert(p, why)],
-            vec![cancel(p), press(p, "account-form", t!("rune.account.signIn"), ButtonVariant::Contrast, false, |s, tx| {
-                dispatch(s, Event::Show { signed_in: false, create: false }, tx);
-            })],
+        State::BrowserSoon | State::Browser { page: None } => (t!("rune.account.signIn.title").to_owned(), vec![words(p, t!("common.loading"))], vec![cancel(p)]),
+        State::Browser { page: Some(_) } => (
+            t!("rune.account.signIn.title").to_owned(),
+            vec![words(p, t!("provider.connect.oauth.auto.description", provider = "HitTab"))],
+            vec![cancel(p), press(p, "account-page", t!("provider.connect.oauth.openBrowser"), ButtonVariant::Contrast, false, |s, tx| dispatch(s, Event::Browser, tx))],
         ),
         State::Open => (t!("rune.profile.account").to_owned(), signed_in(s, p, &account.buy), signed_in_footer(p)),
     };
@@ -143,10 +138,7 @@ fn form(s: &App, p: &Pal, create: bool, status: &Status) -> (String, Vec<El>, Ve
         press(p, "account-switch", label, ButtonVariant::GhostMuted, busy, move |s, tx| dispatch(s, Event::Switch { create: !create }, tx))
     });
     body.push(
-        row().w_full().ml(-11.0).gap(4.0).wrap().children(other).children(forgot).child(press(p, "account-browser", t!("rune.account.browser"), ButtonVariant::GhostMuted, busy, |s, tx| {
-            close(s, tx);
-            s.open_connect_browser(tx);
-        })),
+        row().w_full().ml(-11.0).gap(4.0).wrap().children(other).children(forgot).child(press(p, "account-browser", t!("rune.account.browser"), ButtonVariant::GhostMuted, busy, super::use_browser)),
     );
     let label = match (busy, create) {
         (true, _) => t!("rune.account.sending"),
@@ -155,18 +147,6 @@ fn form(s: &App, p: &Pal, create: bool, status: &Status) -> (String, Vec<El>, Ve
     };
     let ready = !account.email.text.trim().is_empty() && !account.password.is_empty();
     (title, body, vec![cancel(p), press(p, "account-submit", label, ButtonVariant::Contrast, busy || !ready, submit)])
-}
-
-fn link(p: &Pal, email: &str, status: &Status) -> (String, Vec<El>, Vec<El>) {
-    let busy = *status == Status::Sending;
-    let mut body = vec![words(p, t!("rune.account.link.body"))];
-    if let Status::Failed(why) = status {
-        body.push(alert(p, why));
-    }
-    let label = if busy { t!("rune.account.sending") } else { t!("rune.account.signIn") };
-    let yes = press(p, "account-link-yes", label, ButtonVariant::Contrast, busy, |s, tx| dispatch(s, Event::Submit, tx));
-    // Cancel has the focus, so a link can't sign anyone in on a stray Enter.
-    (t!("rune.account.link.ask", email = email), body, vec![cancel(p).autofocus(), yes])
 }
 
 fn signed_in_footer(p: &Pal) -> Vec<El> {

@@ -29,7 +29,7 @@ const request = (limits: Partial<UsageLimits.Interface>, endpoint = "limits", bo
           UsageLimits.node.replace(
             makeLocationNode({
               service: UsageLimits.Service,
-              layer: Layer.succeed(UsageLimits.Service, UsageLimits.Service.of({ get: unused, purchase: unused, welcome: unused, card: unused, support: unused, link: unused, renewed: unused(), ...limits })),
+              layer: Layer.succeed(UsageLimits.Service, UsageLimits.Service.of({ get: unused, purchase: unused, welcome: unused, card: unused, support: unused, renewed: unused(), ...limits })),
               deps: [],
             }),
           ),

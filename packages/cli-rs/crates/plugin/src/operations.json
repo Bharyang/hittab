@@ -208,7 +208,6 @@
 "experimental.usage.welcome":{"method":"GET","path":"/api/experimental/usage/welcome","fields":[["location","query",true,"{ directory: string? }?"]],"body":null,"reply":"json"},
 "experimental.usage.card":{"method":"POST","path":"/api/experimental/usage/card","fields":[["location","query",true,"{ directory: string? }?"]],"body":null,"reply":"json"},
 "experimental.usage.support":{"method":"POST","path":"/api/experimental/usage/support","fields":[["location","query",true,"{ directory: string? }?"],["cents","payload",false,null],["name","payload",false,null],["public","payload",false,null]],"body":"object","reply":"json"},
-"experimental.usage.link":{"method":"POST","path":"/api/experimental/usage/link","fields":[["location","query",true,"{ directory: string? }?"],["code","payload",false,null]],"body":"object","reply":"json"},
 "experimental.flag.get":{"method":"GET","path":"/api/experimental/flag","fields":[["location","query",true,"{ directory: string? }?"]],"body":null,"reply":"json"},
 "config.get":{"method":"GET","path":"/api/config","fields":[["location","query",true,"{ directory: string? }?"]],"body":null,"reply":"json"},
 "config.shells":{"method":"GET","path":"/api/config/shell","fields":[],"body":null,"reply":"json"},

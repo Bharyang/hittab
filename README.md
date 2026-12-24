@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Bharyang/hittab/releases/latest"><b>Download for Windows</b></a> ·
+  <a href="https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe"><b>Download for Windows</b></a> ·
   <a href="https://hittab.com">Website</a> ·
   <a href="#how-hittab-compares">Compare</a> ·
   <a href="#questions">Questions</a> ·
@@ -26,7 +26,7 @@ everything it changed.
 
 | System | Status |
 | --- | --- |
-| Windows 10 and 11 (64-bit) | [Download the .exe](https://github.com/Bharyang/hittab/releases/latest) |
+| Windows 10 and 11 (64-bit) | [Download the .exe](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe) |
 | macOS | Coming soon |
 | Linux | Coming soon |
 

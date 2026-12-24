@@ -107,17 +107,12 @@ pub fn console_return(url: &str, own: &str) -> Option<String> {
     (!id.is_empty() && id.len() <= 256 && !id.chars().any(char::is_control)).then_some(id)
 }
 
-/// The one-time code of a `<own>://console/sign-in?code=<code>` link: the website's "Open HitTab" button.
-pub fn console_sign_in(url: &str, own: &str) -> Option<String> {
-    let (scheme, rest) = url.trim().split_once("://")?;
-    let (path, query) = rest.split_once('?')?;
-    let (host, tail) = path.split_once('/')?;
-    if !scheme.eq_ignore_ascii_case(own) || !host.eq_ignore_ascii_case("console") || tail.trim_end_matches('/') != "sign-in" {
-        return None;
-    }
-    let code = query.split(['&', '#']).find_map(|pair| pair.strip_prefix("code="))?;
-    let plain = code.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
-    (plain && !code.is_empty() && code.len() <= 128).then(|| code.to_owned())
+/// Whether `url` is `<own>://console/sign-in`, the website's "Open HitTab" button. It carries nothing
+/// to trust: the app then asks the browser who is signed in.
+pub fn console_sign_in(url: &str, own: &str) -> bool {
+    let Some((scheme, rest)) = url.trim().split_once("://") else { return false };
+    let path = rest.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/');
+    scheme.eq_ignore_ascii_case(own) && path.eq_ignore_ascii_case("console/sign-in")
 }
 
 /// Whether a notification click id is a single non-empty, non-traversal identifier without path

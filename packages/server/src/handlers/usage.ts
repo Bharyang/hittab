@@ -60,19 +60,6 @@ export const UsageHandler = HttpApiBuilder.group(Api, "server.usage", (handlers)
         }),
       )
       .handle(
-        "usage.link",
-        Effect.fn("server.usage.link")(function* (ctx) {
-          const limits = yield* UsageLimits.Service
-          return yield* response(
-            limits
-              .link(ctx.payload)
-              .pipe(
-                Effect.mapError((error) => new ServiceUnavailableError({ message: error.message, service: "hittab" })),
-              ),
-          )
-        }),
-      )
-      .handle(
         "usage.purchase",
         Effect.fn("server.usage.purchase")(function* (ctx) {
           const limits = yield* UsageLimits.Service

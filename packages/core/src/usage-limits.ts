@@ -32,7 +32,6 @@ export interface Interface {
   /** The page for one payment that supports HitTab. */
   readonly support: (input: UsageLimits.SupportInput) => Effect.Effect<UsageLimits.CardPage, UnavailableError>
   /** Whose account a website's sign-in code opens. */
-  readonly link: (input: UsageLimits.LinkInput) => Effect.Effect<UsageLimits.Link, UnavailableError>
   /** Completes once a used-up plan has usage again: bought here, or seen within a minute when bought elsewhere. */
   readonly renewed: Effect.Effect<void>
 }
@@ -122,7 +121,9 @@ export const layer = Layer.effect(
         Effect.flatMap(HttpClientResponse.schemaBodyJson(UsageLimits.Purchase)),
         Effect.scoped,
         Effect.timeout(Duration.seconds(60)),
-        Effect.mapError((error) => new UnavailableError({ message: `HitTab billing is unavailable: ${error.message}` })),
+        Effect.mapError(
+          (error) => new UnavailableError({ message: `HitTab billing is unavailable: ${error.message}` }),
+        ),
         Effect.tap((bought) => (bought.status === "paid" ? PubSub.publish(purchases, undefined) : Effect.void)),
       )
     })
@@ -150,7 +151,9 @@ export const layer = Layer.effect(
         Effect.flatMap(HttpClientResponse.schemaBodyJson(UsageLimits.CardPage)),
         Effect.scoped,
         Effect.timeout(Duration.seconds(30)),
-        Effect.mapError((error) => new UnavailableError({ message: `HitTab billing is unavailable: ${error.message}` })),
+        Effect.mapError(
+          (error) => new UnavailableError({ message: `HitTab billing is unavailable: ${error.message}` }),
+        ),
       )
     })
 
@@ -172,23 +175,6 @@ export const layer = Layer.effect(
       if ("url" in answer) return answer
       return yield* new UnavailableError({ message: answer.message })
     })
-
-    const link = Effect.fn("UsageLimits.link")((input: UsageLimits.LinkInput) =>
-      ConsoleAccess.request(http, {
-        url: `${ConsoleAccess.defaultServer}/auth/account/link/check`,
-        method: "POST",
-        headers: {},
-        body: input,
-      }).pipe(
-        Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Union([UsageLimits.Link, Refused]))),
-        Effect.scoped,
-        Effect.timeout(Duration.seconds(15)),
-        Effect.mapError(() => new UnavailableError({ message: "HitTab couldn't be reached. Try again in a minute." })),
-        Effect.flatMap((answer) =>
-          "email" in answer ? Effect.succeed(answer) : Effect.fail(new UnavailableError({ message: answer.message })),
-        ),
-      ),
-    )
 
     // Not knowing (offline, signed out, no plan) reads as still used up: the reset time ends the wait anyway.
     const available = Effect.gen(function* () {
@@ -212,7 +198,7 @@ export const layer = Layer.effect(
       ),
     )
 
-    return Service.of({ get, purchase, welcome, card, support, link, renewed })
+    return Service.of({ get, purchase, welcome, card, support, renewed })
   }),
 )
 
@@ -350,9 +336,7 @@ function readGo(
             ),
       ),
       Effect.scoped,
-      Effect.mapError(
-        (error) => new UnavailableError({ message: `HitTab Go usage is unavailable: ${error.message}` }),
-      ),
+      Effect.mapError((error) => new UnavailableError({ message: `HitTab Go usage is unavailable: ${error.message}` })),
     )
 }
 

@@ -1,5 +1,5 @@
 //! The HitTab account, all inside the app: signing in or creating an account with an email and
-//! password, using the website's one-time sign-in link, the plan, the saved card and the plans on
+//! password, or through the browser with nothing to type, the plan, the saved card and the plans on
 //! sale, and founding membership (Settings › Founding members, [`founders`]).
 //!
 //! Card numbers are only ever typed on the card company's own page, which opens in the browser.
@@ -9,7 +9,7 @@ mod view;
 
 use hittab_i18n::t;
 use hittab_kernel::Slot;
-use hittab_kit::integration::AttemptStatus;
+use hittab_kit::integration::{AttemptStatus, Authorization};
 use hittab_kit::servers::ServerKey;
 use rune::{SecretInput, TextEdit, Tx};
 use serde::Deserialize;
@@ -26,8 +26,18 @@ pub(crate) const OVERLAY_ID: &str = "dialog.account";
 /// The integration a HitTab sign-in belongs to, and its sign-in method.
 pub(crate) const HITTAB: &str = "hittab";
 const METHOD: &str = "device";
+/// Whether this profile's first launch has already opened the browser to sign in.
+#[cfg(not(target_arch = "wasm32"))]
+const GREETED: (&str, &str) = ("hittab.settings", "firstSignInOffered");
+/// How often the browser sign-in is looked at, and for how long at most (the server gives up sooner).
+const LOOK_EVERY: Duration = Duration::from_secs(1);
+const LOOKS: usize = 45 * 60;
 /// How long the website's offer is taken as current, in seconds.
 const WELCOME_AGE: f64 = 600.0;
+/// How long until asking again when HitTab couldn't be reached: a first launch may still be coming online.
+const RETRY_AGE: f64 = 20.0;
+/// Wakes an idle window for that (`b"acct_wel"`).
+const RETRY_WAKE: rune::WakeKey = rune::WakeKey::new(0x6163_6374_5f77_656c);
 
 pub(crate) static ACCOUNT: Slot<Account> = Slot::new();
 
@@ -40,6 +50,10 @@ pub(crate) struct Account {
     pub password: SecretInput,
     pub founder: founders::Founder,
     welcome: Welcome,
+    /// The browser sign-in the server is waiting on, to call off when the window closes.
+    waiting_on: Option<String>,
+    /// The first launch's own sign-in was started, or isn't wanted.
+    greeted: bool,
     /// The last thing asked of the server; an answer to anything older is ignored.
     attempt: u64,
 }
@@ -49,13 +63,12 @@ pub(crate) enum State {
     #[default]
     Closed,
     Form { create: bool, status: Status },
-    /// The website's one-time code, held until a server is connected.
-    LinkWaiting { code: String },
-    LinkChecking { code: String },
-    /// Whose account the code opens. The person says yes first: a link from elsewhere could
-    /// otherwise put their work in someone else's account.
-    LinkAsking { code: String, email: String, status: Status },
-    LinkFailed(String),
+    /// The browser is to sign in, once a server is connected and it is known who is signed in.
+    BrowserSoon,
+    /// Whoever is signed in on the website, in the browser, is being signed in here. `page` is the
+    /// address, once the server gave one. Nobody is asked here: the account is the browser's own, so
+    /// a link from elsewhere can't put someone's work in another account.
+    Browser { page: Option<String> },
     /// Signed in: [`Account::buy`] has the rest.
     Open,
 }
@@ -72,9 +85,10 @@ pub(crate) enum Event {
     Show { signed_in: bool, create: bool },
     Switch { create: bool },
     Submit,
-    Link(String),
+    /// Sign in through the browser: the website's "Open HitTab" link, or the first launch.
+    Browser,
     Ready,
-    LinkRead(Result<String, String>),
+    Page(String),
     Entered(Result<(), String>),
     Close,
 }
@@ -82,8 +96,10 @@ pub(crate) enum Event {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Effect {
     SignIn { create: bool },
-    ReadLink(String),
-    UseLink(String),
+    StartBrowser,
+    OpenPage(String),
+    /// The browser signed in, so the window is done.
+    Greet,
     /// Reads the plan, the card and the plans on sale.
     Load,
 }
@@ -99,8 +115,26 @@ pub(crate) fn step(state: &mut State, event: Event) -> Option<Effect> {
             *state = State::Form { create, status: Status::Idle };
             None
         }
-        (_, Event::Link(code)) => {
-            *state = State::LinkWaiting { code };
+        (State::Browser { page }, Event::Browser) => {
+            *state = State::Browser { page: page.clone() };
+            page.map(Effect::OpenPage)
+        }
+        (_, Event::Browser) => {
+            *state = State::BrowserSoon;
+            None
+        }
+        (State::BrowserSoon, Event::Ready) => {
+            *state = State::Browser { page: None };
+            Some(Effect::StartBrowser)
+        }
+        (State::Browser { .. }, Event::Page(page)) => {
+            *state = State::Browser { page: Some(page.clone()) };
+            Some(Effect::OpenPage(page))
+        }
+        (State::Browser { .. }, Event::Entered(Ok(()))) => Some(Effect::Greet),
+        // The form is the way in that needs no browser.
+        (State::Browser { .. }, Event::Entered(Err(why))) => {
+            *state = State::Form { create: false, status: Status::Failed(why) };
             None
         }
         (State::Form { status: Status::Idle | Status::Failed(_), .. }, Event::Switch { create }) => {
@@ -111,31 +145,12 @@ pub(crate) fn step(state: &mut State, event: Event) -> Option<Effect> {
             *state = State::Form { create, status: Status::Sending };
             Some(Effect::SignIn { create })
         }
-        (State::LinkWaiting { code }, Event::Ready) => {
-            *state = State::LinkChecking { code: code.clone() };
-            Some(Effect::ReadLink(code))
-        }
-        (State::LinkChecking { code }, Event::LinkRead(read)) => {
-            *state = match read {
-                Ok(email) => State::LinkAsking { code, email, status: Status::Idle },
-                Err(why) => State::LinkFailed(why),
-            };
-            None
-        }
-        (State::LinkAsking { code, email, status: Status::Idle | Status::Failed(_) }, Event::Submit) => {
-            *state = State::LinkAsking { code: code.clone(), email, status: Status::Sending };
-            Some(Effect::UseLink(code))
-        }
-        (State::Form { status: Status::Sending, .. } | State::LinkAsking { status: Status::Sending, .. }, Event::Entered(Ok(()))) => {
+        (State::Form { status: Status::Sending, .. }, Event::Entered(Ok(()))) => {
             *state = State::Open;
             Some(Effect::Load)
         }
         (State::Form { create, status: Status::Sending }, Event::Entered(Err(why))) => {
             *state = State::Form { create, status: Status::Failed(why) };
-            None
-        }
-        (State::LinkAsking { code, email, status: Status::Sending }, Event::Entered(Err(why))) => {
-            *state = State::LinkAsking { code, email, status: Status::Failed(why) };
             None
         }
         (was, _) => {
@@ -192,9 +207,14 @@ fn integrations(s: &App) -> Option<&[std::sync::Arc<hittab_kit::integration::Int
     s.integrations(dir.as_deref().filter(|d| !d.is_empty()))
 }
 
+/// Whether the server's HitTab sign-in has loaded. A server that just started lists it a moment later than others.
+fn listed(s: &App) -> bool {
+    integrations(s).is_some_and(|all| all.iter().any(|i| i.id == HITTAB))
+}
+
 /// Signed out for certain, not merely still reading.
 pub(crate) fn signed_out(s: &App) -> bool {
-    integrations(s).is_some() && email(s).is_none()
+    listed(s) && email(s).is_none()
 }
 
 /// The signed-in account's name. One whose sign-in has ended is signed out, so the form is offered again.
@@ -228,10 +248,10 @@ pub(crate) fn close(s: &mut App, tx: &mut Tx) {
     hittab_kernel::AppOverlays::on_overlay_closed(s, OVERLAY_ID);
 }
 
-/// The website's "Open HitTab" link arrived with its one-time code.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn open_link(s: &mut App, code: String, tx: &mut Tx) {
-    dispatch(s, Event::Link(code), tx);
+/// Signs in through the browser now, also to add another account.
+pub(crate) fn use_browser(s: &mut App, tx: &mut Tx) {
+    dispatch(s, Event::Browser, tx);
+    dispatch(s, Event::Ready, tx);
 }
 
 pub(crate) fn dispatch(s: &mut App, event: Event, tx: &mut Tx) {
@@ -241,15 +261,29 @@ pub(crate) fn dispatch(s: &mut App, event: Event, tx: &mut Tx) {
     if !matches!(account.state, State::Form { .. }) {
         account.password.clear_and_hide();
     }
+    if !matches!(account.state, State::Browser { .. })
+        && let Some(waiting) = account.waiting_on.take()
+    {
+        call_off(s, waiting);
+    }
     match effect {
         None => {}
         Some(Effect::SignIn { create }) => {
+            let account = s.kernel.slots.get_mut(&ACCOUNT);
             let email = account.email.text.trim().to_owned();
             let password = account.password.expose_secret(str::to_owned);
             enter(s, json!({ "email": email, "password": password, "create": create }));
         }
-        Some(Effect::UseLink(code)) => enter(s, json!({ "link": code })),
-        Some(Effect::ReadLink(code)) => read_link(s, code),
+        Some(Effect::StartBrowser) => start_browser(s),
+        Some(Effect::OpenPage(page)) => {
+            crate::open_in::open_external(tx, &page);
+        }
+        Some(Effect::Greet) => {
+            #[cfg(not(target_arch = "wasm32"))]
+            rune_notify::bring_to_front();
+            hittab_kernel::AppOverlays::on_overlay_closed(s, OVERLAY_ID);
+            crate::status_toast::succeed(s, t!("rune.account.done"), t!("rune.account.done.body"));
+        }
         Some(Effect::Load) => load(s, tx),
     }
 }
@@ -294,48 +328,87 @@ fn current(s: &App, attempt: u64) -> bool {
 fn enter(s: &mut App, answer: Value) {
     let attempt = next_attempt(s);
     s.job_async(move |srv| async move {
-        let entered = match srv.oauth_connect(HITTAB, None, METHOD, Some(&answer)).await {
+        let entered = match begin(&srv, &answer).await {
             Err(why) => Err(why),
-            Ok(started) => saved(&srv, &started.attempt).await,
+            Ok(started) => saved(&srv, &started.attempt, Duration::from_millis(250), 20).await,
         };
-        Box::new(move |s: &mut App, tx: &mut Tx| {
-            if entered.is_ok() {
-                s.sync_catalogs(None);
-                refresh_usage(s);
-            }
-            if current(s, attempt) {
-                dispatch(s, Event::Entered(entered), tx);
+        entered_as(attempt, entered)
+    });
+}
+
+fn entered_as(attempt: u64, entered: Result<(), String>) -> Apply {
+    Box::new(move |s: &mut App, tx: &mut Tx| {
+        if entered.is_ok() {
+            s.sync_catalogs(None);
+            refresh_usage(s);
+        }
+        if current(s, attempt) {
+            dispatch(s, Event::Entered(entered), tx);
+        }
+    })
+}
+
+/// Asks the server for a page to open. With both on this computer that page finishes by itself for
+/// someone signed in on the website; another computer's server gets a code to approve instead.
+fn start_browser(s: &mut App) {
+    let attempt = next_attempt(s);
+    let here = crate::servers::runtime::is_local_sidecar(s.checkout.active_untracked());
+    s.job_async(move |srv| async move {
+        let started = begin(&srv, &json!({ "browser": here })).await;
+        Box::new(move |s: &mut App, tx: &mut Tx| match started {
+            Err(why) if current(s, attempt) => dispatch(s, Event::Entered(Err(why)), tx),
+            Err(_) => {}
+            Ok(started) if !current(s, attempt) || !is_open(s) => call_off(s, started.attempt),
+            Ok(started) => {
+                s.kernel.slots.get_mut(&ACCOUNT).waiting_on = Some(started.attempt.clone());
+                dispatch(s, Event::Page(started.url), tx);
+                s.job_async(move |srv| async move { entered_as(attempt, saved(&srv, &started.attempt, LOOK_EVERY, LOOKS).await) });
             }
         }) as Apply
     });
 }
 
-/// Waits for the server to store the sign-in it just made, which takes a moment.
-async fn saved(srv: &hittab_kit::client::Server, attempt: &str) -> Result<(), String> {
-    for _ in 0..20 {
-        match srv.oauth_status(HITTAB, attempt, None).await? {
+/// Tells the server not to wait for the browser any more.
+fn call_off(s: &mut App, waiting: String) {
+    s.job_async(move |srv| async move {
+        let _ = srv.oauth_cancel(HITTAB, &waiting, None).await;
+        Box::new(|_: &mut App, _: &mut Tx| {}) as Apply
+    });
+}
+
+/// Starts a sign-in once the server has loaded HitTab's: one sent in its first moments would be refused.
+async fn begin(srv: &hittab_kit::client::Server, answer: &Value) -> Result<Authorization, String> {
+    for _ in 0..40 {
+        if srv.integration(HITTAB, None).await.is_ok_and(|i| i.methods.iter().any(|m| m.id.as_deref() == Some(METHOD))) {
+            break;
+        }
+        hittab_kit::async_task::sleep_async(Duration::from_millis(500)).await;
+    }
+    srv.oauth_connect(HITTAB, None, METHOD, Some(answer)).await
+}
+
+/// Waits for the server to store a sign-in.
+async fn saved(srv: &hittab_kit::client::Server, attempt: &str, every: Duration, looks: usize) -> Result<(), String> {
+    let mut missed = 0;
+    for _ in 0..looks {
+        let status = match srv.oauth_status(HITTAB, attempt, None).await {
+            // One lost answer doesn't end a sign-in that is still going on.
+            Err(_) if missed < 5 => {
+                missed += 1;
+                hittab_kit::async_task::sleep_async(every).await;
+                continue;
+            }
+            read => read?,
+        };
+        missed = 0;
+        match status {
             AttemptStatus::Complete => return Ok(()),
             AttemptStatus::Failed(why) => return Err(why),
-            AttemptStatus::Expired => break,
-            AttemptStatus::Pending(_) => hittab_kit::async_task::sleep_async(Duration::from_millis(250)).await,
+            AttemptStatus::Expired => return Err(t!("provider.connect.oauth.expired").to_owned()),
+            AttemptStatus::Pending(_) => hittab_kit::async_task::sleep_async(every).await,
         }
     }
     Err(t!("rune.account.failed").to_owned())
-}
-
-fn read_link(s: &mut App, code: String) {
-    let attempt = next_attempt(s);
-    s.job_async(move |srv| async move {
-        let read = srv
-            .call("POST", "/api/experimental/usage/link", Some(json!({ "code": code })))
-            .await
-            .and_then(|v| v["data"]["email"].as_str().map(str::to_owned).ok_or_else(|| t!("rune.account.failed").to_owned()));
-        Box::new(move |s: &mut App, tx: &mut Tx| {
-            if current(s, attempt) {
-                dispatch(s, Event::LinkRead(read), tx);
-            }
-        }) as Apply
-    });
 }
 
 /// Whether the active server can take a request.
@@ -351,26 +424,57 @@ fn connected(s: &mut App) -> bool {
     }
 }
 
-/// Reads what HitTab offers, now and then, and moves a waiting link on once a server is there.
+/// Reads what HitTab offers, now and then, and starts a browser sign-in once a server is there.
 pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
     let account = s.kernel.slots.untracked(&ACCOUNT);
-    let waiting = matches!(account.state, State::LinkWaiting { .. });
+    let waiting = account.state == State::BrowserSoon;
+    let greeted = account.greeted;
     let active = s.checkout.active_untracked();
     let stale = match &account.welcome {
         Welcome::Unread => true,
         Welcome::Reading(server) => server != active,
-        Welcome::Read { server, at, .. } => server != active || *s.clock - at > WELCOME_AGE,
+        Welcome::Read { server, at, offer } => server != active || *s.clock - at > if offer.is_some() { WELCOME_AGE } else { RETRY_AGE },
     };
-    if !(waiting || stale) || !connected(s) {
+    if !(waiting || stale || !greeted) || !connected(s) {
         return false;
     }
-    if waiting {
-        dispatch(s, Event::Ready, tx);
+    if waiting && listed(s) {
+        // The website can't tell that the app is signed in already.
+        let event = if email(s).is_some() { Event::Show { signed_in: true, create: false } } else { Event::Ready };
+        dispatch(s, event, tx);
+    }
+    if !greeted {
+        greet(s, tx);
     }
     if stale {
         read_welcome(s);
     }
     waiting
+}
+
+/// The very first launch signs in through the browser by itself: whoever just made an account on the
+/// website and downloaded the app is still signed in there. It happens once, and only while HitTab
+/// answers and takes new accounts, so nobody is sent to a page they can't use.
+#[cfg(not(target_arch = "wasm32"))]
+fn greet(s: &mut App, tx: &mut Tx) {
+    let Welcome::Read { offer: Some(offer), .. } = &s.kernel.slots.untracked(&ACCOUNT).welcome else { return };
+    let welcome = offer.signups;
+    if !crate::storage::is_ready() || !crate::launch::onboarding::eligible_for_splash(s) || !listed(s) {
+        return;
+    }
+    let account = s.kernel.slots.get_mut(&ACCOUNT);
+    account.greeted = true;
+    let free = account.state == State::Closed;
+    if !welcome || !free || email(s).is_some() || crate::storage::json(GREETED.0, GREETED.1).is_some() {
+        return;
+    }
+    crate::storage::set_json(GREETED.0, GREETED.1, &Value::Bool(true));
+    use_browser(s, tx);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn greet(s: &mut App, _tx: &mut Tx) {
+    s.kernel.slots.get_mut(&ACCOUNT).greeted = true;
 }
 
 /// Reads the offer again, for a page that shows how many places are left.
@@ -388,6 +492,9 @@ pub(crate) fn read_welcome(s: &mut App) {
         Box::new(move |s: &mut App, tx: &mut Tx| {
             tx.instant();
             let at = *s.clock;
+            if offer.is_none() {
+                tx.wake_after_key(RETRY_WAKE, Duration::from_secs_f64(RETRY_AGE + 1.0));
+            }
             s.kernel.slots.get_mut(&ACCOUNT).welcome = Welcome::Read { server, at, offer };
         }) as Apply
     });
