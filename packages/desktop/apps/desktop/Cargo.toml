@@ -1,0 +1,208 @@
+[package]
+name = "hittab-desktop"
+version = "0.0.1"
+description = "HitTab (Rune), the native Rune desktop client for HitTab"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "hittab_desktop"
+path = "src/lib.rs"
+test = false
+doctest = false
+
+[[bin]]
+name = "hittab-desktop"
+path = "src/main.rs"
+test = false
+
+[features]
+default = ["embed-plugins", "knobs", "office", "perf-monitor", "stories"]
+# Precompiles built-in plugin JS/TS modules and wasm32 host chunks to `.psbc` in `build.rs`.
+# Local native debug builds (and local non-packaged release/perf builds with
+# `HITTAB_RUNE_DISK_BUILTINS=1`) omit it via `--no-default-features` so Cargo skips the host-side
+# `rune-psychoscript` / `oxc_*` / `serde_json` build and loads plugins directly from `plugins/` on disk.
+embed-plugins = ["dep:hittab-plugin-spec", "dep:rune-psychoscript", "dep:rune-toml", "dep:serde_json"]
+# Word, Excel and PowerPoint previews (`office`): lazy-downloaded standalone `hittab-office-engine`
+# sidecar and WGPU bitmap compositor. A build without it shows Office files as binary.
+office = ["dep:hittab-feature-office"]
+# Live GPU performance monitor panel and trace export (`rune-perf-monitor`).
+perf-monitor = ["dep:rune-perf-monitor", "hittab-feature-browser/perf-monitor", "hittab-feature-cold-pack/perf-monitor", "hittab-feature-diag/perf-monitor", "hittab-feature-export-logs/perf-monitor", "hittab-feature-mcp-apps/perf-monitor", "hittab-feature-plugin-boot/perf-monitor", "hittab-feature-tab-preview/perf-monitor", "hittab-feature-tick-cadence/perf-monitor"]
+# Standalone storybook modules under `stories/{composer,shell,timeline}/`.
+stories = ["hittab-feature-automations/stories"]
+# The embedded browser's engine. Enabled on macOS, Windows and Linux below.
+browser = ["browser-pane/engine", "hittab-feature-export-logs/browser"]
+# Harness builds: the browser engine install's injected faults (HITTAB_BROWSER_FAULT_DISK_FULL).
+browser-faults = ["browser-pane/faults"]
+# Measuring builds: heap dumps by allocation site, with the GPU's allocations, each plugin VM's
+# JS heap and SQLite's (procwatch `alloc-sites`).
+alloc-sites = ["procwatch/alloc-sites", "rune/alloc-sites"]
+# Per-frame stage timings for a live window, written to RUNE_FRAME_LOG (a diagnostic build).
+frame-profile = ["rune/frame-profile"]
+# The ⌥⇧⌘K tuning layer.
+knobs = ["rune-knobs/panel"]
+# Opt-in zero-backend browser playground preview (`apps/web` `--features playground`).
+web-preview = ["knobs", "perf-monitor"]
+
+[dependencies]
+base64.workspace = true
+net-trust = { path = "../../crates/net-trust" }
+url.workspace = true
+browser-policy = { path = "../../crates/browser-policy" }
+harness-log = { path = "../../crates/harness-log" }
+hittab-code-view = { path = "../../crates/hittab-code-view" }
+hittab-feature-annotations = { path = "../../features/annotations" }
+hittab-feature-automations = { path = "../../features/automations" }
+hittab-feature-browser = { path = "../../features/browser" }
+hittab-feature-cold-pack = { path = "../../features/cold-pack" }
+hittab-feature-composer-input = { path = "../../features/composer-input" }
+hittab-feature-connect = { path = "../../features/connect" }
+hittab-feature-diag = { path = "../../features/diag" }
+hittab-feature-files = { path = "../../features/files" }
+hittab-feature-find = { path = "../../features/find" }
+hittab-feature-history = { path = "../../features/history" }
+hittab-feature-inbox = { path = "../../features/inbox" }
+hittab-feature-mcp = { path = "../../features/mcp" }
+hittab-feature-mcp-apps = { path = "../../features/mcp-apps" }
+hittab-feature-mentions = { path = "../../features/mentions" }
+hittab-feature-narrow = { path = "../../features/narrow" }
+hittab-feature-notifications = { path = "../../features/notifications" }
+hittab-feature-office = { path = "../../features/office", optional = true }
+hittab-feature-panels = { path = "../../features/panels" }
+hittab-feature-plugin-boot = { path = "../../features/plugin-boot" }
+hittab-feature-plugin-dormancy = { path = "../../features/plugin-dormancy" }
+hittab-feature-projects = { path = "../../features/projects" }
+hittab-feature-restore = { path = "../../features/restore" }
+hittab-feature-review = { path = "../../features/review" }
+hittab-feature-session-menu = { path = "../../features/session-menu" }
+hittab-feature-settings = { path = "../../features/settings" }
+hittab-feature-subagents = { path = "../../features/subagents" }
+hittab-feature-switcher = { path = "../../features/switcher" }
+hittab-feature-tab-preview = { path = "../../features/tab-preview" }
+hittab-feature-terminal-surface = { path = "../../features/terminal-surface" }
+hittab-feature-tick-cadence = { path = "../../features/tick-cadence" }
+hittab-feature-timeline-extras = { path = "../../features/timeline-extras" }
+hittab-feature-tips = { path = "../../features/tips" }
+hittab-feature-windows = { path = "../../features/windows" }
+hittab-feature-workspace-tools = { path = "../../features/workspace-tools" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-pickers = { path = "../../crates/hittab-pickers" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+hittab-servers = { path = "../../crates/hittab-servers" }
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-storage = { path = "../../crates/hittab-storage" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+hittab-plugin-runtime = { path = "../../crates/hittab-plugin-runtime" }
+hittab-plugin-spec = { path = "../../crates/hittab-plugin-spec" }
+project-icon = { path = "../../crates/project-icon" }
+rune-knobs.workspace = true
+rune-notify.workspace = true
+rune-parts = { path = "../../crates/rune-parts", features = ["view"] }
+# The plugins (`plugin_host`) run on PsychoScript (JS). `compiler` stays on for wasm32 so web
+# can compile `./gui-experimental` packages fetched via `?include=files`; `engine.rs` splits
+# `Script`/`Compiled` behind `#[rune::split("psychoscript")]` (note: `rune split` keeps shared
+# `oxc_*` helpers exported from `main` when reachable across the boundary).
+rune-psychoscript = { workspace = true, default-features = false, features = ["runtime", "compiler", "serde"] }
+rune-register.workspace = true
+rune = { workspace = true, features = ["split"] }
+rune-kit = { workspace = true, features = ["markdown", "mermaid", "math", "chart"] }
+rune-perf-monitor = { workspace = true, optional = true }
+rune-sha.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+serde = { version = "1", features = ["derive"] }
+session-view = { path = "../../crates/session-view" }
+terminal = { path = "../../crates/terminal" }
+
+# Native desktop dependencies and Rune's agent tooling (`--snap`, `--tree`, `--script`, `--html`, ...) in
+# release builds too, as before Rune #834: the harnesses run release builds; `keys-overlay` keeps `--pointer`
+# and `--keys` there (Rune #857). Not in a page, where they would only add to the module.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rune-drive = { path = "../../crates/rune-drive" }
+browser-extensions = { path = "../../crates/browser-extensions" }
+browser-pane = { path = "../../crates/browser-pane" }
+# Random ids and passwords for plugins (System:RandomId, the askpass token).
+getrandom = "0.4"
+hex-client = { path = "../../crates/hex-client" }
+jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
+hittab-feature-dictation = { path = "../../features/dictation" }
+hittab-feature-egg = { path = "../../features/egg" }
+hittab-feature-export-logs = { path = "../../features/export-logs" }
+hittab-feature-open-in = { path = "../../features/open-in" }
+hittab-feature-updater = { path = "../../features/updater" }
+procwatch.workspace = true
+# `wgsl-compiler` stays on across all native desktop targets for runtime custom WGSL shaders
+# (`office` `blit.wgsl`, `egg` `egg.wgsl`/`pins.wgsl`, and desktop plugin `Shaders`);
+# `metal-backend`/`metal-wgsl-compiler` (macOS), `dbus` (Linux), and `x11` (Linux/BSD) live in
+# their target-OS sections below.
+rune = { workspace = true, features = ["aat", "accessibility", "autohint", "avif", "bmp", "gif", "icc", "ico", "jpeg", "keys-overlay", "native-file-dialog", "png", "svg", "svg-raster", "svg-text", "tooling", "tt-hinting", "webp", "wgsl-compiler"] }
+rune-codecs.workspace = true
+rune-deflate.workspace = true
+rune-jpeg.workspace = true
+rune-mac.workspace = true
+ureq = { workspace = true, features = ["rustls"] }
+# The build's identity everywhere; its install, uninstall and update registration on Windows.
+win-install = { path = "../../crates/win-install", default-features = false }
+
+# `mimalloc` stays the global allocator on Linux (and other non-Apple Unix targets); Windows uses
+# `std::alloc::System` backed by `SegmentHeap` (`apps/desktop/assets/windows/app.manifest`, #2685),
+# and macOS uses `std::alloc::System` backed by `libmalloc` / `xzone_malloc` so Rust shares one
+# 16 KiB-scavenging heap with AppKit/CoreText/Metal instead of pinning 64 KiB–4 MiB mimalloc slices.
+[target.'cfg(all(not(target_arch = "wasm32"), not(any(target_os = "windows", target_os = "macos"))))'.dependencies]
+mimalloc = { version = "0.1", default-features = false }
+# X11 windowing, clipboard, and XWayland overlay support on Linux and the BSDs.
+rune = { workspace = true, features = ["x11"] }
+
+# Browser (`wasm32`) equivalents used by desktop's own cross-target modules (ureq-web, audio
+# playback, page sign-out, and wasm_js getrandom). `apps/desktop/src/lib.rs` embeds Inter and
+# IBM Plex Mono directly on wasm32, so Rune's `embedded-fonts` faces are unreachable.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+js-sys = "0.3"
+ureq-web = { path = "../../crates/ureq-web" }
+rqrr = { version = "0.11", default-features = false }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["EventTarget", "HtmlAudioElement", "HtmlMediaElement", "Performance", "Window"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+browser-pane = { path = "../../crates/browser-pane", features = ["engine"] }
+# Direct native Metal backend and runtime WGSL->MSL compiler, Ogg and Opus audio tracks in videos
+# (which AVPlayer can't play; Rune decodes them), and `wgpu-metal-fallback` so
+# `RUNE_GPU_BACKEND=wgpu` stays available without a rebuild.
+rune = { workspace = true, features = ["metal-backend", "metal-wgsl-compiler", "ogg-audio", "wgpu-metal-fallback"] }
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+browser-pane = { path = "../../crates/browser-pane", features = ["engine"] }
+# D-Bus desktop services (portals, tray, global shortcuts, Secret Service) plus OpenGL/GLES
+# fallback and `RUNE_GPU_BACKEND=gl`/`gles` on Linux machines without hardware Vulkan.
+rune = { workspace = true, features = ["dbus", "gles"] }
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+browser-pane = { path = "../../crates/browser-pane", features = ["engine"] }
+# Windows Media Foundation and WASAPI playback, probing, thumbnails, audio I/O, and recording.
+rune = { workspace = true, features = ["windows-media"] }
+win-install = { path = "../../crates/win-install", default-features = false, features = ["runtime"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_WindowsProgramming", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+# The exe's icon, version and manifest resources on Windows.
+win-install = { path = "../../crates/win-install", default-features = false, features = ["resources"] }
+# Built-in plugin manifest types + TOML parser for emitting pre-parsed JSON manifests at build time.
+# Optional (gated behind `embed-plugins`) under their canonical names so `rune-psychoscript` and
+# `serde_json` stay `workspace = true` (Cargo disallows `package = "..."` alongside `workspace = true`).
+hittab-plugin-spec = { path = "../../crates/hittab-plugin-spec", optional = true }
+rune-toml = { workspace = true, optional = true }
+# The built-in plugins' `locales/*.json` and wasm32 pack index (`embed_plugins.rs`, `web_plugins.rs`).
+serde_json = { workspace = true, optional = true }
+# Precompiles built-in plugin JS modules and host JS chunks to `.psbc` bytecode at build time (zero-GUI feature set).
+rune-psychoscript = { workspace = true, default-features = false, features = ["compiler"], optional = true }
+
+[lints]
+workspace = true

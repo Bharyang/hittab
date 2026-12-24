@@ -1,0 +1,6 @@
+List the shortcuts left in this project. Change nothing.
+
+Focus on: ${target}
+If that is empty, cover the whole project.
+
+Search the code for comments that start with `shortcut:`. For each, give the file and line, its limit, and when it should be replaced, and check whether that moment has come. Put those that are due first. If there are none, say so.

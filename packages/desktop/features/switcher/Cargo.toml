@@ -1,0 +1,21 @@
+[package]
+name = "hittab-feature-switcher"
+version = "0.0.1"
+description = "Command/file/session palette switcher, shared session search index, and project/worktree/branch switcher for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,34 @@
+[package]
+name = "hittab-feature-windows"
+version = "0.0.1"
+description = "Window registry, placement and Wayland scale fitting, persistence, legacy wasm32 browser migration, closed-window reopen archiving, close policy, shown-session queries, and taskbar state machine for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+hittab-storage = { path = "../../crates/hittab-storage" }
+rune.workspace = true
+serde = "1"
+serde_json.workspace = true
+session-view = { path = "../../crates/session-view" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+rune-notify.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+hittab-servers = { path = "../../crates/hittab-servers" }
+url.workspace = true
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["EventTarget", "Window"] }
+
+[lints]
+workspace = true

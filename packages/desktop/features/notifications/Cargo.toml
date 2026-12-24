@@ -1,0 +1,25 @@
+[package]
+name = "hittab-feature-notifications"
+version = "0.0.1"
+description = "System notifications, actionable permission/question toasts, coordinator, and activation helpers for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+rune.workspace = true
+rune-notify.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+win-install = { path = "../../crates/win-install", default-features = false }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+win-install = { path = "../../crates/win-install", default-features = false, features = ["runtime"] }
+
+[lints]
+workspace = true

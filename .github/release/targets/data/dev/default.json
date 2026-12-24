@@ -1,0 +1,39 @@
+{
+  "name": "hittab-data-dev",
+  "compatibilityDate": "2026-07-25",
+  "compatibilityFlags": ["nodejs_compat"],
+  "triggers": [
+    { "type": "fetch", "pattern": "dev.hittab.com/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/en/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/zh/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/zht/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/ko/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/de/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/es/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/fr/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/it/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/da/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/ja/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/pl/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/ru/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/uk/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/ar/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/no/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/br/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/th/data*", "zone": "dev.hittab.com" },
+    { "type": "fetch", "pattern": "dev.hittab.com/tr/data*", "zone": "dev.hittab.com" }
+  ],
+  "observability": { "enabled": true },
+  "workersDev": false,
+  "previewUrls": false,
+  "env": {
+    "ASSETS": { "type": "assets" },
+    "OG_WORKER": { "type": "worker", "worker": "hittab-data-og-dev" },
+    "STAGE": { "type": "text", "value": "dev" },
+    "PUBLIC_URL": { "type": "text", "value": "https://dev.hittab.com/data" },
+    "DATA_DATABASE_HOST": { "type": "secret" },
+    "DATA_DATABASE_USERNAME": { "type": "secret" },
+    "DATA_DATABASE_PASSWORD": { "type": "secret" }
+  },
+  "manifest": { "type": "partial", "mainModule": "index.mjs", "modules": {} }
+}

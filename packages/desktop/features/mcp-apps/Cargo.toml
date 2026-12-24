@@ -1,0 +1,30 @@
+[package]
+name = "hittab-feature-mcp-apps"
+version = "0.0.1"
+description = "Experimental MCP Apps (io.modelcontextprotocol/ui) sandboxed loopback host, JSON-RPC 2.0 bridge, state machines, and inline/side-panel views for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Heap-size attribution helpers used when `hittab-desktop` enables `perf-monitor`.
+perf-monitor = []
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+base64.workspace = true
+browser-pane = { path = "../../crates/browser-pane" }
+getrandom = "0.4"
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+session-view = { path = "../../crates/session-view" }
+url.workspace = true
+
+[lints]
+workspace = true

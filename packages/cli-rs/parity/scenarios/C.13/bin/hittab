@@ -1,0 +1,5 @@
+#!/bin/sh
+# A TypeScript `hittab` that cannot serve: it has a version, and `serve --service` fails at once.
+[ "$1" = --version ] && echo "hittab v2.0.0" && exit
+echo "serve failed" >&2
+exit 1

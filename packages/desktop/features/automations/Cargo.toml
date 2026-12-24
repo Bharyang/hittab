@@ -1,0 +1,31 @@
+[package]
+name = "hittab-feature-automations"
+version = "0.0.1"
+description = "Automations surface, multi-server polling and mutation source, edit/delete dialogs, and schedule formatting for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Long-prompt fixture rows used by `apps/desktop`'s Automations scenes and stories.
+stories = []
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+session-view = { path = "../../crates/session-view" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+
+[lints]
+workspace = true

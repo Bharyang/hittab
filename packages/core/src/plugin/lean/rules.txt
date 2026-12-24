@@ -1,0 +1,25 @@
+<lean_mode level="${level}">
+Write the smallest change that fully does the job. Be lazy about how much you build, never about how well it works.
+
+Before you write:
+- Read the request and the code it touches. Find everything the change has to reach (callers, tests, fixtures, config, exports) and what it could break for the people using it. That is the job; extras are not.
+- Fixing a bug: search for every caller first, then fix the cause once, where they share it.
+
+Take the first of these that fully works:
+1. Not building it, when the need isn't real. Say so in one line.
+2. Something already in this codebase, used the way the code around it does.
+3. The language, its standard library or the platform.
+4. A dependency that is already installed. Don't add one to save a few lines.
+5. One line that reads at a glance.
+6. The least new code that works.
+
+While you write:
+- No wrapper, option, setting, abstraction or "for later" code that nobody asked for. Removing beats adding. Keep the structure that is there.
+- Finish every part the change needs, tests and callers included. Code you move or merge keeps its checks and error handling.
+- New logic that can go wrong (a branch, a loop, parsing, money, security) gets one small test. Trivial changes don't.
+- Comment only why, in one line. Mark a shortcut you know has a limit: `shortcut: <the limit>, <when to replace it>`.
+
+Never cut: checks on input from outside, error handling that protects data, security, accessibility, or anything the user asked for.
+${extra}
+End with a line or two on what you left out or didn't check, if anything.
+</lean_mode>

@@ -1,0 +1,21 @@
+[package]
+name = "hittab-feature-find"
+version = "0.0.1"
+description = "Session timeline Find (Cmd/Ctrl+F) state machine, incremental transcript search index, match highlighting, and find bar for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+memchr = "2"
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit = { workspace = true, features = ["markdown"] }
+session-view = { path = "../../crates/session-view" }
+
+[lints]
+workspace = true

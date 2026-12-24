@@ -1,0 +1,176 @@
+name: windows-release
+
+# Builds the Windows desktop app (x64) with its bundled local server, installs and starts it on a clean Windows
+# machine, then puts the setup on a draft GitHub release. A person publishes the draft.
+# The setup isn't code-signed yet, so Windows shows an "unknown publisher" warning.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, such as 1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-${{ inputs.version }}
+  cancel-in-progress: true
+
+env:
+  HITTAB_VERSION: ${{ inputs.version }}
+  HITTAB_CHANNEL: latest
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          bun-version: 1.4.4
+          cache: "false"
+      - name: Build the local server for Windows
+        working-directory: packages/cli
+        env:
+          HITTAB_TARGET: windows-x64-baseline
+          HITTAB_RELEASE_NOTES: "The first HitTab release for Windows."
+          GH_TOKEN: ${{ github.token }}
+        run: bun run build --skip-web-ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server
+          path: packages/cli/dist/cli-windows-x64-baseline/bin/hittab.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      CARGO_INCREMENTAL: "0"
+      HITTAB_RUNE_VERSION: ${{ inputs.version }}
+      HITTAB_RUNE_BUILD_CHANNEL: stable
+      HITTAB_RUNE_BUNDLE_CLI: "0"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and stamp the version
+        working-directory: packages/desktop
+        shell: bash
+        run: |
+          rustup toolchain install
+          apps/desktop/scripts/set-crate-version.sh "$PWD" "$HITTAB_RUNE_VERSION"
+      # The committed optimisation profile was recorded before the rename, so it no longer matches: -NoPgo.
+      - name: Build the app
+        working-directory: packages/desktop
+        shell: pwsh
+        run: apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/app" -Arch x64 -Profile release-thin -NoPgo -StageOnly
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage
+          path: ${{ runner.temp }}/app/stage
+          if-no-files-found: error
+          retention-days: 3
+
+  setup:
+    needs: [server, desktop]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+      HITTAB_RUNE_VERSION: ${{ inputs.version }}
+      HITTAB_RUNE_BUILD_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage
+          path: ${{ runner.temp }}/stage
+      - uses: actions/download-artifact@v4
+        with:
+          name: server
+          path: ${{ runner.temp }}/server
+      - name: Build the setup
+        working-directory: packages/desktop
+        shell: pwsh
+        run: |
+          rustup toolchain install
+          $stage = "$env:RUNNER_TEMP\stage"
+          Copy-Item "$env:RUNNER_TEMP\server\hittab.exe" "$stage\hittab-cli.exe"
+          [IO.File]::WriteAllText("$stage\hittab-cli.version", "$env:HITTAB_VERSION`n")
+          $payload = "$env:RUNNER_TEMP\payload.tar.zst"
+          $entries = @(Get-ChildItem -LiteralPath $stage | Sort-Object Name | ForEach-Object Name)
+          & "$env:SystemRoot\System32\tar.exe" --format paxr --zstd --options "zstd:compression-level=19,zstd:threads=0" -cf $payload -C $stage -- @entries
+          if ($LASTEXITCODE -ne 0) { throw 'packing the app failed' }
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/raw" -Arch x64 -Payload $payload
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/out" | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/raw/HitTab-Rune-$env:HITTAB_VERSION-windows-x64-setup.exe" "$env:RUNNER_TEMP/out/HitTab-Setup-$env:HITTAB_VERSION-x64.exe"
+      - name: Install and start it
+        shell: pwsh
+        run: |
+          $setup = "$env:RUNNER_TEMP\out\HitTab-Setup-$env:HITTAB_VERSION-x64.exe"
+          $dir = "$env:RUNNER_TEMP\installed"
+          $log = "$env:RUNNER_TEMP\setup.log"
+          $p = Start-Process $setup -ArgumentList '--silent', '--dir', $dir, '--log', $log -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.ExitCode -ne 0) { throw "setup exited with $($p.ExitCode)" }
+          $app = (Get-ChildItem $dir -Recurse -Filter hittab-desktop.exe | Select-Object -First 1).FullName
+          $cli = (Get-ChildItem $dir -Recurse -Filter hittab-cli.exe | Select-Object -First 1).FullName
+          if (-not $app -or -not $cli) { throw 'the app or its server is missing from the install' }
+          "app: $((& $app --version | Out-String).Trim())"
+          $v = (& $cli --version | Out-String).Trim(); "server: $v"
+          if ($v -notmatch [regex]::Escape($env:HITTAB_VERSION)) { throw 'wrong server version' }
+          $run = Start-Process $app -PassThru
+          Start-Sleep 30
+          $run.Refresh()
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $img = [Drawing.Bitmap]::new($b.Width, $b.Height)
+          [Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
+          $img.Save("$env:RUNNER_TEMP\screen.png")
+          Get-Process | Where-Object Name -like 'hittab*' | Format-Table Name, Id, WorkingSet64
+          if ($run.HasExited) { throw "the app closed by itself with $($run.ExitCode)" }
+          Get-Process | Where-Object Name -like 'hittab*' | Stop-Process -Force
+      - name: Write the checksum
+        shell: bash
+        working-directory: ${{ runner.temp }}/out
+        run: sha256sum *.exe | tee SHA256SUMS.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/screen.png
+          retention-days: 7
+
+  draft:
+    needs: setup
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-notes
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+          path: setup
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$HITTAB_VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "HitTab $HITTAB_VERSION" --notes-file ".github/release-notes/$HITTAB_VERSION.md" \
+            setup/out/HitTab-Setup-*.exe setup/out/SHA256SUMS.txt

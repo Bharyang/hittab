@@ -1,0 +1,10 @@
+Review a change for bugs and for code that doesn't need to exist. Change nothing.
+
+What to review: ${target}
+If that is empty, review the uncommitted changes, or this branch against its base when there are none.
+
+1. Understand it first: what it is for, and the code it touches, callers included.
+2. Look for bugs, risks to data or security, things that break at size, missing tests for logic that can go wrong, slowness, and code that could be deleted or replaced by something that already exists here.
+3. Check each finding against a concrete case. Drop what you can't show.
+
+List findings under "Must fix", "Should fix" and "Nice to have", leaving out empty groups. For each: the file and line, what goes wrong, the smallest fix, and what happens if it is skipped. End with one line: is it ready?

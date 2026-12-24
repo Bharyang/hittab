@@ -1,0 +1,22 @@
+[package]
+name = "hittab-feature-connect"
+version = "0.0.1"
+description = "Provider and integration connect dialog, catalog sync, picker catalog reads, and ChatGPT plan welcome for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+harness-log = { path = "../../crates/harness-log" }
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "hittab-feature-tab-preview"
+version = "0.0.1"
+description = "Session-tab hover preview card, hover/scroll/floating state machines, tuning knobs, and native PopupHost bridge for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Retained-heap attribution helper (`floating::estimated_bytes`) used when `hittab-desktop` enables `perf-monitor`.
+perf-monitor = []
+
+[dependencies]
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-knobs.workspace = true
+
+[lints]
+workspace = true

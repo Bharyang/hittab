@@ -1,0 +1,21 @@
+[package]
+name = "hittab-feature-workspace-tools"
+version = "0.0.1"
+description = "New worktree branch picker, per-folder rune client MCP hub, Home session search, and full-text storage search for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-storage = { path = "../../crates/hittab-storage" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+
+[lints]
+workspace = true

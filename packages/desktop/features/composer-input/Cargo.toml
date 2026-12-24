@@ -1,0 +1,24 @@
+[package]
+name = "hittab-feature-composer-input"
+version = "0.0.1"
+description = "Composer attachments, file uploads, dropzone overlay, suggestions state machine, history popover, slash commands, and prompt history for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+session-view = { path = "../../crates/session-view" }
+
+[lints]
+workspace = true

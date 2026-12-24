@@ -1,0 +1,120 @@
+<p align="center">
+  <picture>
+    <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
+    <img src=".github/assets/logo-ornate-light.svg" alt="HitTab, open source AI coding agent">
+  </picture>
+</p>
+
+<h1 align="center">HitTab: open source alternative to Claude Code, Codex and OpenCode</h1>
+
+<p align="center">
+  A free AI coding agent with a real desktop app. Use Claude, GPT, Gemini or a model on your own computer,
+  and switch between them in the same chat.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Bharyang/hittab/releases/latest"><b>Download for Windows</b></a> ·
+  <a href="https://hittab.com">Website</a> ·
+  <a href="#how-hittab-compares">Compare</a> ·
+  <a href="#questions">Questions</a> ·
+  <a href="https://github.com/Bharyang/hittab/discussions">Discussions</a>
+</p>
+
+![The HitTab desktop app: a chat where the AI coding agent edits four files and shows each change](.github/assets/hittab-desktop.webp)
+
+You describe a change in plain words. HitTab reads your project, edits the files, runs commands and tests, and shows you
+everything it changed.
+
+## Download
+
+| System | Status |
+| --- | --- |
+| Windows 10 and 11 (64-bit) | [Download the .exe](https://github.com/Bharyang/hittab/releases/latest) |
+| macOS | Coming soon |
+| Linux | Coming soon |
+
+The Windows app isn't code-signed yet, so Windows warns about an unknown publisher. Choose **More info**, then
+**Run anyway**. PCs with Smart App Control turned on block unsigned apps; please wait for the signed version there.
+
+## What it does
+
+- **Works in your project.** It reads your code, edits files, runs commands and tests, and shows every change.
+- **Any AI model.** Bring a key for Anthropic, OpenAI, Google, OpenRouter and many other providers, or add your own endpoint.
+- **Local models.** Run with Ollama or LM Studio and keep your code on your machine.
+- **You set the permissions.** Choose what it may do alone, what it must ask about and what it may never do.
+- **Splits up big jobs.** Helper agents take parts of a job, and long commands keep running while you talk.
+- **Automations.** Have it run a prompt or a command on a schedule.
+- **Remembers the work.** Project notes record what's done and what's left, so you can change model without starting over.
+- **MCP servers and plugins.** Connect your docs, issue tracker or database from the settings screen.
+- **Usage you can see.** Follow tokens and cost for each chat and project.
+- **Light and dark themes.** Everything is set in the app, not in a settings file.
+
+## How HitTab compares
+
+| | HitTab | Claude Code | OpenAI Codex | OpenCode |
+| --- | --- | --- | --- | --- |
+| License | Open source (MIT) | Not open source | Open source command line (Apache 2.0) | Open source (MIT) |
+| Models | Many providers, or your own endpoint | Claude models | OpenAI models; others through a config file | Many providers |
+| Local models (Ollama, LM Studio) | Yes | Not a built-in option | Yes | Yes |
+| To start, you need | A key from any provider, or a local model | A Claude plan, Console account or cloud provider | A ChatGPT plan or an API key | A key from any provider, or a local model |
+
+HitTab also has project memory, automations in the sidebar, usage by chat and project, and settings you never have to open
+a file for. See something out of date in this table? Please [open an issue](https://github.com/Bharyang/hittab/issues).
+
+## Questions
+
+### Is HitTab a good alternative to Claude Code?
+
+It is if you like that way of working but want to choose your model. HitTab can use Claude through your own Anthropic key,
+and you can switch to another model in the same chat.
+
+### Is HitTab a good alternative to OpenAI Codex?
+
+It is if you want a menu of models instead of one company's. HitTab works with OpenAI's models through your own key, and
+with many other providers.
+
+### Is HitTab a good alternative to OpenCode?
+
+Try it if you want a desktop-first app with its own design, and settings you change in the app instead of in a file.
+
+### Is HitTab free?
+
+Yes, the app is free and open source. You pay your model provider for what you use, or nothing with a model on your own
+computer. Optional paid plans are on [hittab.com](https://hittab.com/plans).
+
+### Does my code leave my computer?
+
+HitTab runs on your computer and keeps your chats there. The parts of your code a model needs are sent to the provider you
+choose. With a local model, they stay on your machine.
+
+## Run from source
+
+Requires [Bun](https://bun.sh) 1.4.4 or later. The desktop app also needs a Rust toolchain.
+
+```bash
+git clone https://github.com/Bharyang/hittab.git
+cd hittab
+bun install
+bun run dev:desktop   # desktop app
+bun run dev           # terminal version
+```
+
+| Path | What it is |
+| --- | --- |
+| `packages/desktop` | Desktop app (Rust) |
+| `packages/cli` | Command-line entrypoint |
+| `packages/tui` | Terminal interface |
+| `packages/server` | Local server that runs on your machine |
+| `packages/core` | Sessions, tools, providers and storage |
+| `packages/plugin` | Plugin API |
+
+This repository holds the app. The hosted service at hittab.com is a separate project. To work on HitTab, read
+[CONTRIBUTING.md](./CONTRIBUTING.md). If HitTab is useful to you, a star helps other people find it.
+
+## Credits and license
+
+Inspired by OpenCode, Claude Code, OpenAI Codex and the DeepSeek harness.
+
+Released under the [MIT License](./LICENSE). Copyright and license notices are in [LICENSE](./LICENSE) and
+[third-party notices](./packages/desktop/THIRD_PARTY_NOTICES.md). HitTab is an independent project, not affiliated with or
+endorsed by the products named here. Their names belong to their owners.

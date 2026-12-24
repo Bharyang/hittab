@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "lib": ["ES2022"],
+    "types": [],
+    "paths": {
+      "@hittab/*": ["../../../plugins/types/*"]
+    }
+  },
+  "include": [
+    "../../../plugins/hittab.d.ts",
+    "../../../plugins/types/**/*.d.ts",
+    "*/*.js"
+  ]
+}

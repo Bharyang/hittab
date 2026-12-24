@@ -1,0 +1,23 @@
+[package]
+name = "hittab-feature-projects"
+version = "0.0.1"
+description = "Project tracking, Home across servers, session import, and remote directory picker dialog for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-servers = { path = "../../crates/hittab-servers" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

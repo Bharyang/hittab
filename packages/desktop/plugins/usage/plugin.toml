@@ -1,0 +1,7 @@
+#:schema ../plugin.schema.json
+id = "usage"
+name = "Usage"
+version = "1.0.0"
+contract = "1.5"
+description = "View your HitTab Go allowance and Console budgets"
+entry = "init.js"

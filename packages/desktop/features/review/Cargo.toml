@@ -1,0 +1,22 @@
+[package]
+name = "hittab-feature-review"
+version = "0.0.1"
+description = "Review changes engine, untracked folder loader, narrow Changes view, and shared file-panel chrome for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-code-view = { path = "../../crates/hittab-code-view" }
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

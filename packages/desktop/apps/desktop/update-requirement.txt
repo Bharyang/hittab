@@ -1,0 +1,1 @@
+anchor apple generic and (identifier "com.hittab.desktop" or identifier "com.hittab.desktop.dev" or identifier "com.hittab.rune" or identifier "com.hittab.rune.beta") and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "0000000000" and notarized

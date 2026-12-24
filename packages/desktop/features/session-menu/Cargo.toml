@@ -1,0 +1,20 @@
+[package]
+name = "hittab-feature-session-menu"
+version = "0.0.1"
+description = "Session right-click context menus, inline and dialog rename, undoable delete, export, and per-session read/mute/hide preferences for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

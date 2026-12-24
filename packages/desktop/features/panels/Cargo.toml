@@ -1,0 +1,22 @@
+[package]
+name = "hittab-feature-panels"
+version = "0.0.1"
+description = "Session side, split, and bottom panel strip, drag/resize/closing state machines, launchers, menus, and persistence for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit = { workspace = true, features = ["mermaid"] }
+rune-knobs.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

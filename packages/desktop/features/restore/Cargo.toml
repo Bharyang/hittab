@@ -1,0 +1,23 @@
+[package]
+name = "hittab-feature-restore"
+version = "0.0.1"
+description = "Window state restoration, composer drafts, blob attachments, timeline places, boot previews, offline transcript copies, and draft undo persistence for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-servers = { path = "../../crates/hittab-servers" }
+hittab-storage = { path = "../../crates/hittab-storage" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rustc-hash.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

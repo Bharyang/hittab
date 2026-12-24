@@ -1,0 +1,18 @@
+[package]
+name = "hittab-feature-plugin-dormancy"
+version = "0.0.1"
+description = "Plugin dormancy lifecycle, periodic active-window sleep sweeps, page-scoped Settings wakes, and quiescent poll gating for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-plugin-runtime = { path = "../../crates/hittab-plugin-runtime" }
+hittab-plugin-spec = { path = "../../crates/hittab-plugin-spec" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+rune.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "hittab-feature-diag"
+version = "0.0.1"
+description = "Privacy-safe .runecap v1 diagnostic capture, offline time-travel viewer drawer, and live motion log for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Retained-heap attribution helper (`CaptureViewerSlot::estimated_bytes`) used when `hittab-desktop` enables `perf-monitor`.
+perf-monitor = []
+
+[dependencies]
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+rune.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+rustc-hash.workspace = true
+serde_json.workspace = true
+session-view = { path = "../../crates/session-view" }
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "hittab-code-view"
+version = "0.0.1"
+description = "Shared virtualized code and diff rendering primitives and data models for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../hittab-i18n" }
+hittab-kit = { path = "../hittab-kit" }
+hittab-search = { path = "../hittab-search" }
+hittab-ui = { path = "../hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

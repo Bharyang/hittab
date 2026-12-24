@@ -1,0 +1,19 @@
+[package]
+name = "hittab-feature-timeline-extras"
+version = "0.0.1"
+description = "Timeline interaction docks (todos, permission, question), live subagent rows, auto-accept, and timeline capture helpers for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+rune.workspace = true
+rune-knobs.workspace = true
+serde_json.workspace = true
+session-view = { path = "../../crates/session-view" }
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "hittab-feature-dictation"
+version = "0.0.1"
+description = "Hex voice dictation state machine, presence watcher, and composer toolbar controls for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+harness-log = { path = "../../crates/harness-log" }
+hex-client = { path = "../../crates/hex-client" }
+notify = "8"
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+
+[lints]
+workspace = true

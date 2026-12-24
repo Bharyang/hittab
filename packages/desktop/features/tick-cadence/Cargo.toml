@@ -1,0 +1,18 @@
+[package]
+name = "hittab-feature-tick-cadence"
+version = "0.0.1"
+description = "Per-window poll cadence state machines, skip-flag classification, preamble caching, and clean-frame certification for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# `perf` module (`PerfPollClock`, `PERF_POLL_CADENCE_SECS`, `PERF_POLL_WAKE_KEY`) used when `hittab-desktop` enables `perf-monitor`.
+perf-monitor = []
+
+[dependencies]
+rune.workspace = true
+session-view = { path = "../../crates/session-view" }
+
+[lints]
+workspace = true

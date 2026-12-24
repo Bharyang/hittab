@@ -1,0 +1,22 @@
+[package]
+name = "hittab-feature-tips"
+version = "0.0.1"
+description = "Paced one-time onboarding tips and queue state machine for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+harness-log = { path = "../../crates/harness-log" }
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+rune.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hex-client = { path = "../../crates/hex-client" }
+
+[lints]
+workspace = true

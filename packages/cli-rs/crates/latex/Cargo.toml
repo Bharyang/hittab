@@ -1,0 +1,23 @@
+[package]
+name = "hittab-latex"
+description = "Terminal renderer for fenced and inline LaTeX."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# The plugin depends on the plugin API alone; the host turns what it returns into widgets.
+[dependencies]
+hittab-plugin-abi.workspace = true
+unicode-segmentation = "1"
+unicode-width.workspace = true
+
+[dev-dependencies]
+hittab-plugin.workspace = true
+hittab-tui-ui.workspace = true
+opentui.workspace = true
+hittab-parity.workspace = true
+serde_json.workspace = true

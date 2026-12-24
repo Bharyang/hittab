@@ -1,0 +1,21 @@
+[package]
+name = "hittab-drive"
+description = "The simulation UI endpoint, HITTAB_DRIVE (H.4)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+log.workspace = true
+hittab-api-types.workspace = true
+hittab-util.workspace = true
+opentui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Only for its re-exported synchronous `tungstenite`; the endpoint runs on plain threads.
+tokio-tungstenite.workspace = true

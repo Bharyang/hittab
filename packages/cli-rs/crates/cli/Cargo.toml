@@ -1,0 +1,64 @@
+[package]
+name = "hittab-cli"
+description = "The hittab-native binary."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "hittab-native"
+path = "src/main.rs"
+
+# Runs the prompt kit's parity scripts (parity/oracle/C.p-prompts.ts); not shipped.
+[[bin]]
+name = "hittab-prompt-demo"
+path = "src/prompt/demo.rs"
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+indexmap.workspace = true
+log = { workspace = true, features = ["kv"] }
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar.workspace = true
+tokio.workspace = true
+unicode-width.workspace = true
+url.workspace = true
+# The terminal size and raw reads of the prompt kit.
+opentui.workspace = true
+hittab-acp.workspace = true
+hittab-api.workspace = true
+hittab-latex.workspace = true
+hittab-local.workspace = true
+hittab-mermaid.workspace = true
+hittab-mini.workspace = true
+hittab-plugin.workspace = true
+hittab-service.workspace = true
+hittab-store.workspace = true
+hittab-tui.workspace = true
+hittab-tui-ui.workspace = true
+hittab-util = { workspace = true, features = ["ring"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["termios", "event", "pty"] }
+libc.workspace = true
+
+[features]
+# TypeScript TUI plugins on the JS host: the pipe carrier, the JS host and its embedded `host.ts` and `compat.js`
+# (ts-feature). On by default; `HITTAB_PLUGIN_JS=0` still turns the host off at run time.
+default = ["ts", "script"]
+ts = ["hittab-tui/ts", "hittab-plugin/ts"]
+# Script plugins, in process. On by default; `HITTAB_PLUGIN_SCRIPT=0` turns them off at run time.
+script = ["hittab-tui/script"]
+
+[dev-dependencies]
+serde_json.workspace = true

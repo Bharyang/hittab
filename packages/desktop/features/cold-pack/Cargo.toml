@@ -1,0 +1,20 @@
+[package]
+name = "hittab-feature-cold-pack"
+version = "0.0.1"
+description = "Incremental cooldown cold-chunk transcript packing, eligibility inspector, and near-top unpack state machines for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+# Export-time cold-pack attribution and live timing (`ColdPackTiming`, `IneligibleReason::ParkedServer`, `ColdPackInspector::{capture, timing, classify_active}`, `Driver::timing`) used when `hittab-desktop` enables `perf-monitor`.
+perf-monitor = []
+
+[dependencies]
+hittab-kit = { path = "../../crates/hittab-kit" }
+rune.workspace = true
+rustc-hash.workspace = true
+session-view = { path = "../../crates/session-view" }
+
+[lints]
+workspace = true

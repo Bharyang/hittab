@@ -1,0 +1,23 @@
+[package]
+name = "hittab-feature-inbox"
+version = "0.0.1"
+description = "Session prompt queue strip, drag/edit/rewrite state machines, durable prompt outbox, and receipt checks for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-storage = { path = "../../crates/hittab-storage" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

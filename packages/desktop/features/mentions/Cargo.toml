@@ -1,0 +1,20 @@
+[package]
+name = "hittab-feature-mentions"
+version = "0.0.1"
+description = "Composer @ mentions popover, search state machine, badges, session chips, and wire encoding for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

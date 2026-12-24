@@ -1,0 +1,11 @@
+{
+  "name": "hittab-production-files",
+  "main": "index.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-08-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "STAGE": "production" },
+  "routes": [{ "pattern": "hittab.com/files/*", "zone_name": "hittab.com" }],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "hittab-production-files" }]
+}

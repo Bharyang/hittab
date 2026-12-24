@@ -1,0 +1,20 @@
+[package]
+name = "hittab-feature-mcp"
+version = "0.0.1"
+description = "MCP server toggle state machine, MCPs dialog, and browser OAuth sign-in dialog for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+harness-log = { path = "../../crates/harness-log" }
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+
+[lints]
+workspace = true

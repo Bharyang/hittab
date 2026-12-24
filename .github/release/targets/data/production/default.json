@@ -1,0 +1,39 @@
+{
+  "name": "hittab-data-production",
+  "compatibilityDate": "2026-07-25",
+  "compatibilityFlags": ["nodejs_compat"],
+  "triggers": [
+    { "type": "fetch", "pattern": "hittab.com/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/en/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/zh/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/zht/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/ko/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/de/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/es/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/fr/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/it/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/da/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/ja/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/pl/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/ru/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/uk/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/ar/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/no/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/br/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/th/data*", "zone": "hittab.com" },
+    { "type": "fetch", "pattern": "hittab.com/tr/data*", "zone": "hittab.com" }
+  ],
+  "observability": { "enabled": true },
+  "workersDev": false,
+  "previewUrls": false,
+  "env": {
+    "ASSETS": { "type": "assets" },
+    "OG_WORKER": { "type": "worker", "worker": "hittab-data-og-production" },
+    "STAGE": { "type": "text", "value": "production" },
+    "PUBLIC_URL": { "type": "text", "value": "https://hittab.com/data" },
+    "DATA_DATABASE_HOST": { "type": "secret" },
+    "DATA_DATABASE_USERNAME": { "type": "secret" },
+    "DATA_DATABASE_PASSWORD": { "type": "secret" }
+  },
+  "manifest": { "type": "partial", "mainModule": "index.mjs", "modules": {} }
+}

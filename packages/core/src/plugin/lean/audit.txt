@@ -1,0 +1,8 @@
+Look through this whole project for code that doesn't need to exist. Change nothing.
+
+Focus on: ${target}
+If that is empty, cover the whole project.
+
+Look for unused code and settings, things written twice, wrappers that add nothing, options nobody sets, dependencies used for a few lines, and code the language or an installed library already does. Search for users of each one before you call it unused, including config, tests and dynamic use.
+
+List the findings with the biggest saving first. For each: the file and line, why it isn't needed, what to do instead, and roughly how many lines go. End with the total, and what you didn't look at.

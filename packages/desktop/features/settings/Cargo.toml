@@ -1,0 +1,25 @@
+[package]
+name = "hittab-feature-settings"
+version = "0.0.1"
+description = "Settings screen, preferences persistence, search, and all built-in settings pages for HitTab (Rune)"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+harness-log = { path = "../../crates/harness-log" }
+hittab-i18n = { path = "../../crates/hittab-i18n" }
+hittab-kernel = { path = "../../crates/hittab-kernel" }
+hittab-kit = { path = "../../crates/hittab-kit" }
+hittab-platform = { path = "../../crates/hittab-platform" }
+hittab-runtime = { path = "../../crates/hittab-runtime" }
+hittab-search = { path = "../../crates/hittab-search" }
+hittab-servers = { path = "../../crates/hittab-servers" }
+hittab-ui = { path = "../../crates/hittab-ui" }
+rune.workspace = true
+rune-kit.workspace = true
+rune-theme-opencode.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,15 @@
+[package]
+name = "hittab-servers"
+version = "0.0.1"
+description = "Desktop shell multi-server registry, health, controller, Home, Settings, tab, and legacy migration state machines for HitTab (Rune)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+hittab-kit = { path = "../hittab-kit" }
+rune-core.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
