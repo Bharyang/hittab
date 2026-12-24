@@ -16,42 +16,26 @@
 </p>
 
 <p align="center">
-  <a href="https://hittab.com"><picture><source srcset="https://hittab.com/brand/badges/hittab-built-with-a-dark-20.svg" media="(prefers-color-scheme: dark)"><source srcset="https://hittab.com/brand/badges/hittab-built-with-a-light-20.svg" media="(prefers-color-scheme: light)"><img src="https://hittab.com/brand/badges/hittab-built-with-a-light-20.svg" alt="Built with HitTab" height="20"></picture></a>
   <img src="https://img.shields.io/badge/engine-Rune-242424?style=flat-square&labelColor=161616" alt="Engine: Rune" height="20">
   <img src="https://img.shields.io/badge/backends-Metal%20%C2%B7%20DX12%20%C2%B7%20Vulkan%20%C2%B7%20WebGPU-242424?style=flat-square&labelColor=161616" alt="Backends: Metal, DX12, Vulkan, WebGPU" height="20">
 </p>
 
 <p align="center">
-  <picture>
-    <source srcset="docs/assets/app-hero-dark.png" media="(prefers-color-scheme: dark)">
-    <source srcset="docs/assets/app-hero-light.png" media="(prefers-color-scheme: light)">
-    <img src="docs/assets/app-hero-light.png" alt="HitTab (Rune) session with native GPU generative UI, vector flowchart, and split diff review" width="100%">
-  </picture>
+  <img src="../../.github/assets/hittab-desktop.webp" alt="HitTab desktop app" width="100%">
 </p>
 
-## Try the `dev` build
+## Download
 
-No Electron, no DOM, no Chromium at startup. Download the latest `dev` build:
+No Electron, no DOM, no Chromium at startup.
 
-| Platform | Download (`dev`) |
+| System | Status |
 | --- | --- |
-| **macOS** | [Apple Silicon (`.dmg`)](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-mac-arm64.dmg) · [Intel (`.dmg`)](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-mac-x64.dmg) |
-| **Windows** | [x64 setup](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-win-x64.exe) · [arm64 setup](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-win-arm64.exe) |
-| **Linux x64** | [AppImage](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-linux-x86_64.AppImage) · [DEB](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-linux-amd64.deb) · [RPM](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-linux-x86_64.rpm) |
-| **Linux arm64** | [AppImage](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-linux-arm64.AppImage) · [DEB](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-linux-arm64.deb) · [RPM](https://hittab.com/update/api/dev/desktop/hittab/hittab-desktop-linux-aarch64.rpm) |
-
-<sub>Set <code>chmod +x</code> on Linux AppImage files. macOS, Windows, and Linux AppImage <code>dev</code> builds (blue **HitTab Dev** app) auto-update in the background. Want to test a pull request alongside <code>dev</code>? See <a href="docs/trying-hittab-rune.md">docs/trying-hittab-rune.md</a>. Release channels and signing: <a href="docs/releasing.md">docs/releasing.md</a>.</sub>
+| Windows 10 and 11 (64-bit) | [Download the .exe](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe) |
+| macOS | Coming soon |
+| Linux | Coming soon |
 
 ## What's inside
 
-<p align="center">
-  <img src="docs/assets/showcase-terminal.png" alt="Side tabs, session timeline, and Ghostty-VT terminal pane" width="49%">
-  <img src="docs/assets/showcase-diagram.png" alt="Native GPU vector sequence diagram in light mode" width="49%">
-</p>
-<p align="center">
-  <img src="docs/assets/showcase-appearance.png" alt="Settings Appearance showing Windfoil GPU outline text rendering" width="49%">
-  <img src="docs/assets/showcase-egg.png" alt="New-session wordmark Easter egg: 800-pin 3D GPU board and lodger" width="49%">
-</p>
 
 - **Windfoil GPU text.** Draws each glyph's exact coverage directly from its vector outline on the GPU, so text stays sharp while zooming or moving.
 - **Zero Chromium at startup.** The built-in browser pane (`⌃⌘B` / `Ctrl+Alt+B`) fetches an isolated CEF sidecar (`apps/browser-engine`) lazily on demand. If you never open it, you never pay for it.
