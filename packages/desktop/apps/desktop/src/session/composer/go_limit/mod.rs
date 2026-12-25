@@ -353,6 +353,41 @@ fn decode_next(ty: &str, status: Option<u16>, body: Option<&str>) -> Option<GoNe
     }
 }
 
+/// The chats whose last step stopped at a limit, so the chat list can say so. A chat leaves it when
+/// it carries on.
+pub(crate) static LIMITED: Slot<Vec<(ServerKey, String)>> = Slot::new();
+
+pub(crate) fn limited(s: &App, server: &ServerKey, session_id: &str) -> bool {
+    s.kernel.slots.get(&LIMITED).iter().any(|(srv, id)| id == session_id && same_peer_key(srv, server))
+}
+
+fn set_limited(s: &mut App, server: &ServerKey, session_id: &str, on: bool) -> bool {
+    if s.kernel.slots.untracked(&LIMITED).iter().any(|(srv, id)| id == session_id && same_peer_key(srv, server)) == on {
+        return false;
+    }
+    let all = s.kernel.slots.get_mut(&LIMITED);
+    if on {
+        all.push((server.clone(), session_id.to_owned()));
+    } else {
+        all.retain(|(srv, id)| id != session_id || !same_peer_key(srv, server));
+    }
+    true
+}
+
+/// Whether a failed step stopped at a limit: used up, or not paid for.
+fn stopped_at_limit(error: &Value) -> bool {
+    // A rate limit passes by itself within moments, so it isn't one of these.
+    const LIMITS: [&str; 6] = [
+        "provider.go-limit",
+        "provider.free-limit",
+        "provider.budget-limit",
+        "provider.model-budget-limit",
+        "provider.chatgpt-limit",
+        "provider.chatgpt-workspace-limit",
+    ];
+    error["type"].as_str().is_some_and(|ty| LIMITS.contains(&ty)) || error["status"].as_u64() == Some(402)
+}
+
 /// Handles live session events for the Go limit tray (`go-limit-tray.tsx:236-274`).
 pub(crate) fn on_event(s: &mut App, ty: &str, session_id: &str, data: &Value, deleted: &[String], selected: bool) -> bool {
     let server = s.checkout.active_untracked().clone();
@@ -360,7 +395,13 @@ pub(crate) fn on_event(s: &mut App, ty: &str, session_id: &str, data: &Value, de
     if selected && !session_id.is_empty() {
         changed |= on_model_changed(s, session_id);
     }
+    match ty {
+        "session.step.failed" if stopped_at_limit(&data["error"]) => changed |= set_limited(s, &server, session_id, true),
+        "session.step.started" => changed |= set_limited(s, &server, session_id, false),
+        _ => {}
+    }
     for del in deleted {
+        changed |= set_limited(s, &server, del, false);
         changed |= dispatch(s, Event::SessionDeleted { server: server.clone(), session_id: del.clone() });
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         {

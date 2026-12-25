@@ -167,6 +167,8 @@ fn browser_tasks(s: &App, p: &Pal) -> Option<El> {
             })
             .child(rune::text(label.to_owned()).font(LABEL).color(p.text).nowrap())
     };
+    // Someone on the free try has no other AI, so a chat that stopped at a limit means it's over.
+    let trial = if s.kernel.slots.get(&crate::go_limit::LIMITED).is_empty() { hittab_i18n::t!("rune.trial.on") } else { hittab_i18n::t!("rune.trial.done") };
     Some(
         col()
             .key("browser-tasks")
@@ -174,7 +176,7 @@ fn browser_tasks(s: &App, p: &Pal) -> Option<El> {
             .mt(20.0)
             .gap(10.0)
             .items_center()
-            .children(crate::account::trying(s).then(|| rune::text(hittab_i18n::t!("rune.trial.on")).key("trial-on").font(LABEL).color(p.muted).wrap()))
+            .children(crate::account::trying(s).then(|| rune::text(trial).key("trial-on").font(LABEL).color(p.muted).wrap()))
             .child(rune::text(hittab_i18n::t!("rune.tasks.title")).font(LABEL).color(p.muted))
             .child(row().gap(8.0).wrap().center().children(tasks.map(task))),
     )

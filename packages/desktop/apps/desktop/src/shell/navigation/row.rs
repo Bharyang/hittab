@@ -276,6 +276,8 @@ fn render_session_row(
         (0.0, false)
     };
     let heard = s.session_browser_heard(&info.server, &info.id);
+    let limited = !matches!(sr.status, Status::Working | Status::Approval | Status::Question)
+        && crate::go_limit::limited(s, &info.server, &info.id);
     let row_ver = {
         use std::hash::{Hash, Hasher};
         let mut h = std::hash::DefaultHasher::new();
@@ -290,7 +292,7 @@ fn render_session_row(
             (info.running_children, info.status, info.activity, info.archived, info.hidden),
             (sr.status, sr.depth, sr.subagents, sr.pinned, selected, sr.archived, sr.hidden_until_reply, ArchiveAction::for_row(sr)),
             (drag_offset.to_bits(), drag_lifted),
-            (pos, size, under_project, under_server, marked, muted, has_draft, multi_selected, heard),
+            (pos, size, under_project, under_server, marked, muted, has_draft, multi_selected, heard, limited),
             (design, actions, server_label.as_deref(), age),
         )
             .hash(&mut h);
@@ -470,6 +472,9 @@ fn render_session_row(
                 })
                 .children(leading)
                 .child(stack)
+                .children(limited.then(|| {
+                    text(t!("rune.sidebar.limited")).font(SUB_META).color(p.muted).help(t!("rune.sidebar.limited.help"))
+                }))
                 .children(heard.map(|tab| crate::view::sidebar::pins::speaker_mark(p, tab)))
                 .children(sr.subagents.map(|view| subagent_toggle(p, sr, view)));
             let row_el = if draggable { pinned_drag(row_el, sr.uid(), drag_offset, drag_lifted) } else { row_el };
