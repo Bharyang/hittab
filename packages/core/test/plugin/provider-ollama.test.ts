@@ -141,7 +141,7 @@ describe("OllamaPlugin", () => {
             limit: { context: 16_384 },
             settings: { reasoningEffort: "none" },
             experimental: { defaultVariant: "none" },
-            variants: ["none", "low", "medium", "high"].map((id) => ({ id })),
+            variants: ["none", "high"].map((id) => ({ id })),
           })
           expect(yield* modelState.get(providerID, Model.ID.make("nomic-embed"))).toBeUndefined()
           expect(requests).toContainEqual({ method: "GET", path: "/api/tags" })

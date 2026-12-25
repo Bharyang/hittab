@@ -101,7 +101,11 @@ export function createLocalProviderPlugin<Discovered>(input: {
                 model.settings = spec.thinking === "off" ? { reasoningEffort: "none" } : undefined
                 model.variants = [
                   ...Variant.resolve({ ...model, package: "@hittab/ai/providers/openai-compatible" }, [
-                    { type: "effort", values: ["none", "low", "medium", "high"] },
+                    // Clients start at medium when a model offers it, which is what a small one must not do.
+                    {
+                      type: "effort",
+                      values: spec.thinking === "off" ? ["none", "high"] : ["none", "low", "medium", "high"],
+                    },
                   ]),
                 ]
               }
