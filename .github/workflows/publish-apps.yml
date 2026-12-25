@@ -40,13 +40,15 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Collect the installers
         run: |
           mkdir out
           for run in $RUNS; do
-            facts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '"\(.conclusion) \(.head_sha)"')
-            [ "$facts" = "success $COMMIT" ] || { echo "run $run is not a finished build of $COMMIT: $facts"; exit 1; }
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success ] || { echo "run $run did not succeed"; exit 1; }
+            built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)
+            git diff --quiet "$built" "$COMMIT" -- packages || { echo "run $run built other code: $built"; exit 1; }
             gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'packages-*' --pattern 'image-*' --dir "raw/$run"
           done
           find raw -type f -exec mv -t out {} +
