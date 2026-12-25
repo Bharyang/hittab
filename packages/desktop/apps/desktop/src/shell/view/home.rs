@@ -583,6 +583,10 @@ fn no_server_home(s: &App, p: &Pal) -> El {
     };
     // Only the local default is a server to start; any other address is one to reach.
     let local = addr == hittab_kit::client::DEFAULT_SERVER;
+    #[cfg(not(target_arch = "wasm32"))]
+    let refused = local && (crate::servers::sidecar::refused() || s.fixture_run.variant == 3);
+    #[cfg(target_arch = "wasm32")]
+    let refused = false;
     let checking = crate::launch::checking(s);
     let copy_key = "no-server-copy";
     let cmd_row = row()
@@ -642,7 +646,15 @@ fn no_server_home(s: &App, p: &Pal) -> El {
             .build(kit)
             .key("no-server-add")
     });
-    let disable_local = (local && crate::servers::has_local_server_slot()).then(|| {
+    let help = refused.then(|| {
+        crate::widgets::button(t!("rune.home.refused.help"), ButtonVariant::Contrast)
+            .on_press(|_: &mut App, tx: &mut Tx| {
+                crate::open_in::open_external(tx, "https://hittab.com/help#windows-blocked");
+            })
+            .build(kit)
+            .key("no-server-help")
+    });
+    let disable_local = (local && !refused && crate::servers::has_local_server_slot()).then(|| {
         crate::widgets::button(t!("rune.server.menu.disableLocal"), ButtonVariant::GhostMuted)
             .on_press(|s: &mut App, tx: &mut Tx| s.set_disable_local_server(true, tx))
             .build(kit)
@@ -662,16 +674,16 @@ fn no_server_home(s: &App, p: &Pal) -> El {
             col()
                 .w_full()
                 .gap(6.0)
-                .child(text(if local { t!("rune.home.noServer.title") } else { t!("rune.home.noServer.remoteTitle") }).font(H2).color(p.text))
+                .child(text(if refused { t!("rune.home.refused.title") } else if local { t!("rune.home.noServer.title") } else { t!("rune.home.noServer.remoteTitle") }).font(H2).color(p.text))
                 .child(
-                    text(if local { t!("rune.home.noServer.description").to_owned() } else { t!("rune.home.noServer.remoteDescription", address = addr) })
+                    text(if refused { t!("rune.home.refused.description").to_owned() } else if local { t!("rune.home.noServer.description").to_owned() } else { t!("rune.home.noServer.remoteDescription", address = addr) })
                         .font(PROMPT)
                         .color(p.muted)
                         .wrap(),
                 ),
         )
-        .children(local.then_some(cmd_row))
-        .child(row().w_full().gap(8.0).center_y().child(retry).children(add_server).children(disable_local));
+        .children((local && !refused).then_some(cmd_row))
+        .child(row().w_full().gap(8.0).center_y().child(retry).children(help).children(add_server).children(disable_local));
 
     // `connect-server`: a plain `overflow: auto` box's bar (`servers/connect/screen.css:5-7`).
     session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))
@@ -778,6 +790,7 @@ mod no_server_story {
 
     rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
         ("no-server", setup),
+        ("no-server-refused", |s| { *s.fixture_run.variant = 3; setup(s) }),
         ("no-server-remote", |s| { *s.fixture_run.variant = 2; setup(s) }),
     ]);
 }

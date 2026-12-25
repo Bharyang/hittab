@@ -80,6 +80,8 @@ struct Manager {
 
 static MANAGER: OnceLock<Manager> = OnceLock::new();
 static STARTED: Once = Once::new();
+/// Whether this computer's own protection refused to run the bundled server at the last start.
+static REFUSED: AtomicBool = AtomicBool::new(false);
 static WAKERS: Mutex<Vec<rune::Waker>> = Mutex::new(Vec::new());
 static STOP_LOCK: Mutex<()> = Mutex::new(());
 
@@ -255,6 +257,19 @@ pub(crate) fn is_starting() -> bool {
     let Some(m) = MANAGER.get() else { return false };
     let inner = m.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     inner.active && matches!(inner.state, machine::State::Connecting { .. } | machine::State::Reconnecting { .. })
+}
+
+/// Whether this computer's protection (Smart App Control, an antivirus or a company's rules) keeps
+/// the bundled server from running, which trying again doesn't change.
+pub(crate) fn refused() -> bool {
+    REFUSED.load(Ordering::Acquire)
+}
+
+/// Whether `error` is Windows refusing to run a program: `ERROR_VIRUS_INFECTED`,
+/// `ERROR_VIRUS_DELETED`, `ERROR_ACCESS_DISABLED_BY_POLICY` and
+/// `ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION`, Smart App Control's own.
+pub(super) fn is_refusal(error: &std::io::Error) -> bool {
+    cfg!(windows) && matches!(error.raw_os_error(), Some(225 | 226 | 1260 | 4551))
 }
 
 /// Latest published local background service, if any (non-blocking).
@@ -505,6 +520,7 @@ fn dispatch_with(m: &Manager, event: Event, meta: DispatchMeta) {
                 Effect::Connect { attempt, mode } => connects.push((attempt, mode)),
                 Effect::Verify { attempt } => verifies.push(attempt),
                 Effect::Publish(data) => {
+                    REFUSED.store(false, Ordering::Release);
                     inner.published = Some(data);
                     let next_ver = inner.published_version.wrapping_add(1);
                     inner.published_version = next_ver;

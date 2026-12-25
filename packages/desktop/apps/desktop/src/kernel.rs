@@ -335,6 +335,16 @@ pub fn build() -> Kernel<App> {
             .with_dismiss(crate::account::close),
     );
     b.register_overlay(
+        pal_overlay!(crate::publish::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::publish::view(s, &p, cx))
+            .with_is_open(crate::publish::is_open)
+            .with_dismiss(crate::publish::close),
+    );
+    b.register_overlay(
+        pal_overlay!(crate::setup::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::setup::view(s, &p, cx))
+            .with_is_open(crate::setup::is_open)
+            .with_dismiss(crate::setup::close),
+    );
+    b.register_overlay(
         pal_overlay!(crate::servers::remove::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::servers::remove::view(s, &p, cx))
             .with_is_open(|s| !matches!(s.kernel.slots.get(&crate::servers::remove::REMOVE), crate::servers::remove::State::Closed)).above(crate::servers::dialog::OVERLAY_ID)
             .with_dismiss(crate::servers::remove::cancel),
@@ -369,7 +379,7 @@ pub fn build() -> Kernel<App> {
         crate::events::TAIL_CHANGE,
         crate::speech::SPEECH, crate::crash_notice::CRASH_NOTICE, crate::deep_links::LOOKUPS,
         crate::diag_capture::DIAG_CAPTURE, crate::export_logs::EXPORT_LOGS, crate::install_cli::INSTALL_CLI,
-        crate::key_sequence::SEQUENCE, crate::servers::connect_screen::CONNECT_SCREEN, crate::servers::dialog::DIALOG, crate::servers::remove::REMOVE, crate::account::ACCOUNT,
+        crate::key_sequence::SEQUENCE, crate::servers::connect_screen::CONNECT_SCREEN, crate::servers::dialog::DIALOG, crate::servers::remove::REMOVE, crate::account::ACCOUNT, crate::setup::SETUP, crate::publish::PUBLISH,
         crate::shell::memory_reclaim::SWEEP, crate::shell::tab_hibernate::HIBERNATE,
         crate::servers::health::HEALTH_WAKE, crate::plugin_host::native::embeds::EMBEDS,
         crate::plugin_host::aux_windows::AUX_MANAGER, crate::plugin_host::aux_windows::AUX_HOST, crate::plugin_host::aux_windows::AUX_EDITORS,
@@ -485,6 +495,7 @@ fn register_core_systems(b: &mut KernelBuilder<App>) {
             .with_dismiss(|s, tx| crate::deep_links::decline_current(s, tx)),
     );
     b.schedule(stage::INGEST_DISPATCH, "account.poll", |s, _, tx| crate::account::poll(s, tx));
+    b.schedule(stage::INGEST_DISPATCH, "setup.poll", |s, _, tx| crate::setup::poll(s, tx));
     b.schedule(stage::INGEST_DISPATCH, "deep_links.drain", |s, _, tx| crate::deep_links::drain(s, tx))
         .after("panels.sync_composer");
 

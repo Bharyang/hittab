@@ -128,6 +128,58 @@ fn start_question(s: &App, p: &Pal, width: f32) -> El {
         .child(rune::text(words).font(QUESTION).color(p.text).truncate())
 }
 
+/// Things to try with the browser in the app: each puts its request in the composer, with the part
+/// the person fills in selected.
+#[cfg(not(target_arch = "wasm32"))]
+fn browser_tasks(s: &App, p: &Pal) -> Option<El> {
+    const LABEL: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
+    if !s.composer.text.is_empty() {
+        return None;
+    }
+    let tasks = [
+        ("test", hittab_i18n::t!("rune.tasks.test"), hittab_i18n::t!("rune.tasks.test.ask")),
+        ("compare", hittab_i18n::t!("rune.tasks.compare"), hittab_i18n::t!("rune.tasks.compare.ask")),
+        ("research", hittab_i18n::t!("rune.tasks.research"), hittab_i18n::t!("rune.tasks.research.ask")),
+        ("form", hittab_i18n::t!("rune.tasks.form"), hittab_i18n::t!("rune.tasks.form.ask")),
+    ];
+    let task = |(key, label, ask): (&str, &'static str, &'static str)| {
+        row()
+            .key(format!("browser-task-{key}"))
+            .role("button")
+            .label(label.to_owned())
+            .h(30.0)
+            .px(12.0)
+            .center()
+            .radius(15.0)
+            .focus_inset(p)
+            .box_shadow(Pal::ring_out(p.ring))
+            .hover(p.hover)
+            .press(p.pressed)
+            .on_press(move |s: &mut App, tx: &mut Tx| {
+                let len = s.composer.text.len();
+                s.composer.set_selection(0, len);
+                s.composer.insert(ask);
+                if let (Some(from), Some(to)) = (ask.find('['), ask.find(']')) {
+                    s.composer.set_selection(from, to + 1);
+                }
+                tx.instant();
+                s.focus_composer(tx);
+            })
+            .child(rune::text(label.to_owned()).font(LABEL).color(p.text).nowrap())
+    };
+    Some(
+        col()
+            .key("browser-tasks")
+            .w_full()
+            .mt(20.0)
+            .gap(10.0)
+            .items_center()
+            .children(crate::account::trying(s).then(|| rune::text(hittab_i18n::t!("rune.trial.on")).key("trial-on").font(LABEL).color(p.muted).wrap()))
+            .child(rune::text(hittab_i18n::t!("rune.tasks.title")).font(LABEL).color(p.muted))
+            .child(row().gap(8.0).wrap().center().children(tasks.map(task))),
+    )
+}
+
 /// The new-session page, as Desktop's `new-session/view.tsx`: the wordmark about a quarter of
 /// the way down, the composer 32 below it with where the session will start under that, and the
 /// wordmark's Easter egg (`egg`) about them while it's out.
@@ -232,6 +284,10 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
         _ => Vec::new(),
     };
     let after = crate::plugin_host::draft_composer_after_slots(s, p);
+    #[cfg(not(target_arch = "wasm32"))]
+    let tasks = if egg || missing { None } else { browser_tasks(s, p) };
+    #[cfg(target_arch = "wasm32")]
+    let tasks: Option<El> = None;
     let content = col()
         .key("draft-content")
         .w_full()
@@ -249,6 +305,7 @@ pub(crate) fn draft_page(s: &App, p: &Pal, panel_sz: (f32, f32)) -> El {
             (!before.is_empty()).then(|| col().key("plugin-composer-before").w_full().mt(16.0).mb(-20.0).gap(6.0).children(before))
         })
         .child(wrap)
+        .children(tasks)
         .children((!after.is_empty()).then(|| col().key("plugin-draft-composer-after").w_full().mt(12.0).gap(8.0).children(after)));
     let above = match above_h {
         Some(h) => el().key("above").h(h).shrink(),

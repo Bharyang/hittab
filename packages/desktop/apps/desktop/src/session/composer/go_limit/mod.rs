@@ -13,6 +13,7 @@
 mod scenes;
 pub(crate) mod buy;
 mod models;
+mod trial;
 mod view;
 
 use std::cell::Cell;
@@ -93,6 +94,8 @@ pub enum GoNextKind {
     AccessEnded,
     AccessLapsed { body_kind: LapsedBody },
     AccessPaused { resumes_at: Option<i64> },
+    /// The try without an account is over; the chat goes on once there is an account or another AI.
+    TrialEnded,
     /// Free limit refused a workspace that has HitTab Go (`provider.go-active`, `hittab#69823`).
     GoActive,
 }
@@ -117,6 +120,10 @@ pub struct GoLimit {
 }
 
 impl GoLimit {
+    pub fn is_trial(&self) -> bool {
+        self.next.as_ref().is_some_and(|n| matches!(n.kind, GoNextKind::TrialEnded))
+    }
+
     pub fn is_go_active(&self) -> bool {
         self.next.as_ref().is_some_and(|n| matches!(n.kind, GoNextKind::GoActive))
     }
@@ -212,6 +219,12 @@ pub fn step(state: &mut State, event: Event) -> bool {
         Event::ModelChanged { server, session_id, model_key } => match state {
             // Switching models dismisses the tray; the session's model loading after a refusal it
             // shows from history records the key without dismissing (`go-limit-tray.tsx:236-245`).
+            // Signing in brings other models, and the way back to the task has to stay.
+            State::Shown(shown) if shown.matches_session(&server, &session_id) && shown.limit.is_trial() => {
+                let changed = shown.model_key != model_key;
+                shown.model_key = model_key;
+                changed
+            }
             State::Shown(shown) if shown.matches_session(&server, &session_id) => match (&shown.model_key, model_key) {
                 (None, Some(next)) => {
                     shown.model_key = Some(next);
@@ -423,7 +436,9 @@ pub(crate) fn show_failure_ready(s: &mut App, input: GoFailureInput) -> bool {
         return false;
     }
     let body = input.body.as_deref();
-    let next = if input.ty == "provider.go-active" {
+    let next = if body.is_some_and(|b| b.contains(trial::ENDED)) {
+        Some(GoNext { kind: GoNextKind::TrialEnded, product: GoProduct::Go, actions: Vec::new() })
+    } else if input.ty == "provider.go-active" {
         Some(GoNext { kind: GoNextKind::GoActive, product: GoProduct::Go, actions: Vec::new() })
     } else {
         decode_next(&input.ty, input.status, body)
@@ -677,7 +692,8 @@ pub(crate) fn shown_for(s: &App, session_id: &str) -> bool {
 pub(crate) fn dock_stamp(s: &App) -> Option<(u64, i64, bool)> {
     let Route::Session { server, id } = &*s.route else { return None };
     if shown_on(s, server, id) {
-        return Some((s.kernel.slots.version(&GO_LIMIT), s.now_minute_ms(), has_free_model(s)));
+        let ready = u64::from(trial::ready(s)) << 63;
+        return Some((s.kernel.slots.version(&GO_LIMIT) ^ ready, s.now_minute_ms(), has_free_model(s)));
     }
     #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
     if let Some(ver) = crate::location_missing::split::lazy::pending_go_tray_version(s, server, id) {

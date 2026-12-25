@@ -18,37 +18,31 @@ pub(super) fn account(s: &App) -> Option<String> {
     crate::account::email(s)
 }
 
-/// The computer's user, as the name while no account is signed in.
-fn computer_user() -> &'static str {
-    static USER: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    USER.get_or_init(|| {
-        ["USERNAME", "USER"]
-            .into_iter()
-            .filter_map(|k| std::env::var(k).ok())
-            .find(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| "HitTab".to_owned())
-    })
-}
-
 /// The row: an initial in a circle, the name over the sign-in's state, and the menu's chevron.
 pub(super) fn row_view(s: &App, p: &Pal) -> El {
     let open = s.popup.open_at(ANCHOR);
     let account = account(s);
+    // Only an account is ever named here: the computer's own user would look like someone signed in.
     // Nothing is claimed until the sign-ins are read.
-    let state = if account.is_some() {
-        Some(t!("rune.profile.account"))
-    } else {
-        crate::account::signed_out(s).then(|| t!("rune.profile.signedOut"))
+    let signed_in = account.is_some();
+    let (name, state) = match account {
+        Some(email) => (email, Some(t!("rune.profile.account"))),
+        None if crate::account::signed_out(s) => (t!("rune.profile.signedOut").to_owned(), None),
+        None if crate::launch::offline(s) => ("HitTab".to_owned(), Some(t!("rune.profile.offline"))),
+        None => ("HitTab".to_owned(), None),
     };
-    let name = account.unwrap_or_else(|| computer_user().to_owned());
     let initial: String = name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
     let (fill, _) = p.avatars[7];
     let avatar = el()
         .size(26.0, 26.0)
         .radius(13.0)
         .center()
-        .fill(fill)
-        .child(text(initial).font(TextStyle::new(12.0, 600.0).lh(16.0)).color(p.avatar_fg));
+        .fill(if signed_in { fill } else { p.hover })
+        .child(if signed_in {
+            text(initial).font(TextStyle::new(12.0, 600.0).lh(16.0)).color(p.avatar_fg)
+        } else {
+            icon(&ic::GLOBE, 14.0).color(p.icon_muted)
+        });
     let words = col()
         .grow(1.0)
         .shrink()
@@ -131,7 +125,7 @@ fn menu(s: &App) -> Menu {
     let account = if account(s).is_some() {
         Item::new("account", t!("rune.profile.manage"))
     } else {
-        Item::new("account", sign_in_label(s))
+        Item::new("account", sign_in_label(s)).enabled(crate::account::listed(s))
     };
     Menu::new(t!("rune.profile.menu"))
         .above()
@@ -145,6 +139,7 @@ fn menu(s: &App) -> Menu {
         .item(Item::new("usage", t!("command.usage.view")).icon(Page::Models.icon()))
         .separator()
         .item(account.icon(&ic::GLOBE))
+        .item(Item::new("setup", t!("rune.setup.title")).icon(&ic::CIRCLE_CHECK))
         .item(Item::new("connect", t!("command.provider.connect")).icon(Page::Providers.icon()))
         .item(Item::new("founders", t!("rune.founders.title")).icon(Page::Founders.icon()))
         .separator()
@@ -169,6 +164,7 @@ fn pick(s: &mut App, id: &str, tx: &mut Tx) {
             crate::plugin_host::run_command(s, "usage.view", tx);
         }
         "account" => crate::account::open(s, tx),
+        "setup" => crate::setup::open(s, tx),
         "founders" => s.open_settings_page(Page::Founders, tx),
         "connect" => s.open_connect(None, false, tx),
         "help" => {

@@ -226,7 +226,8 @@ mod win {
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     const TRAMPOLINE_MAX_LINE_BYTES: usize = 4096;
-    const TRAMPOLINE_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+    /// Windows can take 20 s to look a new program up before it runs or refuses it.
+    const TRAMPOLINE_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(45);
     const TRAMPOLINE_POLL_MS: u32 = 2;
     const TRAMPOLINE_EXIT_TIMEOUT_MS: u32 = 500;
     const TRAMPOLINE_KILL_WAIT_MS: u32 = 500;

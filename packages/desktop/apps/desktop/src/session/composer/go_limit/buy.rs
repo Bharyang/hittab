@@ -44,6 +44,13 @@ pub struct Sale {
     pub cents: Option<i64>,
 }
 
+/// An amount of credit on sale, and what is left of it after the card fee.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Credit {
+    pub cents: i64,
+    pub get: i64,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct Card {
     pub brand: String,
@@ -62,6 +69,11 @@ pub struct Offer {
     /// Free or bought credit left, in cents.
     #[serde(default)]
     pub credit: Option<i64>,
+    #[serde(default)]
+    pub credits: Vec<Credit>,
+    /// Credit pays exactly what the AI companies charge.
+    #[serde(default)]
+    pub at_cost: bool,
     pub can_buy: bool,
     pub test: bool,
     pub url: String,
@@ -73,6 +85,8 @@ pub enum Want {
     /// The next larger plan.
     Upgrade,
     Plan(String),
+    /// Credit, by its price in cents.
+    Credit(i64),
 }
 
 /// One press of a buy button. Sending it again never charges again.
@@ -144,6 +158,7 @@ pub fn step(state: &mut Buy, event: Event) -> Option<Effect> {
             let order = match &want {
                 Want::Reset => offer.reset.as_ref().map(|r| (None, r.cents)),
                 Want::Upgrade => offer.upgrade.as_ref().map(|u| (Some(u.id.clone()), u.cents)),
+                Want::Credit(cents) => offer.credits.iter().find(|c| c.cents == *cents).map(|c| (Some(c.cents.to_string()), c.cents)),
                 Want::Plan(id) => offer.plans.iter().find(|p| p.id == *id).and_then(|p| Some((Some(p.id.clone()), p.cents?))),
             };
             let Some((item, cents)) = order else {
@@ -214,7 +229,12 @@ fn run(s: &mut App, effect: Option<Effect>, tx: &mut Tx) {
         Some(Effect::Send(order)) => charge(s, order, send),
         Some(Effect::Paid) => {
             let server = shown_server(s);
+            // A chat that stopped for good is picked up again; a waiting one notices by itself.
+            let stopped = matches!(&s.kernel.slots.untracked(&GO_LIMIT).state, State::Shown(shown) if !shown.limit.waits);
             dispatch(s, TrayEvent::Dismiss);
+            if stopped {
+                super::trial::carry_on(s, tx);
+            }
             crate::status_toast::succeed(s, t!("rune.buy.paid.title"), t!("rune.buy.paid.description"));
             if let Some(server) = server {
                 hittab_feature_settings::pages::go_usage::invalidate(s, &server);
@@ -254,6 +274,7 @@ pub(crate) fn charge(s: &mut App, order: Order, send: Send) {
     let kind = match order.want {
         Want::Reset => "reset",
         Want::Upgrade | Want::Plan(_) => "plan",
+        Want::Credit(_) => "credit",
     };
     let mut body = json!({ "kind": kind, "cents": order.cents, "request": order.request });
     if let Some(item) = order.item {

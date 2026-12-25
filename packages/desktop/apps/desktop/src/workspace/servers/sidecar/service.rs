@@ -213,6 +213,7 @@ struct Contender {
 #[cold]
 #[inline(never)]
 fn start_failed(e: std::io::Error) -> String {
+    super::REFUSED.store(super::is_refusal(&e), Ordering::Release);
     hittab_i18n::t!("rune.sidecar.startFailed", error = e)
 }
 

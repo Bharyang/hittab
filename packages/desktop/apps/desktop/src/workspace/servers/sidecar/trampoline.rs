@@ -73,7 +73,10 @@ pub(crate) fn spawn_command_detached(cmd: &mut Command) -> io::Result<Child> {
     let base = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
     cmd.creation_flags(base | CREATE_BREAKAWAY_FROM_JOB)
         .spawn()
-        .or_else(|_| cmd.creation_flags(base).spawn())
+        .or_else(|error| {
+            // Asking again only makes Windows look the same file up once more.
+            if super::is_refusal(&error) { Err(error) } else { cmd.creation_flags(base).spawn() }
+        })
 }
 
 /// If `argv[1]` equals [`FLAG`], runs the bounded two-phase detached-spawn handshake and exits

@@ -512,7 +512,7 @@ impl Pickers {
             .filter(|c| connected(&c.provider) && cat.models.find_first_ref(&c.provider, &c.id).is_some())
             .map(|c| (c.provider.as_str(), c.id.as_str(), c.variant.as_str()));
         // HitTab's server names Auto for people who haven't chosen yet. Someone who has gets what they chose.
-        let auto = configured.filter(|&(provider, id, _)| provider == "hittab" && id == "auto");
+        let auto = configured.filter(|&(provider, id, _)| provider == "hittab" && matches!(id, "auto" | "try"));
         configured
             .filter(|_| auto.is_none())
             .or_else(|| {

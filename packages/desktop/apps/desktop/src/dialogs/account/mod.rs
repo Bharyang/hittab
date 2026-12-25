@@ -26,9 +26,11 @@ pub(crate) const OVERLAY_ID: &str = "dialog.account";
 /// The integration a HitTab sign-in belongs to, and its sign-in method.
 pub(crate) const HITTAB: &str = "hittab";
 const METHOD: &str = "device";
-/// Whether this profile's first launch has already opened the browser to sign in.
+/// What the server names the connection of a try without an account.
+const TRIAL: &str = "Free try";
+/// Tells this computer from others that try HitTab. It is random and says nothing about it.
 #[cfg(not(target_arch = "wasm32"))]
-const GREETED: (&str, &str) = ("hittab.settings", "firstSignInOffered");
+const COMPUTER: (&str, &str) = ("hittab.settings", "trialComputer");
 /// How often the browser sign-in is looked at, and for how long at most (the server gives up sooner).
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 const LOOKS: usize = 45 * 60;
@@ -50,10 +52,10 @@ pub(crate) struct Account {
     pub password: SecretInput,
     pub founder: founders::Founder,
     welcome: Welcome,
+    /// The try without an account was asked to go away.
+    dropped: bool,
     /// The browser sign-in the server is waiting on, to call off when the window closes.
     waiting_on: Option<String>,
-    /// The first launch's own sign-in was started, or isn't wanted.
-    greeted: bool,
     /// The last thing asked of the server; an answer to anything older is ignored.
     attempt: u64,
 }
@@ -85,7 +87,7 @@ pub(crate) enum Event {
     Show { signed_in: bool, create: bool },
     Switch { create: bool },
     Submit,
-    /// Sign in through the browser: the website's "Open HitTab" link, or the first launch.
+    /// Sign in through the browser: the website's "Open HitTab" link, or a button here.
     Browser,
     Ready,
     Page(String),
@@ -207,8 +209,14 @@ fn integrations(s: &App) -> Option<&[std::sync::Arc<hittab_kit::integration::Int
     s.integrations(dir.as_deref().filter(|d| !d.is_empty()))
 }
 
+/// The keys and subscriptions of the person's own that are connected, by name.
+pub(crate) fn own_ai(s: &App) -> Vec<String> {
+    let all = integrations(s).unwrap_or_default();
+    all.iter().filter(|i| i.id != HITTAB && !i.accounts().is_empty()).map(|i| i.name.clone()).collect()
+}
+
 /// Whether the server's HitTab sign-in has loaded. A server that just started lists it a moment later than others.
-fn listed(s: &App) -> bool {
+pub(crate) fn listed(s: &App) -> bool {
     integrations(s).is_some_and(|all| all.iter().any(|i| i.id == HITTAB))
 }
 
@@ -219,7 +227,54 @@ pub(crate) fn signed_out(s: &App) -> bool {
 
 /// The signed-in account's name. One whose sign-in has ended is signed out, so the form is offered again.
 pub(crate) fn email(s: &App) -> Option<String> {
-    integrations(s)?.iter().find(|i| i.id == HITTAB)?.accounts().iter().find(|c| c.status.is_none()).map(|c| c.label.clone())
+    integrations(s)?.iter().find(|i| i.id == HITTAB)?.accounts().iter().find(|c| c.status.is_none() && c.label != TRIAL).map(|c| c.label.clone())
+}
+
+/// The stored try without an account, by its ID.
+fn trial(s: &App) -> Option<String> {
+    integrations(s)?.iter().find(|i| i.id == HITTAB)?.accounts().iter().find(|c| c.label == TRIAL).map(|c| c.id.clone())
+}
+
+/// Whether HitTab's AI is being tried without an account.
+pub(crate) fn trying(s: &App) -> bool {
+    email(s).is_none() && trial(s).is_some()
+}
+
+/// Connects a short try of HitTab's AI, or does `instead` when this computer can't have one.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn start_trial(s: &mut App, instead: fn(&mut App, &mut Tx)) {
+    let computer = crate::storage::json(COMPUTER.0, COMPUTER.1).and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| {
+        let new = hittab_kit::client::browser_rpc::uuid_v4();
+        crate::storage::set_json(COMPUTER.0, COMPUTER.1, &Value::String(new.clone()));
+        new
+    });
+    s.job_async(move |srv| async move {
+        let entered = match begin(&srv, &json!({ "trial": computer })).await {
+            Err(why) => Err(why),
+            Ok(started) => saved(&srv, &started.attempt, Duration::from_millis(250), 20).await,
+        };
+        Box::new(move |s: &mut App, tx: &mut Tx| match entered {
+            Ok(()) => s.sync_catalogs(None),
+            Err(_) if email(s).is_none() => instead(s, tx),
+            Err(_) => {}
+        }) as Apply
+    });
+}
+
+/// Someone who signed in needs the try no more.
+fn drop_trial(s: &mut App) {
+    let Some(id) = trial(s).filter(|_| email(s).is_some()) else { return };
+    if std::mem::replace(&mut s.kernel.slots.get_mut(&ACCOUNT).dropped, true) {
+        return;
+    }
+    s.job_async(move |srv| async move {
+        let removed = srv.credential_remove(&id).await.is_ok();
+        Box::new(move |s: &mut App, _: &mut Tx| {
+            if removed {
+                s.sync_catalogs(None);
+            }
+        }) as Apply
+    });
 }
 
 pub(crate) fn is_open(s: &App) -> bool {
@@ -426,16 +481,18 @@ fn connected(s: &mut App) -> bool {
 
 /// Reads what HitTab offers, now and then, and starts a browser sign-in once a server is there.
 pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
+    if !s.kernel.slots.untracked(&ACCOUNT).dropped {
+        drop_trial(s);
+    }
     let account = s.kernel.slots.untracked(&ACCOUNT);
     let waiting = account.state == State::BrowserSoon;
-    let greeted = account.greeted;
     let active = s.checkout.active_untracked();
     let stale = match &account.welcome {
         Welcome::Unread => true,
         Welcome::Reading(server) => server != active,
         Welcome::Read { server, at, offer } => server != active || *s.clock - at > if offer.is_some() { WELCOME_AGE } else { RETRY_AGE },
     };
-    if !(waiting || stale || !greeted) || !connected(s) {
+    if !(waiting || stale) || !connected(s) {
         return false;
     }
     if waiting && listed(s) {
@@ -443,38 +500,10 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
         let event = if email(s).is_some() { Event::Show { signed_in: true, create: false } } else { Event::Ready };
         dispatch(s, event, tx);
     }
-    if !greeted {
-        greet(s, tx);
-    }
     if stale {
         read_welcome(s);
     }
     waiting
-}
-
-/// The very first launch signs in through the browser by itself: whoever just made an account on the
-/// website and downloaded the app is still signed in there. It happens once, and only while HitTab
-/// answers and takes new accounts, so nobody is sent to a page they can't use.
-#[cfg(not(target_arch = "wasm32"))]
-fn greet(s: &mut App, tx: &mut Tx) {
-    let Welcome::Read { offer: Some(offer), .. } = &s.kernel.slots.untracked(&ACCOUNT).welcome else { return };
-    let welcome = offer.signups;
-    if !crate::storage::is_ready() || !crate::launch::onboarding::eligible_for_splash(s) || !listed(s) {
-        return;
-    }
-    let account = s.kernel.slots.get_mut(&ACCOUNT);
-    account.greeted = true;
-    let free = account.state == State::Closed;
-    if !welcome || !free || email(s).is_some() || crate::storage::json(GREETED.0, GREETED.1).is_some() {
-        return;
-    }
-    crate::storage::set_json(GREETED.0, GREETED.1, &Value::Bool(true));
-    use_browser(s, tx);
-}
-
-#[cfg(target_arch = "wasm32")]
-fn greet(s: &mut App, _tx: &mut Tx) {
-    s.kernel.slots.get_mut(&ACCOUNT).greeted = true;
 }
 
 /// Reads the offer again, for a page that shows how many places are left.

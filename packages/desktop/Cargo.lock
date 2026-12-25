@@ -82,11 +82,11 @@ dependencies = [
  "base64",
  "browser-extensions",
  "browser-policy",
+ "hittab-i18n",
  "leveldb-ro",
  "libc",
  "memchr",
  "net-trust",
- "hittab-i18n",
  "ring",
  "rune",
  "rune-dbus",
@@ -494,6 +494,982 @@ dependencies = [
  "ureq-web",
  "web-time",
  "windows",
+]
+
+[[package]]
+name = "hittab-code-view"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-desktop"
+version = "0.0.1"
+dependencies = [
+ "base64",
+ "browser-extensions",
+ "browser-pane",
+ "browser-policy",
+ "getrandom 0.4.3",
+ "harness-log",
+ "hex-client",
+ "hittab-code-view",
+ "hittab-feature-annotations",
+ "hittab-feature-automations",
+ "hittab-feature-browser",
+ "hittab-feature-cold-pack",
+ "hittab-feature-composer-input",
+ "hittab-feature-connect",
+ "hittab-feature-diag",
+ "hittab-feature-dictation",
+ "hittab-feature-egg",
+ "hittab-feature-export-logs",
+ "hittab-feature-files",
+ "hittab-feature-find",
+ "hittab-feature-history",
+ "hittab-feature-inbox",
+ "hittab-feature-mcp",
+ "hittab-feature-mcp-apps",
+ "hittab-feature-mentions",
+ "hittab-feature-narrow",
+ "hittab-feature-notifications",
+ "hittab-feature-office",
+ "hittab-feature-open-in",
+ "hittab-feature-panels",
+ "hittab-feature-plugin-boot",
+ "hittab-feature-plugin-dormancy",
+ "hittab-feature-projects",
+ "hittab-feature-restore",
+ "hittab-feature-review",
+ "hittab-feature-session-menu",
+ "hittab-feature-settings",
+ "hittab-feature-subagents",
+ "hittab-feature-switcher",
+ "hittab-feature-tab-preview",
+ "hittab-feature-terminal-surface",
+ "hittab-feature-tick-cadence",
+ "hittab-feature-timeline-extras",
+ "hittab-feature-tips",
+ "hittab-feature-updater",
+ "hittab-feature-windows",
+ "hittab-feature-workspace-tools",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-pickers",
+ "hittab-platform",
+ "hittab-plugin-runtime",
+ "hittab-plugin-spec",
+ "hittab-runtime",
+ "hittab-search",
+ "hittab-servers",
+ "hittab-storage",
+ "hittab-ui",
+ "jpeg-encoder",
+ "js-sys",
+ "libc",
+ "mimalloc",
+ "net-trust",
+ "procwatch",
+ "project-icon",
+ "rqrr",
+ "rune",
+ "rune-codecs",
+ "rune-deflate",
+ "rune-drive",
+ "rune-jpeg",
+ "rune-kit-core",
+ "rune-knobs",
+ "rune-mac",
+ "rune-notify",
+ "rune-parts",
+ "rune-perf-monitor",
+ "rune-psychoscript",
+ "rune-register",
+ "rune-sha",
+ "rune-theme-opencode",
+ "rune-toml",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "session-view",
+ "terminal",
+ "ureq",
+ "ureq-web",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "win-install",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "hittab-desktop-library"
+version = "0.0.1"
+dependencies = [
+ "hittab-desktop",
+ "procwatch",
+ "win-install",
+]
+
+[[package]]
+name = "hittab-desktop-thin"
+version = "0.0.1"
+dependencies = [
+ "win-install",
+]
+
+[[package]]
+name = "hittab-feature-annotations"
+version = "0.0.1"
+dependencies = [
+ "hittab-code-view",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-runtime",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-automations"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-runtime",
+ "hittab-ui",
+ "js-sys",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+ "session-view",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "hittab-feature-browser"
+version = "0.0.1"
+dependencies = [
+ "base64",
+ "browser-extensions",
+ "browser-pane",
+ "browser-policy",
+ "getrandom 0.4.3",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-platform",
+ "hittab-servers",
+ "hittab-storage",
+ "hittab-ui",
+ "jpeg-encoder",
+ "procwatch",
+ "rune",
+ "rune-codecs",
+ "rune-deflate",
+ "rune-jpeg",
+ "rune-kit-core",
+ "rune-psychoscript",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
+name = "hittab-feature-cold-pack"
+version = "0.0.1"
+dependencies = [
+ "hittab-kit",
+ "rune",
+ "rustc-hash",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-composer-input"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-platform",
+ "hittab-runtime",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-connect"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-diag"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-platform",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-dictation"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hex-client",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-ui",
+ "notify",
+ "rune",
+]
+
+[[package]]
+name = "hittab-feature-egg"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-ui",
+ "js-sys",
+ "procwatch",
+ "rune",
+ "wasm-bindgen",
+ "web-sys",
+ "windows",
+]
+
+[[package]]
+name = "hittab-feature-export-logs"
+version = "0.0.1"
+dependencies = [
+ "browser-pane",
+ "harness-log",
+ "hittab-i18n",
+ "hittab-plugin-spec",
+ "hittab-servers",
+ "hittab-storage",
+ "libc",
+ "net-trust",
+ "procwatch",
+ "rune",
+ "rune-deflate",
+ "rune-perf-monitor",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-files"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "harness-log",
+ "hittab-code-view",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-find"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-ui",
+ "memchr",
+ "rune",
+ "rune-kit-core",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-history"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-runtime",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-inbox"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-platform",
+ "hittab-runtime",
+ "hittab-storage",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-mcp"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+]
+
+[[package]]
+name = "hittab-feature-mcp-apps"
+version = "0.0.1"
+dependencies = [
+ "base64",
+ "browser-pane",
+ "getrandom 0.4.3",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+ "session-view",
+ "url",
+]
+
+[[package]]
+name = "hittab-feature-mentions"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-narrow"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-runtime",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-notifications"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-runtime",
+ "rune",
+ "rune-notify",
+ "serde_json",
+ "win-install",
+]
+
+[[package]]
+name = "hittab-feature-office"
+version = "0.0.1"
+dependencies = [
+ "authenticode",
+ "browser-policy",
+ "getrandom 0.4.3",
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-ui",
+ "net-trust",
+ "office-protocol",
+ "rune",
+ "rune-sha",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+ "tar-zst",
+ "ureq",
+ "ureq-web",
+ "windows",
+]
+
+[[package]]
+name = "hittab-feature-open-in"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "rune",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "hittab-feature-panels"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-runtime",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-plugin-boot"
+version = "0.0.1"
+dependencies = [
+ "hittab-plugin-runtime",
+ "hittab-plugin-spec",
+ "rune",
+ "rune-psychoscript",
+]
+
+[[package]]
+name = "hittab-feature-plugin-dormancy"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-plugin-runtime",
+ "hittab-plugin-spec",
+ "hittab-runtime",
+ "rune",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-projects"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-platform",
+ "hittab-runtime",
+ "hittab-servers",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-restore"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-runtime",
+ "hittab-servers",
+ "hittab-storage",
+ "hittab-ui",
+ "rune",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-review"
+version = "0.0.1"
+dependencies = [
+ "hittab-code-view",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-session-menu"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-runtime",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-settings"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-platform",
+ "hittab-runtime",
+ "hittab-search",
+ "hittab-servers",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-subagents"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "rune",
+ "rune-kit-core",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-switcher"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-theme-opencode",
+ "rustc-hash",
+]
+
+[[package]]
+name = "hittab-feature-tab-preview"
+version = "0.0.1"
+dependencies = [
+ "hittab-ui",
+ "rune",
+ "rune-knobs",
+]
+
+[[package]]
+name = "hittab-feature-terminal-surface"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde_json",
+ "terminal",
+]
+
+[[package]]
+name = "hittab-feature-tick-cadence"
+version = "0.0.1"
+dependencies = [
+ "rune",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-timeline-extras"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "rune",
+ "rune-knobs",
+ "serde_json",
+ "session-view",
+]
+
+[[package]]
+name = "hittab-feature-tips"
+version = "0.0.1"
+dependencies = [
+ "harness-log",
+ "hex-client",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-platform",
+ "rune",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-feature-updater"
+version = "0.0.1"
+dependencies = [
+ "authenticode",
+ "browser-policy",
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-platform",
+ "hittab-storage",
+ "net-trust",
+ "rune",
+ "rune-json",
+ "rune-update",
+ "serde_json",
+ "ureq",
+ "url",
+ "win-install",
+]
+
+[[package]]
+name = "hittab-feature-windows"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kit",
+ "hittab-platform",
+ "hittab-runtime",
+ "hittab-servers",
+ "hittab-storage",
+ "js-sys",
+ "rune",
+ "rune-notify",
+ "serde",
+ "serde_json",
+ "session-view",
+ "url",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
+name = "hittab-feature-workspace-tools"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kernel",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-storage",
+ "hittab-ui",
+ "rune",
+ "rune-theme-opencode",
+ "rustc-hash",
+]
+
+[[package]]
+name = "hittab-i18n"
+version = "0.0.1"
+dependencies = [
+ "rune-i18n",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "hittab-kernel"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "rune",
+]
+
+[[package]]
+name = "hittab-kit"
+version = "0.0.1"
+dependencies = [
+ "base64",
+ "getrandom 0.4.3",
+ "js-sys",
+ "memchr",
+ "net-trust",
+ "polling",
+ "rune-core",
+ "rune-deflate",
+ "rune-text",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tungstenite",
+ "twox-hash",
+ "ureq",
+ "ureq-web",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "windows-sys 0.61.2",
+ "zstd",
+]
+
+[[package]]
+name = "hittab-pickers"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-ui",
+ "rune",
+ "rune-kit-core",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-platform"
+version = "0.0.1"
+dependencies = [
+ "browser-policy",
+ "hittab-kit",
+ "net-trust",
+ "otlp-lite",
+ "rune",
+ "serde",
+ "serde_json",
+ "ureq",
+ "ureq-web",
+]
+
+[[package]]
+name = "hittab-plugin-runtime"
+version = "0.0.1"
+dependencies = [
+ "base64",
+ "browser-policy",
+ "getrandom 0.4.3",
+ "harness-log",
+ "hittab-i18n",
+ "hittab-kit",
+ "hittab-platform",
+ "hittab-plugin-spec",
+ "hittab-ui",
+ "libc",
+ "net-trust",
+ "notify",
+ "qrcode",
+ "rune",
+ "rune-kit-core",
+ "rune-psychoscript",
+ "rune-sha",
+ "rune-theme-opencode",
+ "rune-toml",
+ "serde",
+ "serde_json",
+ "tungstenite",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "hittab-plugin-spec"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-rune-setup"
+version = "0.0.1"
+dependencies = [
+ "tar-zst",
+ "win-install",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "hittab-runtime"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kit",
+ "http",
+ "rune",
+ "rustc-hash",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-search"
+version = "0.0.1"
+dependencies = [
+ "icu_normalizer",
+ "icu_properties",
+ "memchr",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "hittab-servers"
+version = "0.0.1"
+dependencies = [
+ "hittab-kit",
+ "rune-core",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-storage"
+version = "0.0.1"
+dependencies = [
+ "base64",
+ "hittab-kit",
+ "hittab-search",
+ "hittab-servers",
+ "indexmap",
+ "js-sys",
+ "leveldb-ro",
+ "libc",
+ "memmap2",
+ "rune-core",
+ "rune-sha",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "twox-hash",
+ "url",
+ "wasm-bindgen",
+ "web-sys",
+ "windows-sys 0.61.2",
+ "zstd",
+]
+
+[[package]]
+name = "hittab-ui"
+version = "0.0.1"
+dependencies = [
+ "hittab-i18n",
+ "hittab-kit",
+ "rune",
+ "rune-kit-core",
+ "rune-knobs",
+ "rune-theme-opencode",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "hittab-web"
+version = "0.0.1"
+dependencies = [
+ "hittab-desktop",
+ "hittab-i18n",
+ "hittab-kit",
+ "hittab-storage",
+ "hittab-ui",
+ "js-sys",
+ "rune",
+ "rune-kit-core",
+ "rune-text-raster",
+ "rune-theme-opencode",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -975,982 +1951,6 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-
-[[package]]
-name = "hittab-code-view"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kit",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-desktop"
-version = "0.0.1"
-dependencies = [
- "base64",
- "browser-extensions",
- "browser-pane",
- "browser-policy",
- "getrandom 0.4.3",
- "harness-log",
- "hex-client",
- "jpeg-encoder",
- "js-sys",
- "libc",
- "mimalloc",
- "net-trust",
- "hittab-code-view",
- "hittab-feature-annotations",
- "hittab-feature-automations",
- "hittab-feature-browser",
- "hittab-feature-cold-pack",
- "hittab-feature-composer-input",
- "hittab-feature-connect",
- "hittab-feature-diag",
- "hittab-feature-dictation",
- "hittab-feature-egg",
- "hittab-feature-export-logs",
- "hittab-feature-files",
- "hittab-feature-find",
- "hittab-feature-history",
- "hittab-feature-inbox",
- "hittab-feature-mcp",
- "hittab-feature-mcp-apps",
- "hittab-feature-mentions",
- "hittab-feature-narrow",
- "hittab-feature-notifications",
- "hittab-feature-office",
- "hittab-feature-open-in",
- "hittab-feature-panels",
- "hittab-feature-plugin-boot",
- "hittab-feature-plugin-dormancy",
- "hittab-feature-projects",
- "hittab-feature-restore",
- "hittab-feature-review",
- "hittab-feature-session-menu",
- "hittab-feature-settings",
- "hittab-feature-subagents",
- "hittab-feature-switcher",
- "hittab-feature-tab-preview",
- "hittab-feature-terminal-surface",
- "hittab-feature-tick-cadence",
- "hittab-feature-timeline-extras",
- "hittab-feature-tips",
- "hittab-feature-updater",
- "hittab-feature-windows",
- "hittab-feature-workspace-tools",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-pickers",
- "hittab-platform",
- "hittab-plugin-runtime",
- "hittab-plugin-spec",
- "hittab-runtime",
- "hittab-search",
- "hittab-servers",
- "hittab-storage",
- "hittab-ui",
- "procwatch",
- "project-icon",
- "rqrr",
- "rune",
- "rune-codecs",
- "rune-deflate",
- "rune-drive",
- "rune-jpeg",
- "rune-kit-core",
- "rune-knobs",
- "rune-mac",
- "rune-notify",
- "rune-parts",
- "rune-perf-monitor",
- "rune-psychoscript",
- "rune-register",
- "rune-sha",
- "rune-theme-opencode",
- "rune-toml",
- "rustc-hash",
- "serde",
- "serde_json",
- "session-view",
- "terminal",
- "ureq",
- "ureq-web",
- "url",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "win-install",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "hittab-desktop-library"
-version = "0.0.1"
-dependencies = [
- "hittab-desktop",
- "procwatch",
- "win-install",
-]
-
-[[package]]
-name = "hittab-desktop-thin"
-version = "0.0.1"
-dependencies = [
- "win-install",
-]
-
-[[package]]
-name = "hittab-feature-annotations"
-version = "0.0.1"
-dependencies = [
- "hittab-code-view",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-runtime",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-knobs",
- "rune-theme-opencode",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-automations"
-version = "0.0.1"
-dependencies = [
- "js-sys",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-runtime",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
- "session-view",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "hittab-feature-browser"
-version = "0.0.1"
-dependencies = [
- "base64",
- "browser-extensions",
- "browser-pane",
- "browser-policy",
- "getrandom 0.4.3",
- "jpeg-encoder",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-platform",
- "hittab-servers",
- "hittab-storage",
- "hittab-ui",
- "procwatch",
- "rune",
- "rune-codecs",
- "rune-deflate",
- "rune-jpeg",
- "rune-kit-core",
- "rune-psychoscript",
- "rune-theme-opencode",
- "rustc-hash",
- "serde",
- "serde_json",
- "url",
-]
-
-[[package]]
-name = "hittab-feature-cold-pack"
-version = "0.0.1"
-dependencies = [
- "hittab-kit",
- "rune",
- "rustc-hash",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-composer-input"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-platform",
- "hittab-runtime",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-connect"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-diag"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-platform",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-dictation"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hex-client",
- "notify",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-ui",
- "rune",
-]
-
-[[package]]
-name = "hittab-feature-egg"
-version = "0.0.1"
-dependencies = [
- "js-sys",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-ui",
- "procwatch",
- "rune",
- "wasm-bindgen",
- "web-sys",
- "windows",
-]
-
-[[package]]
-name = "hittab-feature-export-logs"
-version = "0.0.1"
-dependencies = [
- "browser-pane",
- "harness-log",
- "libc",
- "net-trust",
- "hittab-i18n",
- "hittab-plugin-spec",
- "hittab-servers",
- "hittab-storage",
- "procwatch",
- "rune",
- "rune-deflate",
- "rune-perf-monitor",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-files"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "harness-log",
- "hittab-code-view",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-find"
-version = "0.0.1"
-dependencies = [
- "memchr",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-history"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-runtime",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-inbox"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-platform",
- "hittab-runtime",
- "hittab-storage",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-mcp"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
-]
-
-[[package]]
-name = "hittab-feature-mcp-apps"
-version = "0.0.1"
-dependencies = [
- "base64",
- "browser-pane",
- "getrandom 0.4.3",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
- "session-view",
- "url",
-]
-
-[[package]]
-name = "hittab-feature-mentions"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-narrow"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-runtime",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-notifications"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-runtime",
- "rune",
- "rune-notify",
- "serde_json",
- "win-install",
-]
-
-[[package]]
-name = "hittab-feature-office"
-version = "0.0.1"
-dependencies = [
- "authenticode",
- "browser-policy",
- "getrandom 0.4.3",
- "harness-log",
- "net-trust",
- "office-protocol",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-ui",
- "rune",
- "rune-sha",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
- "tar-zst",
- "ureq",
- "ureq-web",
- "windows",
-]
-
-[[package]]
-name = "hittab-feature-open-in"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "harness-log",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "rune",
- "serde",
- "serde_json",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "hittab-feature-panels"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-runtime",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-knobs",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-plugin-boot"
-version = "0.0.1"
-dependencies = [
- "hittab-plugin-runtime",
- "hittab-plugin-spec",
- "rune",
- "rune-psychoscript",
-]
-
-[[package]]
-name = "hittab-feature-plugin-dormancy"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-plugin-runtime",
- "hittab-plugin-spec",
- "hittab-runtime",
- "rune",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-projects"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-platform",
- "hittab-runtime",
- "hittab-servers",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-restore"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-runtime",
- "hittab-servers",
- "hittab-storage",
- "hittab-ui",
- "rune",
- "rustc-hash",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-review"
-version = "0.0.1"
-dependencies = [
- "hittab-code-view",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-session-menu"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-runtime",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-settings"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-platform",
- "hittab-runtime",
- "hittab-search",
- "hittab-servers",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-subagents"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "rune",
- "rune-kit-core",
- "rune-knobs",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-switcher"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-theme-opencode",
- "rustc-hash",
-]
-
-[[package]]
-name = "hittab-feature-tab-preview"
-version = "0.0.1"
-dependencies = [
- "hittab-ui",
- "rune",
- "rune-knobs",
-]
-
-[[package]]
-name = "hittab-feature-terminal-surface"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-knobs",
- "rune-theme-opencode",
- "rustc-hash",
- "serde_json",
- "terminal",
-]
-
-[[package]]
-name = "hittab-feature-tick-cadence"
-version = "0.0.1"
-dependencies = [
- "rune",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-timeline-extras"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "rune",
- "rune-knobs",
- "serde_json",
- "session-view",
-]
-
-[[package]]
-name = "hittab-feature-tips"
-version = "0.0.1"
-dependencies = [
- "harness-log",
- "hex-client",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-platform",
- "rune",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-feature-updater"
-version = "0.0.1"
-dependencies = [
- "authenticode",
- "browser-policy",
- "harness-log",
- "net-trust",
- "hittab-i18n",
- "hittab-kernel",
- "hittab-platform",
- "hittab-storage",
- "rune",
- "rune-json",
- "rune-update",
- "serde_json",
- "ureq",
- "url",
- "win-install",
-]
-
-[[package]]
-name = "hittab-feature-windows"
-version = "0.0.1"
-dependencies = [
- "js-sys",
- "hittab-i18n",
- "hittab-kit",
- "hittab-platform",
- "hittab-runtime",
- "hittab-servers",
- "hittab-storage",
- "rune",
- "rune-notify",
- "serde",
- "serde_json",
- "session-view",
- "url",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
-name = "hittab-feature-workspace-tools"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kernel",
- "hittab-kit",
- "hittab-search",
- "hittab-storage",
- "hittab-ui",
- "rune",
- "rune-theme-opencode",
- "rustc-hash",
-]
-
-[[package]]
-name = "hittab-i18n"
-version = "0.0.1"
-dependencies = [
- "rune-i18n",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
-]
-
-[[package]]
-name = "hittab-kernel"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "rune",
-]
-
-[[package]]
-name = "hittab-kit"
-version = "0.0.1"
-dependencies = [
- "base64",
- "getrandom 0.4.3",
- "js-sys",
- "memchr",
- "net-trust",
- "polling",
- "rune-core",
- "rune-deflate",
- "rune-text",
- "rustc-hash",
- "serde",
- "serde_json",
- "socket2",
- "tungstenite",
- "twox-hash",
- "ureq",
- "ureq-web",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "windows-sys 0.61.2",
- "zstd",
-]
-
-[[package]]
-name = "hittab-pickers"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kit",
- "hittab-search",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-knobs",
- "rune-theme-opencode",
- "rustc-hash",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-platform"
-version = "0.0.1"
-dependencies = [
- "browser-policy",
- "net-trust",
- "hittab-kit",
- "otlp-lite",
- "rune",
- "serde",
- "serde_json",
- "ureq",
- "ureq-web",
-]
-
-[[package]]
-name = "hittab-plugin-runtime"
-version = "0.0.1"
-dependencies = [
- "base64",
- "browser-policy",
- "getrandom 0.4.3",
- "harness-log",
- "libc",
- "net-trust",
- "notify",
- "hittab-i18n",
- "hittab-kit",
- "hittab-platform",
- "hittab-plugin-spec",
- "hittab-ui",
- "qrcode",
- "rune",
- "rune-kit-core",
- "rune-psychoscript",
- "rune-sha",
- "rune-theme-opencode",
- "rune-toml",
- "serde",
- "serde_json",
- "tungstenite",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "hittab-plugin-spec"
-version = "1.0.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-rune-setup"
-version = "0.0.1"
-dependencies = [
- "tar-zst",
- "win-install",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "hittab-runtime"
-version = "0.0.1"
-dependencies = [
- "http",
- "hittab-i18n",
- "hittab-kit",
- "rune",
- "rustc-hash",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-search"
-version = "0.0.1"
-dependencies = [
- "icu_normalizer",
- "icu_properties",
- "memchr",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "hittab-servers"
-version = "0.0.1"
-dependencies = [
- "hittab-kit",
- "rune-core",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-storage"
-version = "0.0.1"
-dependencies = [
- "base64",
- "indexmap",
- "js-sys",
- "leveldb-ro",
- "libc",
- "memmap2",
- "hittab-kit",
- "hittab-search",
- "hittab-servers",
- "rune-core",
- "rune-sha",
- "rusqlite",
- "serde",
- "serde_json",
- "twox-hash",
- "url",
- "wasm-bindgen",
- "web-sys",
- "windows-sys 0.61.2",
- "zstd",
-]
-
-[[package]]
-name = "hittab-ui"
-version = "0.0.1"
-dependencies = [
- "hittab-i18n",
- "hittab-kit",
- "rune",
- "rune-kit-core",
- "rune-knobs",
- "rune-theme-opencode",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "hittab-web"
-version = "0.0.1"
-dependencies = [
- "js-sys",
- "hittab-desktop",
- "hittab-i18n",
- "hittab-kit",
- "hittab-storage",
- "hittab-ui",
- "rune",
- "rune-kit-core",
- "rune-text-raster",
- "rune-theme-opencode",
- "wasm-bindgen",
- "web-sys",
-]
 
 [[package]]
 name = "openssl-probe"
@@ -3672,11 +3672,11 @@ version = "0.0.1"
 dependencies = [
  "browser-policy",
  "harness-log",
- "memchr",
  "hittab-i18n",
  "hittab-kit",
  "hittab-runtime",
  "hittab-ui",
+ "memchr",
  "rune",
  "rune-kit-core",
  "rune-knobs",
@@ -3832,10 +3832,10 @@ dependencies = [
 name = "terminal"
 version = "0.0.1"
 dependencies = [
+ "hittab-kit",
  "js-sys",
  "memchr",
  "net-trust",
- "hittab-kit",
  "polling",
  "rune-core",
  "rune-sha",

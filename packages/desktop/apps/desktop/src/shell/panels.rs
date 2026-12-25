@@ -768,6 +768,15 @@ impl Feature<App> for PanelsFeature {
             .bind_id(Bind::SideToggle.id())
             .when(|s| s.in_root_session() && !s.narrow()),
         );
+        builder.add_command(
+            CommandEntry::<App>::from_key(
+                "publish",
+                hittab_i18n::key!("rune.publish.title"),
+                crate::commands::order::SIDE,
+                crate::publish::open,
+            )
+            .when(|s| crate::publish::can_open(s)),
+        );
         focus::register(builder);
         builder.schedule(
             crate::tick::stage::REACT_PANELS,

@@ -14,7 +14,7 @@ use crate::pickers::PickerHost as _;
 use crate::App;
 
 use super::buy::{self, Buy, Offer, Want};
-use super::{Event, GO_LIMIT, GoNext, GoNextKind, LapsedBody, State, choose_go, dispatch, free_model_key, has_free_model};
+use super::{Event, GO_LIMIT, GoNext, GoNextKind, LapsedBody, State, choose_go, dispatch, free_model_key, has_free_model, trial};
 
 /// How far the tray tucks under the composer card (`-mb-3`, `go-limit-tray.tsx:219`).
 const TUCK: f32 = 12.0;
@@ -106,6 +106,7 @@ fn next_title_and_body(next: &GoNext) -> (String, Option<String>) {
             ),
             None => (t!("session.goAccess.pausedUndated", product = plan), None),
         },
+        GoNextKind::TrialEnded => (t!("rune.trial.over").to_owned(), None),
         GoNextKind::GoActive => (
             t!("session.goActive.title").to_owned(),
             Some(t!("session.goActive.body").to_owned()),
@@ -152,6 +153,7 @@ fn buy_button(p: &Pal, want: Want, label: String, main: bool) -> El {
     let key = match want {
         Want::Reset => "session-buy-reset",
         Want::Upgrade | Want::Plan(_) => "session-buy-upgrade",
+        Want::Credit(_) => "session-buy-credit",
     };
     let button = if main { accent_button(p, key, label) } else { small_button(p, key.to_owned(), label, false) };
     button.on_press(move |s: &mut App, tx: &mut Tx| {
@@ -171,6 +173,7 @@ fn check_button(p: &Pal, label: &str) -> El {
 fn buying(p: &Pal, state: &Buy, waits: bool) -> Option<(String, Option<String>, Vec<El>)> {
     let new_chat = small_button(p, "session-buy-new-chat".to_owned(), t!("command.session.new").to_owned(), false)
         .on_press(|s: &mut App, tx: &mut Tx| s.new_draft_tab(tx));
+    let own = own_ai_button(p);
     let words = |offer: &Offer| {
         let way = if !offer.can_buy {
             t!("rune.buy.body.member").to_owned()
@@ -182,8 +185,18 @@ fn buying(p: &Pal, state: &Buy, waits: bool) -> Option<(String, Option<String>, 
         if waits { format!("{} {way}", t!("rune.buy.waits")) } else { way }
     };
     let offered = |offer: &Offer| {
-        let mut out = vec![new_chat.clone()];
+        // A waiting chat carries on by itself at the reset, so putting the card away is all there is to do.
+        let task = if waits {
+            small_button(p, "session-buy-snooze".to_owned(), t!("rune.buy.snooze").to_owned(), false).on_press(|s: &mut App, tx: &mut Tx| {
+                dispatch(s, Event::Dismiss);
+                tx.instant();
+            })
+        } else {
+            small_button(p, "session-buy-resume".to_owned(), t!("rune.buy.resume").to_owned(), false).on_press(trial::carry_on)
+        };
+        let mut out = vec![own.clone(), task];
         if offer.can_buy {
+            out.extend(offer.credits.first().map(|c| buy_button(p, Want::Credit(c.cents), t!("rune.buy.credit", price = price(c.cents)), offer.reset.is_none() && offer.upgrade.is_none())));
             out.extend(offer.reset.as_ref().map(|r| buy_button(p, Want::Reset, t!("rune.buy.reset", price = price(r.cents)), offer.upgrade.is_none())));
             out.extend(offer.upgrade.as_ref().map(|u| buy_button(p, Want::Upgrade, t!("rune.buy.upgrade", plan = u.name, price = price(u.cents)), true)));
         }
@@ -195,7 +208,10 @@ fn buying(p: &Pal, state: &Buy, waits: bool) -> Option<(String, Option<String>, 
             Some(card) => t!("rune.buy.card", brand = card.brand, last4 = card.last4),
             None => t!("rune.buy.card.none").to_owned(),
         };
-        Some(if offer.test { format!("{card} {}", t!("rune.buy.test")) } else { card })
+        let credit = offer.credits.first().map(|c| t!("rune.buy.credit.gets", price = price(c.cents), left = price(c.get)));
+        let cost = offer.at_cost.then(|| t!("rune.buy.atCost").to_owned());
+        let test = offer.test.then(|| t!("rune.buy.test").to_owned());
+        Some([Some(card), credit, cost, test].into_iter().flatten().collect::<Vec<_>>().join(" "))
     };
     Some(match state {
         Buy::None => return None,
@@ -208,9 +224,27 @@ fn buying(p: &Pal, state: &Buy, waits: bool) -> Option<(String, Option<String>, 
     })
 }
 
+/// Opens the window that connects a key or subscription of the person's own.
+fn own_ai_button(p: &Pal) -> El {
+    small_button(p, "session-buy-own".to_owned(), t!("rune.trial.own").to_owned(), false)
+        .on_press(|s: &mut App, tx: &mut Tx| s.open_connect(None, false, tx))
+}
+
+/// The try without an account is over: the way to an account, then back to the task.
+fn trial_card(s: &App, p: &Pal, dismiss: El) -> El {
+    let (title, body, actions) = if trial::ready(s) {
+        let resume = accent_button(p, "session-trial-resume", t!("rune.trial.resume").to_owned()).on_press(trial::resume);
+        (t!("rune.trial.ready"), t!("rune.trial.ready.body"), vec![resume])
+    } else {
+        let sign_in = accent_button(p, "session-trial-sign-in", t!("rune.trial.signIn").to_owned()).on_press(crate::account::use_browser);
+        let body = if crate::account::gives_credit(s) { t!("rune.trial.over.credit") } else { t!("rune.trial.over.body") };
+        (t!("rune.trial.over"), body, vec![own_ai_button(p), sign_in])
+    };
+    card(p, title.to_owned(), (body.to_owned(), None, actions), dismiss)
+}
+
 /// "You're out of usage until …", its way on, and what pressing a button costs.
 fn buy_card(s: &App, p: &Pal, reset_at: Option<i64>, content: (String, Option<String>, Vec<El>), dismiss: El) -> El {
-    let (body, fine, actions) = content;
     let title = match reset_at {
         Some(at) => {
             let (then, today) = (LocalTime::at(at), LocalTime::at(s.now_minute_ms()));
@@ -219,6 +253,11 @@ fn buy_card(s: &App, p: &Pal, reset_at: Option<i64>, content: (String, Option<St
         }
         None => t!("rune.buy.title").to_owned(),
     };
+    card(p, title, content, dismiss)
+}
+
+fn card(p: &Pal, title: String, content: (String, Option<String>, Vec<El>), dismiss: El) -> El {
+    let (body, fine, actions) = content;
     col()
         .key("session-go-limit-tray")
         .role("status")
@@ -308,6 +347,9 @@ pub(crate) fn tray(s: &App, p: &Pal, session_id: &str) -> Option<El> {
             tx.instant();
         })
         .child(icon(&ic::CLOSE, 14.0).color(p.icon_muted));
+    if current.is_trial() {
+        return Some(trial_card(s, p, dismiss));
+    }
     if let Some(content) = buying(p, &s.kernel.slots.get(&GO_LIMIT).buy, current.waits) {
         return Some(buy_card(s, p, current.reset_at, content, dismiss));
     }
