@@ -36,6 +36,7 @@ everything it changed.
 | Other Linux | [Download the AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x64.AppImage) · ARM: [AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.AppImage) |
 
 The Windows and Mac apps aren't signed yet, so your computer warns you the first time. **Signed versions are coming soon.**
+See the [code signing policy](./CODE_SIGNING.md) and the [privacy policy](./PRIVACY.md).
 
 **On a Mac:**
 
