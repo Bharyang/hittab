@@ -1,0 +1,60 @@
+name: browser-engine-publish
+
+# Puts the archives of one browser-engine run in a GitHub release of their own, with the index the app reads. It is a
+# pre-release, so "latest" keeps meaning the newest HitTab. The app accepts only the SHA-256 it was built with, which
+# this run prints for packages/desktop/apps/browser-engine/pins.json.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: "The browser-engine run to publish"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: engine-*
+          path: ${{ runner.temp }}/engines
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Publish
+        run: |
+          cd "$RUNNER_TEMP/engines"
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '.name + " " + .conclusion')" = "browser-engine success" ]
+          first=$(find . -type f -name 'HitTab-Browser-Engine-*-linux-x64.tar.zst' -printf '%f')
+          four=${first#HitTab-Browser-Engine-}; four=${four%-linux-x64.tar.zst}
+          version=${four%.*}-${four##*.}
+          tag=browser-engine-$version
+          base=https://github.com/$GITHUB_REPOSITORY/releases/download/$tag
+          targets='{}'
+          files=()
+          for target in windows-x64 macos-arm64 macos-x64 linux-x64 linux-arm64; do
+            file=$(find "engine-$target" -type f -name "HitTab-Browser-Engine-$four-$target.*")
+            [ "$(wc -l <<<"$file")" = 1 ] && [ -s "$file" ]
+            files+=("$file")
+            targets=$(jq -c --arg t "$target" --arg u "$base/$(basename "$file")" --argjson n "$(stat -c %s "$file")" \
+              --arg h "$(sha256sum "$file" | cut -d' ' -f1)" '.[$t] = {url: $u, size: $n, sha256: $h}' <<<"$targets")
+          done
+          jq -n --arg v "$version" --argjson t "$targets" \
+            '{schema: 1, artifact: "browser-engine", release: {version: $v, targets: $t}}' >index.json
+          printf '%s\n' "The browser HitTab opens inside its window, built from Chromium (CEF ${four%.*}). HitTab downloads it by itself the first time it is needed, so there is nothing to install here." >notes.md
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Built-in browser $version" --notes-file notes.md "${files[@]}" index.json
+          jq -n --arg s "$base/index.json" --argjson t "$targets" '{source: $s, sha256: ($t | map_values(.sha256))}' | tee "$RUNNER_TEMP/pins.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pins
+          path: ${{ runner.temp }}/pins.json
