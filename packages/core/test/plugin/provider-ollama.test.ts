@@ -140,6 +140,7 @@ describe("OllamaPlugin", () => {
           expect(yield* modelState.get(providerID, Model.ID.make("own-context"))).toMatchObject({
             limit: { context: 16_384 },
             settings: { reasoningEffort: "none" },
+            experimental: { defaultVariant: "none" },
             variants: ["none", "low", "medium", "high"].map((id) => ({ id })),
           })
           expect(yield* modelState.get(providerID, Model.ID.make("nomic-embed"))).toBeUndefined()

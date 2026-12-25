@@ -96,6 +96,8 @@ export function createLocalProviderPlugin<Discovered>(input: {
               }
               if (typeof spec.context === "number" && spec.context > 0) model.limit.context = spec.context
               if (spec.thinking) {
+                if (spec.thinking === "off")
+                  model.experimental = { ...model.experimental, defaultVariant: Model.VariantID.make("none") }
                 model.settings = spec.thinking === "off" ? { reasoningEffort: "none" } : undefined
                 model.variants = [
                   ...Variant.resolve({ ...model, package: "@hittab/ai/providers/openai-compatible" }, [
