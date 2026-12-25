@@ -1,0 +1,62 @@
+name: publish-apps
+
+# Puts the installers of finished Windows, Mac and Linux builds on one draft GitHub release, with their checksums. A
+# person looks at the draft and publishes it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 1.0.1. Its notes are in .github/release-notes"
+        required: true
+        type: string
+      commit:
+        description: "The full commit id the apps were built from"
+        required: true
+        type: string
+      windows_run:
+        required: true
+        type: string
+      mac_run:
+        required: true
+        type: string
+      linux_run:
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      COMMIT: ${{ inputs.commit }}
+      RUNS: ${{ inputs.windows_run }} ${{ inputs.mac_run }} ${{ inputs.linux_run }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Collect the installers
+        run: |
+          mkdir out
+          for run in $RUNS; do
+            facts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '"\(.conclusion) \(.head_sha)"')
+            [ "$facts" = "success $COMMIT" ] || { echo "run $run is not a finished build of $COMMIT: $facts"; exit 1; }
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'packages-*' --dir "raw/$run"
+          done
+          find raw -type f -exec mv -t out {} +
+          cd out
+          for name in HitTab-Setup-x64.exe HitTab-mac-{arm64,x64}.dmg HitTab-{amd64,arm64}.deb HitTab-{x86_64,aarch64}.rpm HitTab-{x64,arm64}.AppImage; do
+            [ -s "$name" ] || { echo "$name is missing"; ls -la; exit 1; }
+            printf '%s\0' "$name"
+          done | xargs -0 sha256sum | tee SHA256SUMS.txt
+          [ "$(ls | wc -l)" = 10 ] || { ls -la; exit 1; }
+      - name: Make the draft
+        run: |
+          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" \
+            --title "HitTab $VERSION for Windows, Mac and Linux" --notes-file ".github/release-notes/$VERSION.md"
