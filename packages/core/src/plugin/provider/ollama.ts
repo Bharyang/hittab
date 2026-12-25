@@ -33,7 +33,9 @@ const ShowResponse = Schema.Struct({
   model_info: Schema.Record(Schema.String, Schema.Unknown).pipe(Schema.optional),
 })
 
-type DiscoveredModel = typeof RemoteModel.Type & { show: typeof ShowResponse.Type }
+type DiscoveredModel = typeof RemoteModel.Type & {
+  show: typeof ShowResponse.Type
+}
 type ShowCache = {
   apiKey?: string
   entries: Map<string, { digest: string; info: typeof ShowResponse.Type }>
@@ -83,9 +85,12 @@ export const make = createLocalProviderPlugin({
     family: item.show.details?.family || item.details.family,
     tools: item.show.capabilities?.includes("tools"),
     vision: item.show.capabilities?.includes("vision"),
-    context: Object.entries(item.show.model_info ?? {}).flatMap(([key, value]) =>
-      key.endsWith(".context_length") && typeof value === "number" && value > 0 ? [value] : [],
-    )[0],
+    // Ollama cuts off what doesn't fit `num_ctx`, so a model that sets it holds less than it was trained for.
+    context:
+      Number(item.show.parameters?.match(/^num_ctx\s+(\d+)/m)?.[1]) ||
+      Object.entries(item.show.model_info ?? {}).flatMap(([key, value]) =>
+        key.endsWith(".context_length") && typeof value === "number" && value > 0 ? [value] : [],
+      )[0],
   }),
 })
 

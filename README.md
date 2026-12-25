@@ -56,7 +56,8 @@ AppImage, allow it to run as a program in its file properties, then open it.
 - **Works in your project.** It reads your code, edits files, runs commands and tests, and shows every change.
 - **Clear first steps.** The app shows three ways to get an AI, and can install a free local one for you.
 - **Git without the terminal.** Commit, push and open a pull request in the app. The AI can write the message.
-- **Uses the web.** Ask it to test your site or compare prices, and watch it work in its own browser.
+- **Runs your project.** Start its commands with one press, in a terminal beside the chat.
+- **Uses the web by itself.** It tests the page it just changed, or compares prices, in its own browser while you watch.
 - **Picks up where it stopped.** A task that hits a limit waits, and carries on when your usage comes back.
 - **Any AI model.** Bring a key for Anthropic, OpenAI, Google, OpenRouter and many other providers, or add your own endpoint.
 - **Local models.** Run with Ollama or LM Studio and keep your code on your machine.

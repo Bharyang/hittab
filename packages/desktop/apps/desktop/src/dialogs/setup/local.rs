@@ -16,6 +16,9 @@ use crate::jobs::Apply;
 
 const ADDRESS: &str = "http://127.0.0.1:11434";
 const DOWNLOAD_PAGE: &str = "https://ollama.com/download";
+/// How many tokens the model works with. On most computers Ollama gives 4096, which is less than the
+/// AI's instructions and tools take, so it would forget what it was asked.
+const ROOM: u32 = 16_384;
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 /// How long Ollama may take to answer once started, and how long its own installer is waited for.
 const START_LOOKS: usize = 45;
@@ -119,10 +122,15 @@ fn run(model: &str, tell: &impl Fn(Local), open_page: impl Fn()) -> Result<Local
             }
         }
     }
-    if let ready @ Local::Ready { .. } = state(models(&quick)) {
-        return Ok(ready);
+    if let Local::Ready { model: here } = state(models(&quick)) {
+        // The person's own models stay as they are.
+        if here == model {
+            make_room(model)?;
+        }
+        return Ok(Local::Ready { model: here });
     }
     download(model, tell)?;
+    make_room(model)?;
     Ok(Local::Ready { model: model.to_owned() })
 }
 
@@ -235,6 +243,20 @@ fn start() {
         serve
     };
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok();
+}
+
+/// Saves [`ROOM`] with `model`, under the same name. Ollama keeps using the file it has.
+fn make_room(model: &str) -> Result<(), String> {
+    let body = json!({ "model": model, "from": model, "parameters": { "num_ctx": ROOM }, "stream": false });
+    let mut answer = agent(Some(Duration::from_secs(120)))
+        .post(format!("{ADDRESS}/api/create"))
+        .header("content-type", "application/json")
+        .send(body.to_string())
+        .map_err(|e| e.to_string())?;
+    if answer.status().is_success() {
+        return Ok(());
+    }
+    Err(answer.body_mut().read_to_string().unwrap_or_default())
 }
 
 /// Downloads `model`, telling each further percent. Ollama carries on where a lost one stopped.

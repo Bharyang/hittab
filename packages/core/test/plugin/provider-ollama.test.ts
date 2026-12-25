@@ -39,7 +39,11 @@ describe("OllamaPlugin", () => {
   it.live("discovers local completion models and native metadata", () =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
-        const requests: Array<{ method: string; path: string; model?: string }> = []
+        const requests: Array<{
+          method: string
+          path: string
+          model?: string
+        }> = []
         return {
           requests,
           server: Bun.serve({
@@ -52,13 +56,18 @@ describe("OllamaPlugin", () => {
                   models: [
                     summary("gemma3:4b", "gemma-digest", "gemma3"),
                     summary("unknown-context", "unknown-digest"),
+                    summary("own-context", "own-digest"),
                     summary("nomic-embed", "embed-digest"),
                     summary("removed-model", "removed-digest"),
                   ],
                 })
               }
               const body = decodeShowRequest(await request.json())
-              requests.push({ method: request.method, path, model: body.model })
+              requests.push({
+                method: request.method,
+                path,
+                model: body.model,
+              })
               if (body.model === "removed-model") return new Response("Not found", { status: 404 })
               return Response.json(
                 body.model === "gemma3:4b"
@@ -66,9 +75,23 @@ describe("OllamaPlugin", () => {
                       capabilities: ["completion", "tools", "vision"],
                       model_info: { "gemma3.context_length": 131_072 },
                     }
-                  : body.model === "unknown-context"
-                    ? show({ family: "unknown", capabilities: ["completion"], context: 0 })
-                    : show({ family: "nomic-bert", capabilities: ["embedding"], context: 8192 }),
+                  : body.model === "own-context"
+                    ? {
+                        capabilities: ["completion"],
+                        parameters: 'stop                           "<|im_end|>"\nnum_ctx                        16384',
+                        model_info: { "qwen3.context_length": 262_144 },
+                      }
+                    : body.model === "unknown-context"
+                      ? show({
+                          family: "unknown",
+                          capabilities: ["completion"],
+                          context: 0,
+                        })
+                      : show({
+                          family: "nomic-bert",
+                          capabilities: ["embedding"],
+                          context: 8192,
+                        }),
               )
             },
           }),
@@ -92,23 +115,46 @@ describe("OllamaPlugin", () => {
             name: "Ollama",
             activation: "enabled",
             package: "@hittab/ai/providers/openai-compatible",
-            settings: { baseURL: `${server.url.origin}/v1`, provider: "ollama", apiKey: "" },
+            settings: {
+              baseURL: `${server.url.origin}/v1`,
+              provider: "ollama",
+              apiKey: "",
+            },
           })
           expect(model).toMatchObject({
             modelID: "gemma3:4b",
             name: "gemma3:4b",
             family: "gemma3",
-            capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
+            capabilities: {
+              tools: true,
+              input: ["text", "image"],
+              output: ["text"],
+            },
             limit: { context: 131_072, output: 32_000 },
           })
           expect(yield* modelState.get(providerID, Model.ID.make("unknown-context"))).toMatchObject({
             limit: { context: 200_000, output: 32_000 },
           })
+          expect(yield* modelState.get(providerID, Model.ID.make("own-context"))).toMatchObject({
+            limit: { context: 16_384 },
+          })
           expect(yield* modelState.get(providerID, Model.ID.make("nomic-embed"))).toBeUndefined()
           expect(requests).toContainEqual({ method: "GET", path: "/api/tags" })
-          expect(requests).toContainEqual({ method: "POST", path: "/api/show", model: "gemma3:4b" })
-          expect(requests).toContainEqual({ method: "POST", path: "/api/show", model: "nomic-embed" })
-          expect(requests).toContainEqual({ method: "POST", path: "/api/show", model: "removed-model" })
+          expect(requests).toContainEqual({
+            method: "POST",
+            path: "/api/show",
+            model: "gemma3:4b",
+          })
+          expect(requests).toContainEqual({
+            method: "POST",
+            path: "/api/show",
+            model: "nomic-embed",
+          })
+          expect(requests).toContainEqual({
+            method: "POST",
+            path: "/api/show",
+            model: "removed-model",
+          })
         }),
       ({ server }) => Effect.promise(() => server.stop(true)),
     ),
@@ -128,12 +174,18 @@ describe("OllamaPlugin", () => {
               if (request.method === "GET") {
                 requests.tags++
                 if (state.fail) return new Response("unavailable", { status: 503 })
-                return Response.json({ models: [summary("qwen3:8b", state.digest, "qwen3")] })
+                return Response.json({
+                  models: [summary("qwen3:8b", state.digest, "qwen3")],
+                })
               }
               decodeShowRequest(await request.json())
               requests.show++
               return Response.json(
-                show({ family: "qwen3", capabilities: ["completion", "tools"], context: state.context }),
+                show({
+                  family: "qwen3",
+                  capabilities: ["completion", "tools"],
+                  context: state.context,
+                }),
               )
             },
           }),
@@ -170,14 +222,20 @@ describe("OllamaPlugin", () => {
     () =>
       Effect.acquireUseRelease(
         Effect.sync(() => {
-          const requests: Array<{ authorization: string | null; method: string; path: string }> = []
+          const requests: Array<{
+            authorization: string | null
+            method: string
+            path: string
+          }> = []
           return {
             requests,
             initial: Bun.serve({
               port: 0,
               fetch: async (request) => {
                 if (request.method === "GET")
-                  return Response.json({ models: [summary("initial-model", "initial-digest")] })
+                  return Response.json({
+                    models: [summary("initial-model", "initial-digest")],
+                  })
                 decodeShowRequest(await request.json())
                 return Response.json(show({ capabilities: ["completion"], context: 4096 }))
               },
@@ -191,9 +249,16 @@ describe("OllamaPlugin", () => {
                   path: new URL(request.url).pathname,
                 })
                 if (request.method === "GET")
-                  return Response.json({ models: [summary("configured-model", "configured-digest")] })
+                  return Response.json({
+                    models: [summary("configured-model", "configured-digest")],
+                  })
                 decodeShowRequest(await request.json())
-                return Response.json(show({ capabilities: ["completion", "vision"], context: 65_536 }))
+                return Response.json(
+                  show({
+                    capabilities: ["completion", "vision"],
+                    context: 65_536,
+                  }),
+                )
               },
             }),
           }
@@ -218,8 +283,16 @@ describe("OllamaPlugin", () => {
               modelState.get(providerID, Model.ID.make("configured-model")),
               (model) => model !== undefined,
             )
-            expect(requests).toContainEqual({ authorization: "Bearer secret", method: "GET", path: "/proxy/api/tags" })
-            expect(requests).toContainEqual({ authorization: "Bearer secret", method: "POST", path: "/proxy/api/show" })
+            expect(requests).toContainEqual({
+              authorization: "Bearer secret",
+              method: "GET",
+              path: "/proxy/api/tags",
+            })
+            expect(requests).toContainEqual({
+              authorization: "Bearer secret",
+              method: "POST",
+              path: "/proxy/api/show",
+            })
             expect(yield* modelState.get(providerID, Model.ID.make("initial-model"))).toBeUndefined()
             expect((yield* providers.get(providerID))?.settings).toEqual({
               baseURL,
@@ -231,8 +304,16 @@ describe("OllamaPlugin", () => {
             yield* config.setEntries([configuration({ baseURL, apiKey: "secret" }), configuration({ apiKey: null })])
             yield* bus.publish(Event.Updated, {})
             yield* eventually(providers.get(providerID), (provider) => provider?.settings?.apiKey === "")
-            expect(requests).toContainEqual({ authorization: null, method: "GET", path: "/proxy/api/tags" })
-            expect(requests).toContainEqual({ authorization: null, method: "POST", path: "/proxy/api/show" })
+            expect(requests).toContainEqual({
+              authorization: null,
+              method: "GET",
+              path: "/proxy/api/tags",
+            })
+            expect(requests).toContainEqual({
+              authorization: null,
+              method: "POST",
+              path: "/proxy/api/show",
+            })
 
             requests.splice(0)
             const apiBaseURL = `${configured.url.origin}/proxy/api`
