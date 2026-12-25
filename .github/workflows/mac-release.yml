@@ -1,0 +1,183 @@
+name: mac-release
+
+# Builds the Mac desktop app with its bundled local server for Apple silicon and Intel, installs and starts each disk
+# image on a clean Mac, then keeps the images as run artifacts. A person tests them and adds them to the GitHub release.
+# The app is only signed ad hoc: without an Apple Developer ID, macOS asks people to allow it in System Settings.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, such as 1.0.0"
+        required: true
+        type: string
+      app_run:
+        description: "Repackage the app compiled by this run id, when only the packaging changed"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mac-release-${{ inputs.version }}
+  cancel-in-progress: true
+
+env:
+  HITTAB_VERSION: ${{ inputs.version }}
+  HITTAB_CHANNEL: latest
+
+jobs:
+  server:
+    if: ${{ inputs.app_run == '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, target: darwin-arm64 }
+          - { arch: x64, target: darwin-x64-baseline }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun
+        with:
+          bun-version: 1.4.4
+          cache: "false"
+      - name: Build the local server
+        working-directory: packages/cli
+        env:
+          HITTAB_TARGET: ${{ matrix.target }}
+          HITTAB_RELEASE_NOTES: "The first HitTab release for Mac."
+          GH_TOKEN: ${{ github.token }}
+        run: bun run build --skip-web-ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.arch }}
+          path: packages/cli/dist/cli-${{ matrix.target }}/bin/hittab
+          if-no-files-found: error
+          retention-days: 3
+
+  desktop:
+    if: ${{ inputs.app_run == '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, target: aarch64-apple-darwin }
+          - { arch: x64, target: x86_64-apple-darwin }
+    runs-on: macos-26
+    timeout-minutes: 240
+    env:
+      CARGO_INCREMENTAL: "0"
+      HITTAB_RUNE_VERSION: ${{ inputs.version }}
+      HITTAB_RUNE_BUILD_CHANNEL: stable
+      HITTAB_RUNE_TARGET: ${{ matrix.target }}
+      HITTAB_RUNE_PROFILE: release-thin
+      HITTAB_RUNE_BUNDLE_CLI: "0"
+      # The committed optimisation profile and link order were recorded before the rename, so they no longer match.
+      HITTAB_NO_PGO: "1"
+      HITTAB_RUNE_LINK_ORDER: "0"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and stamp the version
+        working-directory: packages/desktop
+        run: |
+          rustup toolchain install
+          rustup target add "$HITTAB_RUNE_TARGET"
+          command -v nasm > /dev/null || brew install nasm
+          apps/desktop/scripts/set-crate-version.sh "$PWD" "$HITTAB_RUNE_VERSION"
+      - name: Build the app
+        working-directory: packages/desktop
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/out"
+          apps/desktop/scripts/build-app.sh "$RUNNER_TEMP/app"
+          /usr/bin/ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/app/HitTab.app" "$RUNNER_TEMP/out/unsigned-desktop-macos-$ARCH.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  package:
+    needs: [server, desktop]
+    if: ${{ !cancelled() && !failure() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-26 }
+          - { arch: x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-${{ matrix.arch }}
+          path: ${{ runner.temp }}/app
+          run-id: ${{ inputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-${{ matrix.arch }}
+          path: ${{ runner.temp }}/server
+          run-id: ${{ inputs.app_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Build the disk image
+        env:
+          HITTAB_DRY_RUN: "true" # signs ad hoc and skips Apple's notary, which need a Developer ID
+        run: |
+          command -v zstd > /dev/null || brew install zstd
+          mkdir -p "$RUNNER_TEMP/cli/package/bin" "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/server/hittab" "$RUNNER_TEMP/cli/package/bin/hittab"
+          tar -czf "$RUNNER_TEMP/cli.tgz" -C "$RUNNER_TEMP/cli" package/bin/hittab
+          bash .github/release/sign-macos-bundle.sh --sign-desktop "$ARCH" "$RUNNER_TEMP/app" "$RUNNER_TEMP/signed" "$RUNNER_TEMP/cli.tgz"
+          mv "$RUNNER_TEMP/signed/hittab-desktop-mac-$ARCH.dmg" "$RUNNER_TEMP/out/HitTab-mac-$ARCH.dmg"
+      # Before the test, so a failed start still leaves an image to look into.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Install and start it
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots" "$RUNNER_TEMP/dmg"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/out/HitTab-mac-$ARCH.dmg"
+          ls -la "$RUNNER_TEMP/dmg"
+          /usr/bin/ditto "$RUNNER_TEMP/dmg/HitTab.app" /Applications/HitTab.app
+          hdiutil detach -quiet "$RUNNER_TEMP/dmg"
+          app=/Applications/HitTab.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          "$app/Contents/MacOS/HitTab" --version | grep -F "$HITTAB_VERSION"
+          "$app/Contents/Resources/hittab-cli" --version | grep -F "$HITTAB_VERSION"
+          HITTAB_RUNE_SMOKE_HEADLESS=1 packages/desktop/apps/desktop/scripts/smoke-app.sh "$app"
+          open "$app"
+          sleep 30
+          screencapture -x "$RUNNER_TEMP/shots/first.png" || true
+          pgrep -lf "$app/Contents" || { echo "the app closed by itself"; ls ~/Library/Logs/DiagnosticReports; exit 1; }
+          open "hittab://console/sign-in"
+          sleep 15
+          screencapture -x "$RUNNER_TEMP/shots/link.png" || true
+          pgrep -f "$app/Contents/MacOS/HitTab"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.arch }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
