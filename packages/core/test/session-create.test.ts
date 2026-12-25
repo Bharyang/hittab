@@ -1241,7 +1241,14 @@ describe("Session.create", () => {
         const created = yield* session.create({
           location: Location.Ref.make({ directory: AbsolutePath.make(directory) }),
         })
-        yield* session.environment({ sessionID: created.id, variables: { HITTAB_SESSION_ENV_TEST: "attached" } })
+        // A chat's environment replaces the server's whole one, and Windows PowerShell can't start without SystemRoot.
+        yield* session.environment({
+          sessionID: created.id,
+          variables: {
+            HITTAB_SESSION_ENV_TEST: "attached",
+            ...(process.platform === "win32" && { SystemRoot: process.env.SystemRoot ?? "C:\\Windows" }),
+          },
+        })
 
         const command =
           process.platform === "win32"
