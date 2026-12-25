@@ -387,6 +387,7 @@ pub(crate) fn spawn_and_attach(
         // Start suspended so the child is assigned to its Job Object before it can execute or
         // spawn any CEF renderer/GPU/utility subprocesses.
         cmd.creation_flags(CREATE_SUSPENDED.0);
+        os_proc::silence_load_errors();
     }
     let mut child = match cmd.spawn() {
         Ok(child) => child,
@@ -715,8 +716,8 @@ fn exit_fault(mut child: Child, mut group: os_proc::ChildGroup, engine: &Install
         Some(c) if out_of_memory(c) => Fault::OutOfMemory,
         // STATUS_INVALID_IMAGE_FORMAT, STATUS_DLL_NOT_FOUND, STATUS_ENTRYPOINT_NOT_FOUND.
         Some(c @ (0xC000_007B | 0xC000_0135 | 0xC000_0139)) if cfg!(windows) => Fault::Damaged(c),
-        // STATUS_INVALID_IMAGE_HASH: code integrity refused one of its files.
-        Some(0xC000_0428) if cfg!(windows) => Fault::Prevented(format!("exit code {:#010x}", 0xC000_0428u32)),
+        // STATUS_INVALID_IMAGE_HASH, or Smart App Control: code integrity refused one of its files.
+        Some(c @ (0xC000_0428 | 0xC0E9_0002)) if cfg!(windows) => Fault::Prevented(format!("exit code {c:#010x}")),
         code => Fault::Exited(code),
     }
 }

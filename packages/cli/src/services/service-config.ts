@@ -71,14 +71,15 @@ export function defaultPort(channel = HITTAB_CHANNEL, platform = process.platfor
   // Windows hands out 0xC000-0xFFFF for outgoing connections, Hyper-V and WinNAT reserve blocks of that range at boot,
   // and WSL mirrored networking reserves a 4096-port block that usually covers 44620-48715. A reserved port fails as in
   // use while nothing listens on it. Moving into the 0x7000 block, below 32768, avoids all of them and keeps the low
-  // 12 bits: 0xC0DE becomes 0x70DE.
+  // 12 bits: 0xC217 becomes 0x7217.
   if (platform === "win32" && port >= 0x8000) return 0x7000 | (port & 0xfff)
   return port
 }
 
 function channelPort(channel: string) {
-  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next") return 0xc0de
-  if (channel === "local") return 0xc0df
+  // Not 0xC0DE or 0xC0DF: OpenCode listens there, and both run on many computers.
+  if (channel === "latest" || channel === "dev" || channel === "beta" || channel === "next") return 0xc217
+  if (channel === "local") return 0xc218
   return 10_000 + (Number.parseInt(Hash.fast(channel).slice(0, 8), 16) % 50_000)
 }
 

@@ -101,6 +101,15 @@ unsafe impl Send for WinJob {}
 #[cfg(windows)]
 unsafe impl Sync for WinJob {}
 
+/// Makes a file Windows refuses to load end the engine with an exit code, which the page explains, instead of a
+/// "Bad Image" box. The engine inherits the setting.
+#[cfg(windows)]
+pub(super) fn silence_load_errors() {
+    use windows::Win32::System::Diagnostics::Debug::{GetErrorMode, SEM_FAILCRITICALERRORS, SetErrorMode, THREAD_ERROR_MODE};
+    // SAFETY: both calls take and return plain numbers.
+    unsafe { SetErrorMode(THREAD_ERROR_MODE(GetErrorMode()) | SEM_FAILCRITICALERRORS) };
+}
+
 /// Resumes threads of a `CREATE_SUSPENDED` child process after Job Object assignment.
 #[cfg(windows)]
 pub(super) fn resume_threads(pid: u32) -> bool {
