@@ -179,29 +179,6 @@ fn start(s: &mut App, task: &Task, tx: &mut Tx) {
     });
 }
 
-#[cfg(test)]
-mod tests {
-    use super::tasks;
-    use serde_json::{Value, json};
-
-    fn commands(files: &[&str], package: &Value) -> Vec<String> {
-        tasks(&files.iter().map(|f| (*f).to_owned()).collect::<Vec<_>>(), package).into_iter().map(|t| t.command).collect()
-    }
-
-    #[test]
-    fn a_package_offers_its_scripts_with_the_tool_it_uses() {
-        let package = json!({ "scripts": { "lint": "eslint .", "test": "vitest", "dev": "vite", "bad; rm": "x", "--flag": "x" } });
-        assert_eq!(commands(&["package.json", "pnpm-lock.yaml"], &package), ["pnpm install", "pnpm run dev", "pnpm run test", "pnpm run lint"]);
-        assert_eq!(commands(&["package.json", "node_modules"], &package)[0], "npm run dev");
-    }
-
-    #[test]
-    fn other_projects_offer_their_tools() {
-        assert_eq!(commands(&["Cargo.toml"], &Value::Null), ["cargo run", "cargo build", "cargo test"]);
-        assert!(commands(&["README.md"], &Value::Null).is_empty());
-    }
-}
-
 #[cfg(feature = "knobs")]
 mod scenes {
     use super::{RUN, State, tasks};

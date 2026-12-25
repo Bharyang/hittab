@@ -28,21 +28,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: app-x64
-          path: app
-          run-id: ${{ inputs.app_run }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: server-x64
-          path: server
+          name: packages-x64
+          path: packages
           run-id: ${{ inputs.app_run }}
           github-token: ${{ github.token }}
       - name: Install screen tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends xvfb x11-utils xdotool ffmpeg mesa-vulkan-drivers xdg-utils \
-            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2
+          sudo apt-get install -y -q --no-install-recommends xvfb x11-utils xdotool ffmpeg mesa-vulkan-drivers
+          sudo apt-get install -y -q ./packages/*.deb
           # There is nobody here to type a password.
           printf '#!/bin/sh\nexec sudo "$@"\n' | sudo tee /usr/local/bin/pkexec >/dev/null
           sudo chmod +x /usr/local/bin/pkexec
@@ -50,13 +44,9 @@ jobs:
         run: |
           mkdir -p shots "$HOME/run" "$HOME/Documents"
           chmod 700 "$HOME/run"
-          app=$(find app -name hittab-desktop -type f)
-          cp "$(find server -name hittab -type f)" "$(dirname "$app")/hittab-cli"
-          printf 1.0.1 > "$(dirname "$app")/hittab-cli.version"
-          chmod +x "$(dirname "$app")"/hittab-*
           export DISPLAY=:7 XDG_RUNTIME_DIR="$HOME/run" LIBGL_ALWAYS_SOFTWARE=1 HITTAB_CONSOLE_URL=http://127.0.0.1:9/console
           Xvfb :7 -screen 0 1280x800x24 -noreset & sleep 3
-          "$app" > app.log 2>&1 &
+          hittab > app.log 2>&1 &
           sleep 25
           window=$(xdotool search --name '^HitTab' | tail -1)
           xdotool windowmove "$window" 0 0 windowsize "$window" 1280 800; sleep 3

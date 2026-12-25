@@ -312,47 +312,27 @@ pub fn build() -> Kernel<App> {
     );
     b.register_overlay(pal_overlay!("overlay.status_toast", layer::TOAST, |s, p| crate::status_toast::view(s, &p).into_iter().collect()).with_is_open(|s| !s.toast.stack.entries().is_empty()));
     // `KeySequenceHint` (`key-sequence.tsx`): the chord in progress, at the window's foot.
-    b.register_overlay(
-        pal_overlay!("overlay.key_sequence", layer::TOAST, |s, p| crate::key_sequence::view(s, &p).into_iter().collect())
-            .above("overlay.status_toast"),
-    );
-    // Visually above `connect`/`mcp` in ELEVATED_DIALOG, kept after `mcp` in MODAL keys
-    // to preserve existing key order (mutually exclusive in practice; swallows all keys while open).
+    b.register_overlay(pal_overlay!("overlay.key_sequence", layer::TOAST, |s, p| crate::key_sequence::view(s, &p).into_iter().collect()).above("overlay.status_toast"));
+    // Above `connect`/`mcp`, but after `mcp` in MODAL keys to keep the key order (it swallows all keys while open).
     b.register_overlay(
         pal_overlay!(crate::view::move_recovery::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::view::move_recovery::view(s, &p, cx))
             .with_is_open(crate::view::move_recovery::is_open).with_key(crate::view::move_recovery::key)
-            .after_key(crate::mcp::OVERLAY_ID)
-            .with_dismiss(crate::view::move_recovery::keep),
+            .after_key(crate::mcp::OVERLAY_ID).with_dismiss(crate::view::move_recovery::keep),
     );
     b.register_overlay(
         pal_overlay!(crate::servers::dialog::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::servers::dialog::view(s, &p, cx))
-            .with_is_open(crate::servers::dialog::is_open).above("plugin.dialog")
-            .with_dismiss(crate::servers::dialog::close),
+            .with_is_open(crate::servers::dialog::is_open).above("plugin.dialog").with_dismiss(crate::servers::dialog::close),
     );
-    b.register_overlay(
-        pal_overlay!(crate::account::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::account::view(s, &p, cx))
-            .with_is_open(crate::account::is_open)
-            .with_dismiss(crate::account::close),
-    );
-    b.register_overlay(
-        pal_overlay!(crate::publish::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::publish::view(s, &p, cx))
-            .with_is_open(crate::publish::is_open)
-            .with_dismiss(crate::publish::close),
-    );
-    b.register_overlay(
-        pal_overlay!(crate::run::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::run::view(s, &p, cx))
-            .with_is_open(crate::run::is_open)
-            .with_dismiss(crate::run::close),
-    );
-    b.register_overlay(
-        pal_overlay!(crate::setup::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::setup::view(s, &p, cx))
-            .with_is_open(crate::setup::is_open)
-            .with_dismiss(crate::setup::close),
-    );
+    macro_rules! hittab_dialogs {
+        ($($name:ident)*) => {$(b.register_overlay(
+            pal_overlay!(crate::$name::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::$name::view(s, &p, cx))
+                .with_is_open(crate::$name::is_open).with_dismiss(crate::$name::close),
+        );)*};
+    }
+    hittab_dialogs!(account publish run setup);
     b.register_overlay(
         pal_overlay!(crate::servers::remove::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::servers::remove::view(s, &p, cx))
-            .with_is_open(|s| !matches!(s.kernel.slots.get(&crate::servers::remove::REMOVE), crate::servers::remove::State::Closed)).above(crate::servers::dialog::OVERLAY_ID)
-            .with_dismiss(crate::servers::remove::cancel),
+            .with_is_open(|s| !matches!(s.kernel.slots.get(&crate::servers::remove::REMOVE), crate::servers::remove::State::Closed)).above(crate::servers::dialog::OVERLAY_ID).with_dismiss(crate::servers::remove::cancel),
     );
     b.register_escape_layer(
         EscapeLayer::<App>::new("escape.tool_step", escape_band::FALLBACK, |s| s.tool_view_open(), |s, _, tx| { s.dismiss_tool_step(tx); })
