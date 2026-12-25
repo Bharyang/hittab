@@ -145,6 +145,16 @@ jobs:
           tar -czf "$RUNNER_TEMP/cli.tgz" -C "$RUNNER_TEMP/cli" package/bin/hittab
           bash .github/release/sign-macos-bundle.sh --sign-desktop "$ARCH" "$RUNNER_TEMP/app" "$RUNNER_TEMP/signed" "$RUNNER_TEMP/cli.tgz"
           mv "$RUNNER_TEMP/signed/hittab-desktop-mac-$ARCH.dmg" "$RUNNER_TEMP/out/HitTab-mac-$ARCH.dmg"
+          mkdir -p "$RUNNER_TEMP/update"
+          mv "$RUNNER_TEMP/signed/hittab-desktop-mac-$ARCH.tar.zst" "$RUNNER_TEMP/update/hittab-update-mac-$ARCH.tar.zst"
+      # What an installed app fetches to update itself.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-${{ matrix.arch }}
+          path: ${{ runner.temp }}/update
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       # Before the test, so a failed start still leaves an image to look into.
       - uses: actions/upload-artifact@v4
         with:

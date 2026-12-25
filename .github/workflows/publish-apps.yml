@@ -49,15 +49,19 @@ jobs:
             [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success ] || { echo "run $run did not succeed"; exit 1; }
             built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)
             git diff --quiet "$built" "$COMMIT" -- packages || { echo "run $run built other code: $built"; exit 1; }
-            gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'packages-*' --pattern 'image-*' --dir "raw/$run"
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'packages-*' --pattern 'image-*' --pattern 'update-*' --dir "raw/$run"
           done
           find raw -type f -exec mv -t out {} +
           cd out
-          for name in HitTab-Setup-x64.exe HitTab-mac-{arm64,x64}.dmg HitTab-{amd64,arm64}.deb HitTab-{x86_64,aarch64}.rpm HitTab-{x64,arm64}.AppImage; do
+          for name in HitTab-Setup-x64.exe HitTab-mac-{arm64,x64}.dmg HitTab-{amd64,arm64}.deb HitTab-{x86_64,aarch64}.rpm HitTab-{x64,arm64}.AppImage \
+            hittab-update-windows-x64.tar.zst hittab-update-mac-{arm64,x64}.tar.zst; do
             [ -s "$name" ] || { echo "$name is missing"; ls -la; exit 1; }
             printf '%s\0' "$name"
           done | xargs -0 sha256sum | tee SHA256SUMS.txt
-          [ "$(ls | wc -l)" = 10 ] || { ls -la; exit 1; }
+          bash ../.github/release/update-manifest.sh "$VERSION" . > ../hittab-update.json
+          mv ../hittab-update.json . && jq . hittab-update.json
+          [ "$(jq '.release.targets | length' hittab-update.json)" = 12 ] || { echo "the update list is not complete"; exit 1; }
+          [ "$(ls | wc -l)" = 14 ] || { ls -la; exit 1; }
       - name: Make the draft
         run: |
           gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" \

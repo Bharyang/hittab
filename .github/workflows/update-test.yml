@@ -1,0 +1,170 @@
+name: update-test
+
+# Installs one build of the app and lets it update itself to a newer build, before either is published. github.com
+# is a server on the test machine itself, so nothing is uploaded to a release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The newer version, such as 1.0.5"
+        required: true
+        type: string
+      old_runs:
+        description: 'The older build''s runs, such as {"windows":"1","mac":"2","linux":"3"}'
+        required: true
+        type: string
+      new_runs:
+        description: "The newer build's runs, the same way"
+        required: true
+        type: string
+      systems:
+        default: '["windows","mac","linux"]'
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.systems) }}
+    runs-on: ${{ matrix.system == 'windows' && 'windows-2025' || matrix.system == 'mac' && 'macos-26' || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SYSTEM: ${{ matrix.system }}
+      ARCH: ${{ matrix.system == 'mac' && 'arm64' || 'x64' }}
+      VERSION: ${{ inputs.version }}
+      OLD: ${{ fromJSON(inputs.old_runs)[matrix.system] }}
+      NEW: ${{ fromJSON(inputs.new_runs)[matrix.system] }}
+      HITTAB_RUNE_UPDATE_INITIAL_DELAY_MS: "3000"
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Fetch both builds
+        run: |
+          mkdir old new shots
+          for kind in old new; do
+            run=$OLD; [ "$kind" = old ] || run=$NEW
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern "packages-$ARCH" --pattern "image-$ARCH" --pattern "update-$ARCH" --dir "raw/$kind"
+            find "raw/$kind" -type f -exec mv {} "$kind/" \;
+          done
+          bash .github/release/update-manifest.sh "$VERSION" new > new/hittab-update.json
+          cat new/hittab-update.json
+      - name: Install the older one
+        run: |
+          case $SYSTEM in
+            windows)
+              powershell -NoProfile -Command "\$p = Start-Process old/HitTab-Setup-x64.exe -ArgumentList '/S' -PassThru; if (-not \$p.WaitForExit(180000)) { exit 1 }; exit \$p.ExitCode"
+              app=$(find "$(cygpath "$LOCALAPPDATA")" "$(cygpath "$PROGRAMFILES")" -name hittab-desktop.exe 2>/dev/null | head -1) ;;
+            mac)
+              hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" old/HitTab-mac-arm64.dmg
+              ditto "$RUNNER_TEMP/dmg/HitTab.app" /Applications/HitTab.app
+              hdiutil detach -quiet "$RUNNER_TEMP/dmg"
+              app=/Applications/HitTab.app/Contents/MacOS/HitTab ;;
+            linux)
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils imagemagick mesa-vulkan-drivers libfuse2t64 libxkbcommon0 libfontconfig1 libasound2t64
+              mkdir -p "$HOME/Applications"; app=$HOME/Applications/HitTab.AppImage
+              cp old/HitTab-x64.AppImage "$app"; chmod +x "$app" ;;
+          esac
+          echo "APP=$app" >> "$GITHUB_ENV"
+          "$app" --version
+      - name: Stand in for github.com
+        run: |
+          printf '%s\n' '[req]' 'distinguished_name=dn' 'x509_extensions=ext' 'prompt=no' '[dn]' 'CN=github.com' '[ext]' \
+            'subjectAltName=DNS:github.com' 'basicConstraints=critical,CA:TRUE' 'extendedKeyUsage=serverAuth' > cert.cnf
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -config cert.cnf -keyout key.pem -out cert.pem
+          case $SYSTEM in
+            windows)
+              powershell -NoProfile -Command "Import-Certificate -FilePath cert.pem -CertStoreLocation Cert:\\LocalMachine\\Root | Out-Null"
+              printf '\r\n127.0.0.1 github.com\r\n' >> /c/Windows/System32/drivers/etc/hosts
+              powershell -NoProfile -Command "Start-Process python -ArgumentList '.github/release/update-test-server.py','new','cert.pem','key.pem' -RedirectStandardError server.log -WindowStyle Hidden" ;;
+            mac)
+              sudo security authorizationdb write com.apple.trust-settings.admin allow
+              sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert.pem
+              echo '127.0.0.1 github.com' | sudo tee -a /etc/hosts
+              sudo nohup python3 .github/release/update-test-server.py new cert.pem key.pem > server.log 2>&1 & ;;
+            linux)
+              sudo cp cert.pem /usr/local/share/ca-certificates/update-test.crt; sudo update-ca-certificates
+              echo '127.0.0.1 github.com' | sudo tee -a /etc/hosts
+              sudo nohup python3 .github/release/update-test-server.py new cert.pem key.pem > server.log 2>&1 & ;;
+          esac
+          sleep 5
+          curl -fsSL --cacert cert.pem --ssl-no-revoke https://github.com/Bharyang/hittab/releases/latest/download/hittab-update.json | head -3
+      - name: Let it update itself
+        timeout-minutes: 12
+        run: |
+          shot() {
+            case $SYSTEM in
+              windows) powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; \$a=[Windows.Forms.Screen]::PrimaryScreen.Bounds; \$b=New-Object Drawing.Bitmap \$a.Width,\$a.Height; [Drawing.Graphics]::FromImage(\$b).CopyFromScreen(\$a.Location,[Drawing.Point]::Empty,\$a.Size); \$b.Save(\"\$PWD\\shots\\$1.png\")" ;;
+              mac) screencapture -x "shots/$1.png" ;;
+              linux) import -window root "shots/$1.png" ;;
+            esac || true
+          }
+          start() {
+            case $SYSTEM in
+              mac) open -n /Applications/HitTab.app --env "HITTAB_RUNE_UPDATE_INITIAL_DELAY_MS=3000" "$@" ;;
+              *) "$APP" > "app-$RANDOM.log" 2>&1 & ;;
+            esac
+          }
+          running() {
+            case $SYSTEM in windows) tasklist | grep -qi hittab-desktop ;; mac) pgrep -f "$APP" > /dev/null ;; linux) pgrep -f 'HitTab.AppImage|/hittab( |$)' > /dev/null ;; esac
+          }
+          stop() {
+            case $SYSTEM in windows) taskkill //F //IM hittab-desktop.exe ;; mac) pkill -f "$APP" ;; linux) pkill -f 'HitTab.AppImage|/hittab( |$)' ;; esac || true
+          }
+          if [ "$SYSTEM" = linux ]; then
+            export DISPLAY=:99
+            Xvfb :99 -screen 0 1440x900x24 -noreset & sleep 3
+          fi
+          # As people meet it: the new version is fetched by itself, then the button shows.
+          start
+          for _ in $(seq 24); do sleep 5; grep -q 'GET /hittab-update-\|GET /HitTab-x64.AppImage' server.log 2>/dev/null && break; done
+          sleep 40
+          shot button
+          stop
+          sleep 5
+          # What pressing the button does, without a hand to press it.
+          export HITTAB_RUNE_AUTO_INSTALL_ON_READY=1
+          start --env HITTAB_RUNE_AUTO_INSTALL_ON_READY=1
+          for _ in $(seq 48); do
+            sleep 5
+            got=$("$APP" --version 2>/dev/null || true)
+            case $got in *"$VERSION"*) break ;; esac
+          done
+          sleep 20
+          shot updated
+          echo "now: $got"
+          case $got in *"$VERSION"*) ;; *) echo "it did not update"; exit 1 ;; esac
+          running || { echo "it updated and did not start again"; exit 1; }
+      - if: always()
+        name: Collect what it wrote
+        run: |
+          cat server.log || true
+          mkdir -p shots/logs; cp app-*.log server.log shots/logs/ 2>/dev/null || true
+          for d in "$HOME/.local/share" "$HOME/Library/Logs" "$HOME/Library/Application Support" "${LOCALAPPDATA:-/none}" "${APPDATA:-/none}"; do
+            [ -d "$d" ] && find "$d" -ipath '*hittab*' -name '*.log' -size -4M -exec cp {} shots/logs/ \; || true
+          done
+          grep -rhi updater shots/logs | tail -40 || true
+      - if: always()
+        name: Give github.com back
+        run: |
+          case $SYSTEM in
+            windows) sed -i '/github.com/d' /c/Windows/System32/drivers/etc/hosts ;;
+            *) sudo sed -i.bak '/127.0.0.1 github.com/d' /etc/hosts ;;
+          esac
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.system }}
+          path: shots
+          retention-days: 7

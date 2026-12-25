@@ -341,7 +341,7 @@ pub(crate) fn make_platform() -> Option<Arc<dyn Platform>> {
                     warm: mac_warm_config(),
                     legacy_stage_slug: Some("HitTab-Rune".to_owned()),
                     skip_gatekeeper: skip_gk,
-                    require_gatekeeper: Some(!skip_gk),
+                    require_gatekeeper: Some(crate::config::SIGNED_RELEASES && !skip_gk),
                     auto_install_env: Some("HITTAB_RUNE_AUTO_INSTALL_ON_READY".to_owned()),
                     allow_any_bundle_id: false,
                     allowed_bundle_ids: Vec::new(),

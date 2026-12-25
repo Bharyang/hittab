@@ -128,6 +128,16 @@ jobs:
           apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/raw" -Arch x64 -Profile release-thin -Payload $payload
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/out" | Out-Null
           Copy-Item "$env:RUNNER_TEMP/raw/*-setup.exe" "$env:RUNNER_TEMP/out/HitTab-Setup-x64.exe"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/update" | Out-Null
+          Copy-Item $payload "$env:RUNNER_TEMP/update/hittab-update-windows-x64.tar.zst"
+      # What an installed app fetches to update itself.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-x64
+          path: ${{ runner.temp }}/update
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: packages-x64

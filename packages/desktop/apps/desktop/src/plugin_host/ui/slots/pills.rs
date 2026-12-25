@@ -157,6 +157,8 @@ pub(in crate::plugin_host) fn live_titlebar_pills_impl(app: &App, p: &Pal, verti
             let Some((key, always)) = pl.half.contribs.borrow().titlebar_items.get(idx).map(|t| (t.key, t.spec.always_in_titlebar == Some(true))) else { continue };
             if always_only && !always { continue; }
             if vertical && always { continue; }
+            // The sidebar has its own Update button, in the profile's row.
+            if vertical && key == "updater.update" { continue; }
             // One updater pill at a time: the progress pill stands in for Update while a ready
             // update's refresh stages a newer one.
             if key == "updater.update" && !out.is_empty() && crate::updater::progress_pill(app).is_some() {

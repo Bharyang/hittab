@@ -1,5 +1,5 @@
-//! HitTab-specific `rune_update` configuration: dual-protocol `AnomalyFeed`
-//! (`anoma.ly/release` and `hittab.com/update`), trust policies, and host hooks.
+//! HitTab-specific `rune_update` configuration: the feed on the GitHub release (and
+//! `AnomalyFeed` for a debug build's own), trust policies, and host hooks.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,14 +8,24 @@ use rune_update::config::{
     DEFAULT_CHECK_INTERVAL, DEFAULT_INITIAL_DELAY, DEFAULT_MANIFEST_TIMEOUT,
     UpdaterConfig as RuneUpdaterConfig,
 };
-const DEFAULT_SERVICE_URL: &str = "https://hittab.com/update";
-use rune_update::feed::{AnomalyFeed, AnomalyProtocol, Feed, allowed_update_url, is_loopback_http};
+use rune_update::feed::{
+    AnomalyFeed, AnomalyProtocol, Feed, StaticJsonFeed, allowed_update_url, is_loopback_http,
+};
 use rune_update::hooks::{ExternalOpen, ProfileLease, UpdateHooks};
 use rune_update::model::BuildChannel;
 use rune_update::trust::{MacTeamPolicy, SignatureMode, TrustPolicy, WindowsPublisherPolicy};
 
 #[cfg(target_os = "linux")]
 use crate::config_os::{linux_package_name, linux_wm_class};
+
+/// The newest release's list of update files, which `.github/workflows/publish-apps.yml` writes.
+const RELEASE_FEED: &str =
+    "https://github.com/Bharyang/hittab/releases/latest/download/hittab-update.json";
+
+/// Whether releases are signed with HitTab's own Windows certificate and Apple Developer ID.
+/// Until then an update is checked by its SHA-256 from the release's list, over HTTPS; set this
+/// with the first signed release, so later updates must be signed too.
+pub(crate) const SIGNED_RELEASES: bool = false;
 
 /// Channel bundle IDs eligible for macOS team updates (`packages/desktop/src/main/identity.ts`).
 pub const TEAM_BUNDLE_ID: &str = match option_env!("HITTAB_RUNE_BUILD_CHANNEL") {
@@ -170,7 +180,7 @@ pub(crate) fn is_store_install() -> bool {
 }
 
 pub(crate) fn active_service_url() -> String {
-    debug_feed().unwrap_or_else(|| DEFAULT_SERVICE_URL.to_owned())
+    debug_feed().unwrap_or_else(|| RELEASE_FEED.to_owned())
 }
 
 fn is_unified_service(service_base: &str) -> bool {
@@ -308,7 +318,7 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
     let mac_team = {
         #[cfg(target_os = "macos")]
         {
-            if loopback_debug && debug_skip_gatekeeper() {
+            if !SIGNED_RELEASES || (loopback_debug && debug_skip_gatekeeper()) {
                 MacTeamPolicy::Disabled
             } else {
                 MacTeamPolicy::TeamId(MAC_SIGNING_TEAM.to_owned())
@@ -324,7 +334,7 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
     let windows_publisher = {
         #[cfg(windows)]
         {
-            if loopback_debug {
+            if !SIGNED_RELEASES || loopback_debug {
                 WindowsPublisherPolicy::Disabled
             } else {
                 WindowsPublisherPolicy::AnyOf(
@@ -354,6 +364,15 @@ pub(crate) fn build_updater_config() -> RuneUpdaterConfig {
 }
 
 pub(crate) fn build_feed(service: &str, feed_channel: &str) -> Arc<dyn Feed> {
+    if service == RELEASE_FEED {
+        return Arc::new(
+            StaticJsonFeed::new(RELEASE_FEED).with_expected_identity(
+                "hittab",
+                "desktop",
+                feed_channel,
+            ),
+        );
+    }
     let unified = is_unified_service(service);
     let artifact = if unified { "desktop" } else { "desktop-rune" };
     let protocol = if unified {

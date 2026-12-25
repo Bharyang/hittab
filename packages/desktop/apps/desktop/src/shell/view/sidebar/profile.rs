@@ -49,6 +49,7 @@ pub(super) fn row_view(s: &App, p: &Pal) -> El {
         .min_w(0.0)
         .child(text(name.clone()).font(NAME).color(p.text).truncate())
         .children(state.map(|state| text(state).font(PLAN).color(p.muted).truncate()));
+    let update = update_button::view(s, p);
     let button = row()
         .key(ANCHOR)
         .role("button")
@@ -69,7 +70,8 @@ pub(super) fn row_view(s: &App, p: &Pal) -> El {
         .menu_button(ANCHOR, open_menu)
         .child(avatar)
         .child(words)
-        .child(icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted));
+        // The name keeps its room while the update button is beside it.
+        .children(update.is_none().then(|| icon(&ic::CHEVRON_DOWN, 16.0).color(p.icon_muted)));
     col()
         .key("sidebar-foot")
         .w_full()
@@ -78,7 +80,7 @@ pub(super) fn row_view(s: &App, p: &Pal) -> El {
         .border_sides([0.5, 0.0, 0.0, 0.0], p.border_muted)
         .gap(4.0)
         .children(crate::account::signed_out(s).then(|| sign_in(s, p)))
-        .child(row().w_full().center_y().gap(4.0).child(button).child(usage_ring::view(s, p)))
+        .child(row().w_full().center_y().gap(4.0).child(button).children(update).child(usage_ring::view(s, p)))
 }
 
 /// What signing in is called: the free credit where there is some, so it is never promised in vain.
