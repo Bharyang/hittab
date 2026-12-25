@@ -3223,6 +3223,33 @@ export interface VcsApi<E = never> {
   readonly diff: VcsDiffOperation<E>
 }
 
+export type ExperimentalVcsPublishStateInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalVcsPublishStateOutput = {
+  readonly location: Location.PublicRef
+  readonly data: Vcs.PublishState
+}
+export type ExperimentalVcsPublishStateOperation<E = never> = (
+  input?: ExperimentalVcsPublishStateInput,
+) => Effect.Effect<ExperimentalVcsPublishStateOutput, E>
+
+export type ExperimentalVcsPublishInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly message?: string | undefined
+  readonly push?: boolean | undefined
+  readonly pull?: boolean | undefined
+}
+export type ExperimentalVcsPublishOutput = { readonly location: Location.PublicRef; readonly data: Vcs.Published }
+export type ExperimentalVcsPublishOperation<E = never> = (
+  input?: ExperimentalVcsPublishInput,
+) => Effect.Effect<ExperimentalVcsPublishOutput, E>
+
+export interface ExperimentalVcsApi<E = never> {
+  readonly publishState: ExperimentalVcsPublishStateOperation<E>
+  readonly publish: ExperimentalVcsPublishOperation<E>
+}
+
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 export type DebugHeapDumpOutput = {
   readonly path: string
@@ -3306,7 +3333,7 @@ export type ExperimentalUsageLimitsOperation<E = never> = (
 
 export type ExperimentalUsagePurchaseInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly kind: "plan" | "reset"
+  readonly kind: "plan" | "reset" | "credit"
   readonly item?: string | undefined
   readonly cents: number
   readonly request: string
@@ -3663,6 +3690,7 @@ export interface AppApi<E = never> {
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
     readonly file: ExperimentalFileApi<E>
+    readonly vcs: ExperimentalVcsApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>
     readonly flag: ExperimentalFlagApi<E>

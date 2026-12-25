@@ -35,7 +35,7 @@ export const UsageGroup = HttpApiGroup.make("server.usage")
           identifier: "experimental.usage.purchase",
           summary: "Buy usage",
           description:
-            "Buy a plan or a usage reset with the card saved in the HitTab Console workspace the location is signed in to. Nothing is charged when the price sent is no longer the price. Experimental: may change without compatibility guarantees.",
+            "Buy a plan, credit or a usage reset with the card saved in the HitTab Console workspace the location is signed in to. Nothing is charged when the price sent is no longer the price. Experimental: may change without compatibility guarantees.",
         }),
       ),
   )

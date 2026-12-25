@@ -510,6 +510,10 @@ export type VcsFileStatus = {
 
 export type VcsBranchList = Array<string>
 
+export type VcsPublishState = { branch?: string; default?: string; remote?: string; ahead: number; pull: boolean }
+
+export type VcsPublished = { branch: string; committed: boolean; pushed: boolean; pull?: string }
+
 export type WebSearchID = string
 
 export type WebSearchResult = { url: string; title?: string; content?: string; time: { published?: number } }
@@ -523,6 +527,8 @@ export type UsageLimitsBilling = {
   plans?: Array<{ id: string; name: string; price: number; cents: number | null }>
   card: { brand: string; last4: string } | null
   credit?: number
+  credits?: Array<{ cents: number; get: number }>
+  atCost?: boolean
   canBuy: boolean
   test: boolean
   url: string
@@ -5873,6 +5879,21 @@ export type VcsDiffInput = {
 
 export type VcsDiffOutput = { location: LocationPublicRef; data: Array<FileDiffInfo> }
 
+export type ExperimentalVcsPublishStateInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalVcsPublishStateOutput = { location: LocationPublicRef; data: VcsPublishState }
+
+export type ExperimentalVcsPublishInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly message?: string | undefined
+  readonly push?: boolean | undefined
+  readonly pull?: boolean | undefined
+}
+
+export type ExperimentalVcsPublishOutput = { location: LocationPublicRef; data: VcsPublished }
+
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 
 export type DebugHeapDumpOutput = {
@@ -5915,7 +5936,7 @@ export type ExperimentalUsageLimitsOutput = { location: LocationPublicRef; data:
 
 export type ExperimentalUsagePurchaseInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
-  readonly kind: "plan" | "reset"
+  readonly kind: "plan" | "reset" | "credit"
   readonly item?: string | undefined
   readonly cents: number
   readonly request: string

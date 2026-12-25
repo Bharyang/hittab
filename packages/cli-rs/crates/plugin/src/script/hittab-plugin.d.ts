@@ -1586,6 +1586,9 @@ declare module "hittab:plugin" {
       input?: number
       output?: number
     }
+    experimental?: {
+      included?: boolean
+    }
   }
 
   export type ConfigModelReasoning = {
@@ -2740,6 +2743,7 @@ declare module "hittab:plugin" {
       speed?: ModelSpeed
       promotion?: ModelPromotion
       defaultVariant?: string
+      included?: boolean
     }
     time: {
       released: number
@@ -4500,6 +4504,11 @@ declare module "hittab:plugin" {
       last4: string
     } | null
     credit?: number
+    credits?: Array<{
+      cents: number
+      get: number
+    }>
+    atCost?: boolean
     canBuy: boolean
     test: boolean
     url: string
@@ -4614,6 +4623,21 @@ declare module "hittab:plugin" {
   export type VcsInfo = {
     provider?: string
     branch: VcsBranch
+  }
+
+  export type VcsPublishState = {
+    branch?: string
+    default?: string
+    remote?: string
+    ahead: number
+    pull: boolean
+  }
+
+  export type VcsPublished = {
+    branch: string
+    committed: boolean
+    pushed: boolean
+    pull?: string
   }
 
   export type VoiceModel = {
@@ -5606,7 +5630,7 @@ declare module "hittab:plugin" {
         }>
         purchase: (input: {
           location?: { directory?: string }
-          kind: "plan" | "reset"
+          kind: "plan" | "reset" | "credit"
           item?: string
           cents: number
           request: string
@@ -5628,6 +5652,23 @@ declare module "hittab:plugin" {
         }) => Promise<{
           location: LocationPublicRef
           data: UsageLimitsWelcome
+        }>
+      }
+      vcs: {
+        publish: (input?: {
+          location?: { directory?: string }
+          message?: string
+          push?: boolean
+          pull?: boolean
+        }) => Promise<{
+          location: LocationPublicRef
+          data: VcsPublished
+        }>
+        publishState: (input?: {
+          location?: { directory?: string }
+        }) => Promise<{
+          location: LocationPublicRef
+          data: VcsPublishState
         }>
       }
       voice: {

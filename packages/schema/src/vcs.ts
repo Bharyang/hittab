@@ -39,3 +39,35 @@ export const FileStatus = Schema.Struct({
   status: Schema.Literals(["added", "deleted", "modified"]),
 }).annotate({ identifier: "Vcs.FileStatus" })
 export interface FileStatus extends Schema.Schema.Type<typeof FileStatus> {}
+
+/** What there is to commit, push and propose, beside the changed files `status` lists. */
+export const PublishState = Schema.Struct({
+  /** Missing while no branch is checked out. */
+  branch: optional(Schema.String),
+  default: optional(Schema.String),
+  /** Missing when the project was never connected to a remote. */
+  remote: optional(Schema.String),
+  /** Commits the remote doesn't have. */
+  ahead: NonNegativeInt,
+  /** Whether a pull request page is known for the remote. */
+  pull: Schema.Boolean,
+}).annotate({ identifier: "Vcs.PublishState" })
+export interface PublishState extends Schema.Schema.Type<typeof PublishState> {}
+
+export const PublishInput = Schema.Struct({
+  /** The commit message. Not needed when everything is committed already. */
+  message: optional(Schema.String),
+  push: optional(Schema.Boolean),
+  /** Also pushes, from a new branch when the default one is checked out, and returns the page that opens a pull request. */
+  pull: optional(Schema.Boolean),
+}).annotate({ identifier: "Vcs.PublishInput" })
+export interface PublishInput extends Schema.Schema.Type<typeof PublishInput> {}
+
+export const Published = Schema.Struct({
+  branch: Schema.String,
+  committed: Schema.Boolean,
+  pushed: Schema.Boolean,
+  /** The page that opens the pull request. */
+  pull: optional(Schema.String),
+}).annotate({ identifier: "Vcs.Published" })
+export interface Published extends Schema.Schema.Type<typeof Published> {}

@@ -2465,6 +2465,36 @@ pub fn vcs_diff(input: &VcsDiffInput) -> Call<VcsDiffOutput> {
     call
 }
 
+/// `GET /api/experimental/vcs/publish` (`publishState`)
+pub fn experimental_vcs_publish_state(
+    input: &ExperimentalVcsPublishStateInput,
+) -> Call<ExperimentalVcsPublishStateOutput> {
+    let mut call = Call::new("GET", "/api/experimental/vcs/publish".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/vcs/publish` (`publish`)
+pub fn experimental_vcs_publish(input: &ExperimentalVcsPublishInput) -> Call<ExperimentalVcsPublishOutput> {
+    let mut call = Call::new("POST", "/api/experimental/vcs/publish".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    if let Some(value) = &input.message {
+        call.field("message", value);
+    }
+    if let Some(value) = &input.push {
+        call.field("push", value);
+    }
+    if let Some(value) = &input.pull {
+        call.field("pull", value);
+    }
+    call
+}
+
 /// `POST /api/debug/heap-dump` (`heapDump`)
 pub fn debug_heap_dump(input: &DebugHeapDumpInput) -> Call<DebugHeapDumpOutput> {
     let mut call = Call::new("POST", "/api/debug/heap-dump".to_owned(), Reply::Json, 200, &[400, 401, 500]);
@@ -3892,6 +3922,21 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 base: field(input, "base")?,
                 context: field(input, "context")?,
                 untracked: field(input, "untracked")?,
+            })
+            .cast())
+        })()),
+        "experimental.vcs.publishState" => Some((|| {
+            Ok(experimental_vcs_publish_state(&ExperimentalVcsPublishStateInput {
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.vcs.publish" => Some((|| {
+            Ok(experimental_vcs_publish(&ExperimentalVcsPublishInput {
+                location: field(input, "location")?,
+                message: field(input, "message")?,
+                push: field(input, "push")?,
+                pull: field(input, "pull")?,
             })
             .cast())
         })()),

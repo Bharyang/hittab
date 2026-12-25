@@ -1,4 +1,5 @@
 import { Vcs } from "@hittab/core/vcs"
+import { VcsPublish } from "@hittab/core/vcs/publish"
 import { Project } from "@hittab/core/project"
 import { Worktree } from "@hittab/core/worktree"
 import { Bus } from "@hittab/core/bus"
@@ -83,6 +84,24 @@ export const VcsHandler = HttpApiBuilder.group(Api, "server.vcs", (handlers) =>
           Effect.gen(function* () {
             const vcs = yield* Vcs.Service
             return yield* vcs.branches({ search: ctx.query.search, limit: Math.min(ctx.query.limit ?? 50, 100) })
+          }),
+        ),
+      )
+      .handle("vcs.publishState", () =>
+        response(
+          Effect.gen(function* () {
+            const publishing = yield* VcsPublish.Service
+            return yield* publishing.state()
+          }),
+        ),
+      )
+      .handle("vcs.publish", (ctx) =>
+        response(
+          Effect.gen(function* () {
+            const publishing = yield* VcsPublish.Service
+            return yield* publishing
+              .publish(ctx.payload)
+              .pipe(Effect.mapError((error) => new InvalidRequestError({ message: error.message })))
           }),
         ),
       )

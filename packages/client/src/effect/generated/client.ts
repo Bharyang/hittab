@@ -378,6 +378,10 @@ import type {
   VcsBranchListOutput,
   VcsDiffInput,
   VcsDiffOutput,
+  ExperimentalVcsPublishStateInput,
+  ExperimentalVcsPublishStateOutput,
+  ExperimentalVcsPublishInput,
+  ExperimentalVcsPublishOutput,
   DebugHeapDumpInput,
   DebugHeapDumpOutput,
   DebugLocationListOutput,
@@ -2436,6 +2440,25 @@ const adaptGroupVcs = (raw: RawClient["server.vcs"]) => ({
   diff: EndpointVcsDiff(raw),
 })
 
+const EndpointExperimentalVcsPublishState =
+  (raw: RawClient["server.vcs"]) => (input?: ExperimentalVcsPublishStateInput) =>
+    preserveEffect<ExperimentalVcsPublishStateOutput>()(
+      raw["vcs.publishState"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalVcsPublish = (raw: RawClient["server.vcs"]) => (input?: ExperimentalVcsPublishInput) =>
+  preserveEffect<ExperimentalVcsPublishOutput>()(
+    raw["vcs.publish"]({
+      query: { location: input?.["location"] },
+      payload: { message: input?.["message"], push: input?.["push"], pull: input?.["pull"] },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const adaptGroupExperimentalVcs = (raw: RawClient["server.vcs"]) => ({
+  publishState: EndpointExperimentalVcsPublishState(raw),
+  publish: EndpointExperimentalVcsPublish(raw),
+})
+
 const EndpointDebugHeapDump = (raw: RawClient["server.debug"]) => (input?: DebugHeapDumpInput) =>
   preserveEffect<DebugHeapDumpOutput>()(
     raw["debug.heapDump"]({ query: { directory: input?.["directory"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2581,6 +2604,7 @@ const adaptClient = (raw: RawClient) => {
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
+      vcs: adaptGroupExperimentalVcs(raw["server.vcs"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),
       flag: adaptGroupExperimentalFlag(raw["server.flag"]),

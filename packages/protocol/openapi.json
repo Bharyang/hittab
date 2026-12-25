@@ -18851,6 +18851,190 @@
         "summary": "VCS diff"
       }
     },
+    "/api/experimental/vcs/publish": {
+      "get": {
+        "tags": ["vcs"],
+        "operationId": "experimental.vcs.publishState",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Absolute path of the directory."
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "$ref": "#/components/schemas/Location.PublicRef"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Vcs.PublishState"
+                    }
+                  },
+                  "required": ["location", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return the branch, its remote and how many commits the remote lacks. Experimental: may change without compatibility guarantees.",
+        "summary": "What can be published"
+      },
+      "post": {
+        "tags": ["vcs"],
+        "operationId": "experimental.vcs.publish",
+        "parameters": [
+          {
+            "name": "location",
+            "in": "query",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "directory": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Absolute path of the directory."
+                }
+              },
+              "additionalProperties": false
+            },
+            "required": false,
+            "style": "deepObject",
+            "explode": true,
+            "description": "Location to run the request in, sent as location[directory]. Omit to use the server's default location."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "location": {
+                      "$ref": "#/components/schemas/Location.PublicRef"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Vcs.Published"
+                    }
+                  },
+                  "required": ["location", "data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "LocationNotFoundError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationNotFoundErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Commit every change in the working copy, and push it or prepare a pull request when asked. Experimental: may change without compatibility guarantees.",
+        "summary": "Commit and push",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Vcs.PublishInput"
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/debug/heap-dump": {
       "post": {
         "tags": ["debug"],
@@ -19627,7 +19811,7 @@
             }
           }
         },
-        "description": "Buy a plan or a usage reset with the card saved in the HitTab Console workspace the location is signed in to. Nothing is charged when the price sent is no longer the price. Experimental: may change without compatibility guarantees.",
+        "description": "Buy a plan, credit or a usage reset with the card saved in the HitTab Console workspace the location is signed in to. Nothing is charged when the price sent is no longer the price. Experimental: may change without compatibility guarantees.",
         "summary": "Buy usage",
         "requestBody": {
           "content": {
@@ -22639,6 +22823,15 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              }
+            },
+            "additionalProperties": false
+          },
+          "experimental": {
+            "type": "object",
+            "properties": {
+              "included": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -27373,6 +27566,9 @@
               },
               "defaultVariant": {
                 "type": "string"
+              },
+              "included": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -32731,6 +32927,29 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "credits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cents": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "get": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["cents", "get"],
+              "additionalProperties": false
+            }
+          },
+          "atCost": {
+            "type": "boolean"
+          },
           "canBuy": {
             "type": "boolean"
           },
@@ -32927,7 +33146,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["plan", "reset"]
+            "enum": ["plan", "reset", "credit"]
           },
           "item": {
             "type": "string"
@@ -33510,6 +33729,64 @@
       "Vcs.Mode": {
         "type": "string",
         "enum": ["working", "branch", "committed"]
+      },
+      "Vcs.PublishInput": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "push": {
+            "type": "boolean"
+          },
+          "pull": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Vcs.PublishState": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "default": {
+            "type": "string"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "ahead": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pull": {
+            "type": "boolean"
+          }
+        },
+        "required": ["ahead", "pull"],
+        "additionalProperties": false
+      },
+      "Vcs.Published": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "committed": {
+            "type": "boolean"
+          },
+          "pushed": {
+            "type": "boolean"
+          },
+          "pull": {
+            "type": "string"
+          }
+        },
+        "required": ["branch", "committed", "pushed"],
+        "additionalProperties": false
       },
       "Vcs.Untracked": {
         "type": "string",

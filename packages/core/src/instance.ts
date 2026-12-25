@@ -63,6 +63,7 @@ import { McpTool } from "./tool/mcp.js"
 import { Tool } from "./tool.js"
 import { ToolOutput } from "./tool-output.js"
 import { Vcs } from "./vcs.js"
+import { VcsPublish } from "./vcs/publish.js"
 
 export * as Instance from "./instance.js"
 export { Service, node, type Interface } from "./instance/service.js"
@@ -130,6 +131,7 @@ const nodes = [
   // Session media are stored while admitting a prompt inside its Location.
   BlobStore.node,
   Vcs.node,
+  VcsPublish.node,
   // Start repository watches only after boot-critical filesystem and Git work.
   LocationWatcher.node,
 ] as const satisfies readonly Node.LocationGraph<never, unknown>[]

@@ -52,6 +52,7 @@ const Token = Schema.Struct({
   expires_in: Schema.Number,
   org_id: Schema.optional(Schema.NullOr(Schema.String)),
 })
+const Trial = Schema.Struct({ key: Schema.String })
 const TokenPending = Schema.Struct({ error: Schema.String })
 const Refused = Schema.Struct({ message: Schema.String })
 const DeviceToken = Schema.Union([Token, TokenPending])
@@ -126,6 +127,8 @@ function oauth(http: HttpClient.HttpClient) {
         // Whoever is signed in on the website in this computer's browser is signed in here, with nothing to type. Only
         // works when the browser and this server share a computer; without it the browser asks to approve a code.
         { key: "browser", type: "boolean", hidden: true },
+        // A short try without an account. The value only tells one computer from another.
+        { key: "trial", type: "string", hidden: true },
       ],
     },
     authorize: (answer) =>
@@ -138,6 +141,25 @@ function oauth(http: HttpClient.HttpClient) {
             create: answer.create === true,
           })
           return { mode: "auto" as const, url: server, instructions: "", callback: Effect.succeed(signedIn) }
+        }
+        if (typeof answer.trial === "string") {
+          const { key } = yield* post(http, `${server}/auth/trial`, { client_id: clientID, device: answer.trial }, Trial)
+          return {
+            mode: "auto" as const,
+            url: server,
+            instructions: "",
+            callback: Effect.succeed(
+              Credential.OAuth.make({
+                type: "oauth" as const,
+                methodID,
+                access: key,
+                refresh: key,
+                // The server ends the try itself, so there is nothing to refresh.
+                expires: (yield* Clock.currentTimeMillis) + Duration.toMillis(Duration.days(365)),
+                metadata: { server, orgName: "Free try" },
+              }),
+            ),
+          }
         }
         if (answer.browser === true) {
           const flow = yield* OauthLoopback.codeFlow({ provider: "HitTab", ignoreStateMismatch: true })

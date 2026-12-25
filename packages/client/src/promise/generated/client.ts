@@ -382,6 +382,10 @@ import type {
   VcsBranchListOutput,
   VcsDiffInput,
   VcsDiffOutput,
+  ExperimentalVcsPublishStateInput,
+  ExperimentalVcsPublishStateOutput,
+  ExperimentalVcsPublishInput,
+  ExperimentalVcsPublishOutput,
   DebugHeapDumpInput,
   DebugHeapDumpOutput,
   DebugLocationListOutput,
@@ -2372,6 +2376,33 @@ export function make(options: ClientOptions) {
               path: `/api/experimental/location/scratch`,
               successStatus: 200,
               declaredStatuses: [400, 401, 403, 404, 503],
+              empty: false,
+            },
+            requestOptions,
+          ),
+      },
+      vcs: {
+        publishState: (input?: ExperimentalVcsPublishStateInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPublishStateOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/vcs/publish`,
+              query: { location: input?.["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        publish: (input?: ExperimentalVcsPublishInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPublishOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/vcs/publish`,
+              query: { location: input?.["location"] },
+              body: { message: input?.["message"], push: input?.["push"], pull: input?.["pull"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
               empty: false,
             },
             requestOptions,

@@ -266,6 +266,8 @@ impl Client {
     endpoint!(" `GET /api/vcs/status` (`status`)", vcs_status, vcs_status_call, json, VcsStatusOutput, input: VcsStatusInput);
     endpoint!(" `GET /api/vcs/branch` (`branch.list`)", vcs_branch_list, vcs_branch_list_call, json, VcsBranchListOutput, input: VcsBranchListInput);
     endpoint!(" `GET /api/vcs/diff` (`diff`)", vcs_diff, vcs_diff_call, json, VcsDiffOutput, input: VcsDiffInput);
+    endpoint!(" `GET /api/experimental/vcs/publish` (`publishState`)", experimental_vcs_publish_state, experimental_vcs_publish_state_call, json, ExperimentalVcsPublishStateOutput, input: ExperimentalVcsPublishStateInput);
+    endpoint!(" `POST /api/experimental/vcs/publish` (`publish`)", experimental_vcs_publish, experimental_vcs_publish_call, json, ExperimentalVcsPublishOutput, input: ExperimentalVcsPublishInput);
     endpoint!(" `POST /api/debug/heap-dump` (`heapDump`)", debug_heap_dump, debug_heap_dump_call, json, DebugHeapDumpOutput, input: DebugHeapDumpInput);
     endpoint!(
         " `GET /api/debug/location` (`location.list`)",

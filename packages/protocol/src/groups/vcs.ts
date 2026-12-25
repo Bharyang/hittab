@@ -123,6 +123,38 @@ export const VcsGroup = HttpApiGroup.make("server.vcs")
         }),
       ),
   )
+  .add(
+    HttpApiEndpoint.get("vcs.publishState", "/api/experimental/vcs/publish", {
+      query: LocationQuery,
+      success: Location.response(Vcs.PublishState),
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.publishState",
+          summary: "What can be published",
+          description:
+            "Return the branch, its remote and how many commits the remote lacks. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("vcs.publish", "/api/experimental/vcs/publish", {
+      query: LocationQuery,
+      payload: Vcs.PublishInput,
+      success: Location.response(Vcs.Published),
+      error: InvalidRequestError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.publish",
+          summary: "Commit and push",
+          description:
+            "Commit every change in the working copy, and push it or prepare a pull request when asked. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
   .annotateMerge(
     OpenApi.annotations({
       title: "vcs",

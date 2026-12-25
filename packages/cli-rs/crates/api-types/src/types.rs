@@ -13616,6 +13616,54 @@ pub struct VcsDiffOutput {
     pub data: Vec<FileDiffInfo>,
 }
 
+/// Input of `Client::experimental_vcs_publish_state`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalVcsPublishStateInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VcsPublishState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote: Option<String>,
+    pub ahead: i64,
+    pub pull: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalVcsPublishStateOutput {
+    pub location: LocationPublicRef,
+    pub data: VcsPublishState,
+}
+
+/// Input of `Client::experimental_vcs_publish`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalVcsPublishInput {
+    pub location: Option<LocationQueryInput>,
+    pub message: Option<String>,
+    pub push: Option<bool>,
+    pub pull: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VcsPublished {
+    pub branch: String,
+    pub committed: bool,
+    pub pushed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pull: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalVcsPublishOutput {
+    pub location: LocationPublicRef,
+    pub data: VcsPublished,
+}
+
 /// Input of `Client::debug_heap_dump`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DebugHeapDumpInput {
@@ -13849,6 +13897,12 @@ pub struct UsageLimitsBillingCard {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UsageLimitsBillingCreditsItem {
+    pub cents: i64,
+    pub get: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct UsageLimitsBilling {
     #[serde(default)]
     pub plan: Option<UsageLimitsBillingPlan>,
@@ -13862,6 +13916,10 @@ pub struct UsageLimitsBilling {
     pub card: Option<UsageLimitsBillingCard>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credit: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credits: Option<Vec<UsageLimitsBillingCreditsItem>>,
+    #[serde(rename = "atCost", default, skip_serializing_if = "Option::is_none")]
+    pub at_cost: Option<bool>,
     #[serde(rename = "canBuy")]
     pub can_buy: bool,
     pub test: bool,
@@ -13946,6 +14004,7 @@ literal_enum! {
 ExperimentalUsagePurchaseInputKind {
     Plan => "plan",
     Reset => "reset",
+    Credit => "credit",
 }
 }
 

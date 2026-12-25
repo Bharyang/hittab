@@ -84,6 +84,10 @@ export const Billing = Schema.Struct({
   card: Schema.NullOr(Schema.Struct({ brand: Schema.String, last4: Schema.String })),
   /** What is left of the workspace's free or bought credit, in US cents. Only admins are told. */
   credit: Schema.Int.pipe(optional),
+  /** Amounts of credit on sale, and what is left of each after the card fee, in US cents. */
+  credits: Schema.Array(Schema.Struct({ cents: Schema.Int, get: Schema.Int })).pipe(optional),
+  /** Credit pays exactly what the AI companies charge. */
+  atCost: Schema.Boolean.pipe(optional),
   /** Only workspace admins can spend. */
   canBuy: Schema.Boolean,
   /** Practice payments, which move no money. */
@@ -94,8 +98,8 @@ export const Billing = Schema.Struct({
 
 export interface PurchaseInput extends Schema.Schema.Type<typeof PurchaseInput> {}
 export const PurchaseInput = Schema.Struct({
-  kind: Schema.Literals(["plan", "reset"]),
-  /** The plan to buy. */
+  kind: Schema.Literals(["plan", "reset", "credit"]),
+  /** The plan to buy, or the credit in US cents. */
   item: Schema.String.pipe(optional),
   /** The price the person was shown. Nothing is charged when it is no longer the price. */
   cents: Schema.Int,
