@@ -383,6 +383,9 @@ pub fn installed() -> Option<Installed> {
     if let Some(bin) = dev_override("HITTAB_BROWSER_ENGINE_APP").map(|app| PathBuf::from(app).join(ENGINE_BIN_REL)).filter(|p| p.is_file()) {
         return Some(Installed { version: None, bin });
     }
+    if let Some(bin) = store_engine() {
+        return Some(Installed { version: None, bin });
+    }
     let root = try_engines_root()?;
     installed_versions(&root)
         .into_iter()
@@ -392,6 +395,15 @@ pub fn installed() -> Option<Installed> {
         })
         .max()
         .map(|version| Installed { version: Some(version), bin: bin_in(&root.join(version.to_string())) })
+}
+
+/// The engine inside the Microsoft Store's copy of the app: Windows trusts programs only there, and the Store
+/// updates it with the app.
+#[cfg(feature = "engine")]
+pub(crate) fn store_engine() -> Option<PathBuf> {
+    if !cfg!(windows) { return None; }
+    let dir = std::env::current_exe().ok()?.parent()?.to_owned();
+    (dir.join("AppxManifest.xml").is_file()).then(|| bin_in(&dir)).filter(|bin| bin.is_file())
 }
 
 /// True when `version_dir` is a non-link directory holding every platform entry binary and

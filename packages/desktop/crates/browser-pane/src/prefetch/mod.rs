@@ -154,6 +154,9 @@ impl Prefetch {
 
     /// Starts a job for `mode`, or when one runs and a page waits, joins it.
     pub(crate) fn start(self: &Arc<Self>, mode: Mode, shared: &Arc<Mutex<SharedEngine>>, waker: Option<Waker>) {
+        if mode == Mode::Update && installer::store_engine().is_some() {
+            return;
+        }
         if !source::configured() {
             if mode == Mode::Urgent {
                 set(shared, waker.as_ref(), EngineStatus::Failed(Fault::NotPublished.into()));

@@ -1,0 +1,124 @@
+name: windows-store
+
+# Builds the Microsoft Store package from a finished windows-release run, installs and starts it on a clean machine, then
+# keeps it as a run artifact. A person uploads it in Partner Center, where Microsoft signs it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, such as 1.0.3"
+        required: true
+        type: string
+      windows_run:
+        description: "The windows-release run to package"
+        required: true
+        type: string
+      identity:
+        description: "Package/Identity/Name from Partner Center"
+        default: HitTab.Test
+        type: string
+      publisher:
+        description: "Package/Identity/Publisher from Partner Center"
+        default: CN=HitTab Test
+        type: string
+      publisher_name:
+        description: "Publisher display name from Partner Center"
+        default: HitTab
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+      IDENTITY: ${{ inputs.identity }}
+      PUBLISHER: ${{ inputs.publisher }}
+      PUBLISHER_NAME: ${{ inputs.publisher_name }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-x64
+          path: stage
+          run-id: ${{ inputs.windows_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-x64
+          path: server
+          run-id: ${{ inputs.windows_run }}
+          github-token: ${{ github.token }}
+      - name: Add the server and the browser
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item server/hittab.exe stage/hittab-cli.exe
+          [IO.File]::WriteAllText("$pwd\stage\hittab-cli.version", $env:VERSION)
+          $pins = Get-Content packages/desktop/apps/browser-engine/pins.json | ConvertFrom-Json
+          $index = Invoke-RestMethod $pins.source
+          $index | ConvertTo-Json -Depth 8
+          $name = (Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases/tags/$($pins.source.Split('/')[-2])").assets.name | Where-Object { $_ -like '*windows-x64.tar.zst' }
+          Invoke-WebRequest ($pins.source -replace 'index\.json$', $name) -OutFile engine.tar.zst
+          if ((Get-FileHash engine.tar.zst).Hash -ne $pins.sha256.'windows-x64') { throw 'the browser is not the pinned one' }
+          New-Item -ItemType Directory engine | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf engine.tar.zst -C engine
+          if ($LASTEXITCODE -ne 0) { throw 'unpacking the browser failed' }
+          $folder = (Get-ChildItem engine -Recurse -Filter hittab-browser-engine.exe | Select-Object -First 1).Directory
+          Get-ChildItem $folder | Format-Table Name, Length
+          Move-Item $folder.FullName 'stage/HitTab Browser Engine'
+      - name: Build the package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          packages/desktop/apps/installer/scripts/store.ps1 -Stage "$pwd/stage" -Out "$pwd/out/HitTab-$env:VERSION-x64.msix" -Version $env:VERSION -Name $env:IDENTITY -Publisher $env:PUBLISHER -PublisherName $env:PUBLISHER_NAME
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-x64
+          path: out
+          compression-level: 0
+          retention-days: 14
+      # Signed with a throwaway certificate on this machine only, as the Store would sign it.
+      - name: Install and start it
+        shell: powershell
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $env:PUBLISHER -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate $cert -FilePath test.cer | Out-Null
+          Import-Certificate test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $sign = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Select-Object -Last 1
+          Copy-Item "out\HitTab-$env:VERSION-x64.msix" test.msix
+          & $sign.FullName sign /fd SHA256 /sha1 $cert.Thumbprint test.msix
+          if ($LASTEXITCODE -ne 0) { throw 'signing failed' }
+          Add-AppxPackage test.msix
+          $package = Get-AppxPackage $env:IDENTITY
+          Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!HitTab"
+          Start-Sleep 60
+          $running = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^hittab' } | ForEach-Object ExecutablePath | Sort-Object -Unique)
+          $running
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $shot = New-Object Drawing.Bitmap $area.Width, $area.Height
+          [Drawing.Graphics]::FromImage($shot).CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $shot.Save("$pwd\shots\store.png")
+          $outside = @($running | Where-Object { -not $_.StartsWith($package.InstallLocation) })
+          if ($outside) { throw "runs outside the package: $outside" }
+          foreach ($name in 'hittab-desktop.exe', 'hittab-cli.exe') { if (-not ($running -like "*\$name")) { throw "$name is not running" } }
+          & "$($package.InstallLocation)\HitTab Browser Engine\hittab-browser-engine.exe" --version
+          $copies = @(Get-ChildItem $env:APPDATA, $env:LOCALAPPDATA -Recurse -Include 'hittab-cli.exe', 'libcef.dll' -ErrorAction SilentlyContinue)
+          if ($copies) { throw "copied out of the package: $($copies.FullName)" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-store
+          path: shots
+          retention-days: 7

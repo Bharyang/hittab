@@ -265,7 +265,7 @@ fn eval_host_gate(decision: Decision) -> HostGate {
     if config::env_autoupdate_disabled() {
         return HostGate::EnvDisabled;
     }
-    if config::is_nix_install() {
+    if config::is_nix_install() || config::is_store_install() {
         return HostGate::PackageManaged;
     }
     HostGate::Policy(decision)
@@ -361,7 +361,7 @@ fn log_suppressed_once(gate: HostGate) {
         HostGate::Policy(Decision::ScratchRootSuppressed) => {
             "scratch root (RUNE_DIRS_ROOT); set HITTAB_RUNE_ALLOW_HARNESS_UPDATES=1 or debug HITTAB_RUNE_UPDATE_FEED to opt in"
         }
-        HostGate::PackageManaged => "package-managed install (Nix)",
+        HostGate::PackageManaged => "package-managed install (Nix or the Microsoft Store)",
         HostGate::EnvDisabled => "disabled via HITTAB_DISABLE_AUTOUPDATE",
         HostGate::Policy(_) => return,
     };

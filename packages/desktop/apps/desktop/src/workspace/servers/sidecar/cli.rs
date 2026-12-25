@@ -355,7 +355,9 @@ fn resolve_uncached(env: &BTreeMap<String, String>, isolated: bool) -> Result<Re
     // 2. Bundled hittab-cli shipped alongside this app (desktop-cli.ts:74-86).
     if let Some(bundled) = find_bundled_cli(isolated) {
         let version = bundled_version(&bundled)?;
-        let (binary, staged) = if packaged() || isolated {
+        // The Microsoft Store's folder never changes under a running app, and Windows trusts the CLI only there.
+        let store = cfg!(windows) && bundled.with_file_name("AppxManifest.xml").is_file();
+        let (binary, staged) = if (packaged() || isolated) && !store {
             match stage_cli(&bundled, &version) {
                 Ok(dest) => (dest.clone(), Some(dest)),
                 #[cfg(target_os = "linux")]

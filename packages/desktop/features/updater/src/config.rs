@@ -163,6 +163,12 @@ pub(crate) fn is_nix_install() -> bool {
     }
 }
 
+/// True in the Microsoft Store's copy, which the Store updates.
+pub(crate) fn is_store_install() -> bool {
+    cfg!(windows)
+        && std::env::current_exe().is_ok_and(|exe| exe.with_file_name("AppxManifest.xml").is_file())
+}
+
 pub(crate) fn active_service_url() -> String {
     debug_feed().unwrap_or_else(|| DEFAULT_SERVICE_URL.to_owned())
 }
