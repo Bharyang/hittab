@@ -46,6 +46,11 @@ const smallModel = languageModel({
   provider: "test",
   api: ChatCompletions.with({ baseURL: "https://api.openai.com/v1", metadataKey: "openai" }),
 })
+const localModel = languageModel({
+  id: "title-model",
+  provider: "ollama",
+  api: ChatCompletions.with({ baseURL: "http://127.0.0.1:11434/v1" }),
+})
 const cost = [
   {
     input: Money.USDPerMillionTokens.make(1),
@@ -85,8 +90,9 @@ const client = TestAI.layer({
 const models = Layer.mock(SessionRunnerModel.Service)({
   resolve: (session) => {
     selections.push(session.model)
+    const used = session.model?.providerID === "ollama" ? localModel : model
     return Effect.succeed(
-      SessionRunnerModel.resolved(session.model?.id === "title-small" ? smallModel : model, {
+      SessionRunnerModel.resolved(session.model?.id === "title-small" ? smallModel : used, {
         capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
         cost,
         limit: { context: 200_000, output: 32_000 },
@@ -419,6 +425,25 @@ const titleAttempts = (sessionID: Session.ID, text: string, variant?: string) =>
     const store = yield* SessionStore.Service
     return { attempted: attempted.map((model) => String(model.variant)), title: (yield* store.get(sessionID))?.title }
   })
+
+it.effect("names a chat on a local AI from its first message without asking the AI", () =>
+  Effect.gen(function* () {
+    yield* enableTitleAgent
+    const sessionID = Session.ID.make("ses_title_local")
+    yield* insertSession(
+      sessionID,
+      undefined,
+      undefined,
+      Model.Ref.make({ providerID: Provider.ID.make("ollama"), id: Model.ID.make("title-model") }),
+    )
+    yield* prompt(sessionID, "Fix the login page\nIt fails on phones")
+    const title = yield* SessionTitle.Service
+    yield* title.generate(sessionID)
+    const store = yield* SessionStore.Service
+    expect((yield* store.get(sessionID))?.title).toBe("Fix the login page")
+    expect(requests).toHaveLength(0)
+  }),
+)
 
 it.effect("uses the primary model at its lowest variant without a small model", () =>
   Effect.gen(function* () {

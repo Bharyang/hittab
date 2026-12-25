@@ -77,7 +77,7 @@ describe("OllamaPlugin", () => {
                     }
                   : body.model === "own-context"
                     ? {
-                        capabilities: ["completion"],
+                        capabilities: ["completion", "thinking"],
                         parameters: 'stop                           "<|im_end|>"\nnum_ctx                        16384',
                         model_info: { "qwen3.context_length": 262_144 },
                       }
@@ -119,6 +119,8 @@ describe("OllamaPlugin", () => {
               baseURL: `${server.url.origin}/v1`,
               provider: "ollama",
               apiKey: "",
+              headerTimeout: 3_600_000,
+              chunkTimeout: 3_600_000,
             },
           })
           expect(model).toMatchObject({
@@ -137,6 +139,8 @@ describe("OllamaPlugin", () => {
           })
           expect(yield* modelState.get(providerID, Model.ID.make("own-context"))).toMatchObject({
             limit: { context: 16_384 },
+            settings: { reasoningEffort: "none" },
+            variants: ["none", "low", "medium", "high"].map((id) => ({ id })),
           })
           expect(yield* modelState.get(providerID, Model.ID.make("nomic-embed"))).toBeUndefined()
           expect(requests).toContainEqual({ method: "GET", path: "/api/tags" })
@@ -298,6 +302,8 @@ describe("OllamaPlugin", () => {
               baseURL,
               provider: "ollama",
               apiKey: "secret",
+              headerTimeout: 3_600_000,
+              chunkTimeout: 3_600_000,
             })
 
             requests.splice(0)

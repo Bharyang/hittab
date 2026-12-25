@@ -21,6 +21,8 @@ import { SessionStore } from "./store.js"
 const MAX_LENGTH = 100
 const MAX_CONTEXT_LENGTH = 8_000
 const MAX_FIRST_MESSAGE_LENGTH = 2_000
+// These run on the person's computer and answer one request at a time, so naming a chat would hold up its first answer.
+const ONE_AT_A_TIME = ["ollama", "lmstudio"]
 // The title moved on while the model was naming it; the newer title wins.
 class TitleChanged extends Data.TaggedError("SessionTitle.TitleChanged") {}
 
@@ -173,7 +175,12 @@ export const layer = Layer.effect(
         : messagePrompt(firstUser.text)
       const selection = yield* context.selectTitle(session)
       if (!selection) return
+      const named =
+        !currentTitle && ONE_AT_A_TIME.includes(selection.selected.ref.providerID)
+          ? firstUser.text.trim().split("\n")[0]
+          : undefined
       const title =
+        named ??
         (yield* attempt({ session, agent: selection.agent, text, model: selection.selected })) ??
         (selection.primary && !isDeepStrictEqual(selection.selected.ref, selection.primary.ref)
           ? yield* attempt({ session, agent: selection.agent, text, model: selection.primary })

@@ -68,7 +68,7 @@ jobs:
           press 700 369
           xdotool type --delay 40 "$TASK"; sleep 1
           xdotool key Return
-          for at in $(seq 30); do sleep 60; shot "5-minute-$(printf %02d "$at")"; done
+          for at in $(seq 22); do sleep 60; shot "5-minute-$(printf %02d "$at")"; done
           kill -INT "$film"; wait "$film" || true
           ollama ps
       - if: always()

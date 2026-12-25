@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       app_run:
-        description: "Repackage the app compiled by this run id, when only the packaging changed"
+        description: "Use the app compiled by this run id, when only the server or the packaging changed"
         required: false
         type: string
 
@@ -30,7 +30,6 @@ env:
 
 jobs:
   server:
-    if: ${{ inputs.app_run == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -136,8 +135,6 @@ jobs:
         with:
           name: server-${{ matrix.arch }}
           path: ${{ runner.temp }}/server
-          run-id: ${{ inputs.app_run || github.run_id }}
-          github-token: ${{ github.token }}
       - name: Build the disk image
         env:
           HITTAB_DRY_RUN: "true" # signs ad hoc and skips Apple's notary, which need a Developer ID

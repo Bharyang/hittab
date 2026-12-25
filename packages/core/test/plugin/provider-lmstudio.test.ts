@@ -98,7 +98,13 @@ describe("LMStudioPlugin", () => {
             name: "LM Studio",
             activation: "enabled",
             package: "@hittab/ai/providers/openai-compatible",
-            settings: { baseURL: `${server.url.origin}/v1`, provider: "lmstudio", apiKey: "" },
+            settings: {
+              baseURL: `${server.url.origin}/v1`,
+              provider: "lmstudio",
+              apiKey: "",
+              headerTimeout: 3_600_000,
+              chunkTimeout: 3_600_000,
+            },
           })
           expect((yield* providers.available()).map((provider) => provider.id)).toContain(providerID)
           expect(gemma).toMatchObject({
@@ -226,6 +232,8 @@ describe("LMStudioPlugin", () => {
               baseURL,
               provider: "lmstudio",
               apiKey: "secret",
+              headerTimeout: 3_600_000,
+              chunkTimeout: 3_600_000,
             })
 
             requests.splice(0)

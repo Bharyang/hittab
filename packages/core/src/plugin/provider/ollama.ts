@@ -43,6 +43,10 @@ type ShowCache = {
 
 const shows = new Map<string, ShowCache>()
 
+// Small models can think in circles without ever answering, and their makers ship them with thinking off.
+const SMALL = 10
+const isSmall = (size: string) => size.endsWith("M") || (size.endsWith("B") && Number.parseFloat(size) <= SMALL)
+
 export const make = createLocalProviderPlugin({
   id: "hittab.provider.ollama",
   providerID: "ollama",
@@ -84,6 +88,11 @@ export const make = createLocalProviderPlugin({
     name: item.name || item.model,
     family: item.show.details?.family || item.details.family,
     tools: item.show.capabilities?.includes("tools"),
+    thinking: item.show.capabilities?.includes("thinking")
+      ? isSmall(item.details.parameter_size)
+        ? "off"
+        : "on"
+      : undefined,
     vision: item.show.capabilities?.includes("vision"),
     // Ollama cuts off what doesn't fit `num_ctx`, so a model that sets it holds less than it was trained for.
     context:

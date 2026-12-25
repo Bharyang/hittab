@@ -81,7 +81,13 @@ describe("VLLMPlugin", () => {
             id: providerID,
             name: "vLLM",
             package: "@hittab/ai/providers/openai-compatible",
-            settings: { baseURL: `${server.url.origin}/v1`, provider: "vllm", apiKey: "" },
+            settings: {
+              baseURL: `${server.url.origin}/v1`,
+              provider: "vllm",
+              apiKey: "",
+              headerTimeout: 3_600_000,
+              chunkTimeout: 3_600_000,
+            },
             activation: "enabled",
           })
           expect((yield* providers.available()).map((provider) => provider.id)).toContain(providerID)
@@ -359,6 +365,8 @@ describe("VLLMPlugin", () => {
               baseURL,
               provider: "vllm",
               apiKey: "secret",
+              headerTimeout: 3_600_000,
+              chunkTimeout: 3_600_000,
             })
 
             requests.splice(0)

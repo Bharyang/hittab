@@ -5,6 +5,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { Config } from "../../config.js"
 import { Environment } from "../../environment/index.js"
 import { Model } from "../../model.js"
+import { Variant } from "../../variant.js"
 import type { PluginInternal } from "../internal.js"
 import { foldSettings } from "./configured.js"
 import { activeCredential } from "./credential-settings.js"
@@ -17,6 +18,8 @@ export type LocalModel = {
   readonly tools?: boolean
   readonly vision?: boolean
   readonly context?: number | null
+  /** Set for a model that can think first: whether it does so unless the person picks a level. */
+  readonly thinking?: "on" | "off"
   /** Decision models answer typed questions through the host's System One endpoint (`/v1/systemone`). */
   readonly type?: "chat" | "decision"
 }
@@ -24,6 +27,9 @@ export type LocalModel = {
 // Remote and tunnelled hosts can take several seconds to connect. Discovery runs in the background, so waiting
 // only delays when the models appear.
 const requestTimeout = "15 seconds"
+
+// Without a graphics card, reading a long chat alone can take many minutes. Giving up would only start it over.
+const replyTimeout = 3_600_000
 
 export type LocalDiscoveryClient = ReturnType<typeof createClient>
 
@@ -72,6 +78,8 @@ export function createLocalProviderPlugin<Discovered>(input: {
               baseURL: source.current.baseURL,
               provider: input.providerID,
               apiKey: source.current.apiKey ?? "",
+              headerTimeout: replyTimeout,
+              chunkTimeout: replyTimeout,
             }
             if (!loaded.connected) provider.integrationID = undefined
           })
@@ -87,6 +95,14 @@ export function createLocalProviderPlugin<Discovered>(input: {
                 output: ["text"],
               }
               if (typeof spec.context === "number" && spec.context > 0) model.limit.context = spec.context
+              if (spec.thinking) {
+                model.settings = spec.thinking === "off" ? { reasoningEffort: "none" } : undefined
+                model.variants = [
+                  ...Variant.resolve({ ...model, package: "@hittab/ai/providers/openai-compatible" }, [
+                    { type: "effort", values: ["none", "low", "medium", "high"] },
+                  ]),
+                ]
+              }
               if (spec.type !== "decision") return
               model.type = "decision"
               model.package = "@hittab/ai/providers/openai-compatible/decisions"
