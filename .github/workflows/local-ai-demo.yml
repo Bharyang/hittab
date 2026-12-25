@@ -1,0 +1,94 @@
+name: local-ai-demo
+
+# Starts a built Linux app like a new person would: installs the local AI from the setup window, then has that AI use
+# the browser. Keeps a recording and the logs. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_run:
+        description: "Run id of the linux-release build to try"
+        required: true
+        type: string
+      task:
+        description: "What to ask the AI"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TASK: ${{ inputs.task }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-x64
+          path: app
+          run-id: ${{ inputs.app_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-x64
+          path: server
+          run-id: ${{ inputs.app_run }}
+          github-token: ${{ github.token }}
+      - name: Install screen tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends xvfb x11-utils xdotool ffmpeg mesa-vulkan-drivers xdg-utils \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2
+          # There is nobody here to type a password.
+          printf '#!/bin/sh\nexec sudo "$@"\n' | sudo tee /usr/local/bin/pkexec >/dev/null
+          sudo chmod +x /usr/local/bin/pkexec
+      - name: Use the app
+        run: |
+          mkdir -p shots "$HOME/run" "$HOME/Documents"
+          chmod 700 "$HOME/run"
+          app=$(find app -name hittab-desktop -type f)
+          cp "$(find server -name hittab -type f)" "$(dirname "$app")/hittab-cli"
+          printf 1.0.1 > "$(dirname "$app")/hittab-cli.version"
+          chmod +x "$(dirname "$app")"/hittab-*
+          export DISPLAY=:7 XDG_RUNTIME_DIR="$HOME/run" LIBGL_ALWAYS_SOFTWARE=1 HITTAB_CONSOLE_URL=http://127.0.0.1:9/console
+          Xvfb :7 -screen 0 1280x800x24 -noreset & sleep 3
+          "$app" > app.log 2>&1 &
+          sleep 25
+          window=$(xdotool search --name '^HitTab' | tail -1)
+          xdotool windowmove "$window" 0 0 windowsize "$window" 1280 800; sleep 3
+          shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i :7 -frames:v 1 "shots/$1.png"; }
+          press() { xdotool mousemove "$1" "$2" click 1; sleep 1; }
+          shot 1-opened
+          press 926 398
+          for at in $(seq 90); do
+            sleep 10
+            [ $((at % 9)) = 1 ] && shot "2-install-$at"
+            curl -fs http://127.0.0.1:11434/api/show -d '{"model":"qwen3.5:4b"}' 2>/dev/null | grep -q num_ctx && break
+          done
+          sleep 40
+          shot 3-installed
+          press 930 510
+          sleep 3
+          shot 4-start
+          ffmpeg -loglevel error -y -f x11grab -framerate 4 -video_size 1280x800 -i :7 -c:v libx264 -pix_fmt yuv420p -crf 26 shots/demo.mp4 & film=$!
+          press 700 369
+          xdotool type --delay 40 "$TASK"; sleep 1
+          xdotool key Return
+          for at in $(seq 30); do sleep 60; shot "5-minute-$(printf %02d "$at")"; done
+          kill -INT "$film"; wait "$film" || true
+          ollama ps
+      - if: always()
+        run: |
+          cp app.log shots/ || true
+          sudo journalctl -u ollama --no-pager | tail -200 > shots/ollama.log || true
+          tail -30 app.log || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo
+          path: shots
+          retention-days: 7
