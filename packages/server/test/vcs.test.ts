@@ -65,6 +65,31 @@ it.live(
 )
 
 it.live(
+  "loads Git that was started outside of HitTab after the location loaded",
+  () =>
+    Effect.gen(function* () {
+      const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("hittab-vcs-outside-")))
+      const server = yield* serveRoutes({
+        database: { path: ":memory:" },
+        config: { directory: path.join(tmp.path, "config") },
+        fs: { filewatcher: false },
+        models: { fetch: false },
+      })
+      yield* server.pluginsLoaded(tmp.path)
+      yield* Effect.promise(() => $`git init ${tmp.path}`.quiet())
+      const url = new URL("/api/vcs/init", "http://hittab.local")
+      url.searchParams.set("location[directory]", tmp.path)
+      const loaded = yield* Effect.promise(() => server.fetch(url, { method: "POST" }))
+      expect(loaded.status).toBe(204)
+      yield* server.pluginsLoaded(tmp.path)
+      url.pathname = "/api/vcs"
+      const vcs = yield* Effect.promise(() => server.fetch(url))
+      expect(yield* Effect.promise(() => vcs.json())).toMatchObject({ data: { provider: "git" } })
+    }),
+  60_000,
+)
+
+it.live(
   "does not create a project directory while initializing Git",
   () =>
     Effect.gen(function* () {

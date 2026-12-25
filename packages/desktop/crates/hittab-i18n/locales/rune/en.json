@@ -1144,5 +1144,10 @@
   "rune.publish.pulled": "Branch pushed",
   "rune.publish.pulled.body": "Finish the pull request on the page that opened.",
   "rune.buy.snooze": "Snooze until reset",
-  "rune.buy.resume": "Resume"
+  "rune.buy.resume": "Resume",
+  "rune.setup.included": "Browser use and computer use are built in. HitTab gets its browser ready in the background.",
+  "rune.run.title": "Run a project command",
+  "rune.run.start": "Run",
+  "rune.run.none": "HitTab found no commands in this project. It looks for scripts in package.json, and for Cargo, Go and Docker Compose projects.",
+  "rune.run.failed": "The command didn't start"
 }

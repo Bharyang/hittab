@@ -529,6 +529,7 @@ impl App {
     /// Runs missing-model recovery for the active routed session after `sync_active_stamped` has
     /// projected the destination directory's catalog.
     pub(crate) fn recover_active_session_missing_model(&mut self) {
+        crate::go_limit::trial::leave_model(self);
         let active_srv = self.checkout.active_untracked();
         let sid = match rune::Tracked::untracked(&self.route) {
             Route::Session { id, server } if server == active_srv => id.clone(),

@@ -86,6 +86,7 @@ impl App {
         if crate::location_missing::replaces_composer(self) {
             return;
         }
+        crate::go_limit::trial::leave_model(self);
         let alternate = mode == SubmitMode::Alternate;
         if !self.kernel.slots.get(&crate::add_menu::ADD_MENU).shell() && attachments::stage_incompatible_audio(self) {
             crate::status_toast::say(self, hittab_i18n::t!("rune.send.uploading.title"), hittab_i18n::t!("rune.send.uploading.description"));
@@ -321,6 +322,10 @@ impl App {
             }
             let resolved = self.picked_choice().1.unwrap_or_else(|| self.selection().model);
             let loaded = self.composer_ext.pickers.models_loaded();
+            if loaded && self.composer_ext.pickers.fallback_model().is_none() {
+                crate::setup::open(self, tx);
+                return;
+            }
             if resolved.id.is_empty() || (loaded && !self.composer_ext.pickers.is_model_available(&resolved)) {
                 crate::status_toast::say(
                     self,

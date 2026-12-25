@@ -777,6 +777,15 @@ impl Feature<App> for PanelsFeature {
             )
             .when(|s| crate::publish::can_open(s)),
         );
+        builder.add_command(
+            CommandEntry::<App>::from_key(
+                "run",
+                hittab_i18n::key!("rune.run.title"),
+                crate::commands::order::SIDE,
+                crate::run::open,
+            )
+            .when(|s| crate::run::can_open(s)),
+        );
         focus::register(builder);
         builder.schedule(
             crate::tick::stage::REACT_PANELS,

@@ -13,7 +13,7 @@
 mod scenes;
 pub(crate) mod buy;
 mod models;
-mod trial;
+pub(crate) mod trial;
 mod view;
 
 use std::cell::Cell;

@@ -340,6 +340,11 @@ pub fn build() -> Kernel<App> {
             .with_dismiss(crate::publish::close),
     );
     b.register_overlay(
+        pal_overlay!(crate::run::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::run::view(s, &p, cx))
+            .with_is_open(crate::run::is_open)
+            .with_dismiss(crate::run::close),
+    );
+    b.register_overlay(
         pal_overlay!(crate::setup::OVERLAY_ID, layer::ELEVATED_DIALOG, |s, p, cx| crate::setup::view(s, &p, cx))
             .with_is_open(crate::setup::is_open)
             .with_dismiss(crate::setup::close),
@@ -379,7 +384,7 @@ pub fn build() -> Kernel<App> {
         crate::events::TAIL_CHANGE,
         crate::speech::SPEECH, crate::crash_notice::CRASH_NOTICE, crate::deep_links::LOOKUPS,
         crate::diag_capture::DIAG_CAPTURE, crate::export_logs::EXPORT_LOGS, crate::install_cli::INSTALL_CLI,
-        crate::key_sequence::SEQUENCE, crate::servers::connect_screen::CONNECT_SCREEN, crate::servers::dialog::DIALOG, crate::servers::remove::REMOVE, crate::account::ACCOUNT, crate::setup::SETUP, crate::publish::PUBLISH,
+        crate::key_sequence::SEQUENCE, crate::servers::connect_screen::CONNECT_SCREEN, crate::servers::dialog::DIALOG, crate::servers::remove::REMOVE, crate::account::ACCOUNT, crate::setup::SETUP, crate::publish::PUBLISH, crate::run::RUN,
         crate::shell::memory_reclaim::SWEEP, crate::shell::tab_hibernate::HIBERNATE,
         crate::servers::health::HEALTH_WAKE, crate::plugin_host::native::embeds::EMBEDS,
         crate::plugin_host::aux_windows::AUX_MANAGER, crate::plugin_host::aux_windows::AUX_HOST, crate::plugin_host::aux_windows::AUX_EDITORS,

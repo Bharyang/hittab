@@ -25,6 +25,11 @@ export const VcsHandler = HttpApiBuilder.group(Api, "server.vcs", (handlers) =>
           const providerID = ctx.query.provider ?? "git"
           const vcs = yield* Vcs.Service
           yield* vcs.initialize(providerID).pipe(
+            // A terminal or the agent may have started it after this Location loaded, which then only has to load it.
+            Effect.catchIf(
+              (error) => error.kind === "conflict" && location.vcs === undefined,
+              () => Effect.void,
+            ),
             Effect.mapError((error) => {
               if (error.kind === "missing")
                 return new InvalidRequestError({ message: "Project directory does not exist", field: "location" })

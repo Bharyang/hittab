@@ -52,7 +52,7 @@ pub(crate) fn view(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
         State::Browser { page: Some(_) } => (
             t!("rune.account.signIn.title").to_owned(),
             vec![words(p, t!("provider.connect.oauth.auto.description", provider = "HitTab"))],
-            vec![cancel(p), press(p, "account-page", t!("provider.connect.oauth.openBrowser"), ButtonVariant::Contrast, false, |s, tx| dispatch(s, Event::Browser, tx))],
+            vec![cancel(p), press(p, "account-page", t!("provider.connect.console.openBrowserAgain"), ButtonVariant::Contrast, false, |s, tx| dispatch(s, Event::Browser, tx))],
         ),
         State::Open => (t!("rune.profile.account").to_owned(), signed_in(s, p, &account.buy), signed_in_footer(p)),
     };

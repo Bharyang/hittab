@@ -139,7 +139,8 @@ pub(crate) fn view(s: &App, p: &Pal, cx: &Cx<App>) -> Vec<El> {
             col().key("setup-body").w_full().min_w(0.0).padding(24.0).gap(8.0)
                 .child(text(t!("rune.setup.title")).role("heading").level(2).font(TITLE).color(p.text).wrap().w_full())
                 .child(text(t!("rune.setup.body")).font(BODY).color(p.muted).wrap().w_full())
-                .child(list),
+                .child(list)
+                .children(here.then(|| text(t!("rune.setup.included")).font(BODY).color(p.muted).wrap().w_full())),
         )
         .child(row().key("setup-footer").w_full().px(24.0).pb(24.0).child(spacer()).child(press(p, "setup-close", label, variant, close)));
     sized_modal("setup", p, DialogSize::Large, Fit::Content, dialog_window(cx, s.effective_zoom()), card)

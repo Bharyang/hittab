@@ -19,10 +19,28 @@ pub(super) fn ready(s: &App) -> bool {
 
 /// Carries on with the task, on the model someone new would start with.
 pub(super) fn resume(s: &mut App, tx: &mut Tx) {
+    start_model(s);
+    carry_on(s, tx);
+}
+
+fn start_model(s: &mut App) {
     if let Some(model) = s.composer_ext.pickers.fallback_model() {
         s.apply_selection_for(crate::pickers::Kind::Model, &format!("{}:{}", model.provider, model.id));
     }
-    carry_on(s, tx);
+}
+
+/// A chat begun on the free try keeps naming its model, which is gone once the person signs in.
+/// It moves to the model someone new would start with, so the next message has an AI to go to.
+pub(crate) fn leave_model(s: &mut App) {
+    let crate::Route::Session { id, .. } = rune::Tracked::untracked(&s.route) else { return };
+    let pickers = &s.composer_ext.pickers;
+    let gone = s
+        .session_untracked(id)
+        .and_then(|info| info.model.as_deref())
+        .is_some_and(|model| model.provider == "hittab" && model.id == "try" && pickers.models_loaded() && !pickers.is_model_available(model));
+    if gone {
+        start_model(s);
+    }
 }
 
 /// Asks for the rest of the task, on the model the chat already uses.

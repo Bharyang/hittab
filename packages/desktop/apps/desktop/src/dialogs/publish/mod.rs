@@ -21,6 +21,8 @@ pub(crate) use view::{header_button, view};
 pub(crate) const OVERLAY_ID: &str = "dialog.publish";
 /// The most of the changes the AI reads to write a message.
 const READ: usize = 12_000;
+/// How often a model the server doesn't have yet is asked for, a second apart.
+const MODEL_ASKS: usize = 12;
 
 pub(crate) static PUBLISH: Slot<Publish> = Slot::new();
 
@@ -190,7 +192,16 @@ fn write(s: &mut App, tx: &mut Tx) {
             if !model.id.is_empty() {
                 body["model"] = json!({ "providerID": model.provider, "id": model.id });
             }
-            let answer = srv.call_within("POST", "/api/experimental/generate/text", Some(body), Duration::from_secs(60)).await?;
+            // The server reads its models for this after the first ask, and until then has none.
+            let mut asks = 1;
+            let answer = loop {
+                let answer = srv.call_within("POST", "/api/experimental/generate/text", Some(body.clone()), Duration::from_secs(60)).await;
+                match answer {
+                    Err(why) if asks < MODEL_ASKS && why.contains("not found") => asks += 1,
+                    answer => break answer?,
+                }
+                hittab_kit::async_task::sleep_async(Duration::from_secs(1)).await;
+            };
             Ok(answer["data"]["text"].as_str().unwrap_or_default().trim().lines().next().unwrap_or_default().trim_matches(['"', '`']).to_owned())
         },
         |s, written: Result<String, String>, _| {
