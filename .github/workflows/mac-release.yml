@@ -174,7 +174,36 @@ jobs:
           open "hittab://console/sign-in"
           sleep 15
           screencapture -x "$RUNNER_TEMP/shots/link.png" || true
+          sleep 10
+          screencapture -x "$RUNNER_TEMP/shots/link-later.png" || true
           pgrep -f "$app/Contents/MacOS/HitTab"
+          # The app itself, in front of the browser it opened.
+          pkill -x Safari || true
+          open "$app"
+          sleep 5
+          screencapture -x "$RUNNER_TEMP/shots/app.png" || true
+          pkill -f "$app/Contents/MacOS/HitTab" || true
+          sleep 3
+      # What people see for a copy their browser downloaded, which the install steps describe.
+      - name: Open it as a downloaded copy
+        continue-on-error: true
+        run: |
+          image="$RUNNER_TEMP/out/HitTab-mac-$ARCH.dmg"
+          spctl --status || true
+          sudo spctl --global-enable || true
+          spctl --status || true
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$image"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$image"
+          mkdir -p "$HOME/Applications"
+          cp -R "$RUNNER_TEMP/dmg/HitTab.app" "$HOME/Applications/HitTab.app"
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$HOME/Applications/HitTab.app"
+          spctl --assess --type execute --verbose=4 "$HOME/Applications/HitTab.app" || true
+          open "$HOME/Applications/HitTab.app" || true
+          sleep 20
+          screencapture -x "$RUNNER_TEMP/shots/downloaded.png"
+          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true
+          sleep 10
+          screencapture -x "$RUNNER_TEMP/shots/settings.png"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
