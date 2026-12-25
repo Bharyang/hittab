@@ -673,7 +673,6 @@ fn build_manage_row<S: ManageHost>(p: &Pal, m: &Model, shown: bool) -> El {
         .on_press(toggle.clone())
         .child(
             rune_kit::Switch::new(shown)
-                .web()
                 .label(m.name.to_string())
                 .hide_label()
                 .on_toggle_tx(toggle)

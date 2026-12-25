@@ -278,7 +278,6 @@ pub fn trailing_with<H: PopupHost + 'static>(
     // is still a flex item 8 pt before the control (`switch.css` gap), and the switch stands 32
     // wide (`mcp-dialog.tsx`, `extensions.tsx`).
     let switch = Switch::new(on)
-        .web()
         .label(m.name.clone())
         .hide_label()
         .disabled(pending)

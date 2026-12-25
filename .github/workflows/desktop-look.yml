@@ -1,0 +1,56 @@
+name: desktop-look
+
+# Builds the desktop app without optimisation and photographs the named scenes in dark and light, to look at a change
+# before a release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenes:
+        description: "Scenes to photograph, separated by spaces"
+        default: settings-experimental settings-general
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      SCENES: ${{ inputs.scenes }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq xvfb xauth mesa-vulkan-drivers \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev
+          bash packages/desktop/scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode desktop
+      - name: Build the app
+        working-directory: packages/desktop
+        run: |
+          rustup toolchain install
+          cargo build --locked -p hittab-desktop
+      - name: Photograph the scenes
+        working-directory: packages/desktop
+        run: |
+          mkdir -p "$RUNNER_TEMP/look"
+          for scene in $SCENES; do
+            for theme in dark light; do
+              timeout 120 xvfb-run -a target/debug/hittab-desktop --fixture apps/desktop/assets/fixture.json --scene "$scene" \
+                --size 1280x1000 --scale 2 --theme "$theme" --at 1.0 --snap "$RUNNER_TEMP/look/$scene-$theme.png"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: look
+          path: ${{ runner.temp }}/look
+          if-no-files-found: error
+          retention-days: 7

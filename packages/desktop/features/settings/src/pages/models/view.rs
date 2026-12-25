@@ -664,7 +664,7 @@ fn build_model_row<H: ModelsHost>(p: &Pal, m: &Model, shown: bool) -> El {
     let drag = DragHandler::new(move |s: &mut H, d: &mut Drag, tx: &mut Tx| {
         <H as ModelsHost>::with_host_mut(s, |h| paint_model_drag(h, &drag_key, shown, d, tx));
     });
-    let switch = Switch::new(shown).web().label(m.name.to_string()).hide_label()
+    let switch = Switch::new(shown).label(m.name.to_string()).hide_label()
         .on_toggle_tx(move |s: &mut H, tx: &mut Tx| <H as ModelsHost>::with_host_mut(s, |h| toggle_model_visibility(h, &key, !shown, tx)))
         .build(&kit(p))
         .on_drag_handler(drag.clone())

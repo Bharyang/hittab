@@ -759,6 +759,10 @@ fn kit_from(p: &Pal) -> Kit {
     // The kit's controls ring in the app's `border-focus` (`assets/theme.json`), the same as
     // `crate::focus`, in the default theme too.
     k.c.border_focus = p.v2.border_focus;
+    // HitTab's switch: a flat pill with a round knob, one size everywhere.
+    let pill = rune_kit::SwitchMetrics { track_width: 36.0, track_height: 20.0, knob_width: 14.0, knob_height: 14.0, inset: 3.0 };
+    k.metrics.switch = Some(rune_kit::BySize { mini: pill, small: pill, regular: pill, large: pill, extra_large: pill });
+    k.metrics.switch_look = Some(rune_kit::SwitchLook::flat(&k));
     if p.theme == 0 {
         return k;
     }
