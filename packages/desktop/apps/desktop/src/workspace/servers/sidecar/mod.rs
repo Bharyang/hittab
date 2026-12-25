@@ -261,11 +261,6 @@ pub(crate) fn is_starting() -> bool {
 
 pub(crate) fn refused() -> bool { REFUSED.load(Ordering::Acquire) }
 
-/// Whether Windows refused to run a program: as a virus (225, 226), by policy (1260) or by Smart App Control (4551).
-pub(super) fn is_refusal(error: &std::io::Error) -> bool {
-    cfg!(windows) && matches!(error.raw_os_error(), Some(225 | 226 | 1260 | 4551))
-}
-
 /// Latest published local background service, if any (non-blocking).
 pub fn current() -> Option<Server> {
     let m = MANAGER.get()?;

@@ -65,6 +65,11 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Bounded wait after terminating an unacknowledged child on abort.
 const ABORT_KILL_WAIT_MS: u32 = 500;
 
+/// Whether Windows refused to run a program: as a virus (225, 226), by policy (1260) or by Smart App Control (4551).
+pub(crate) fn is_refusal(error: &io::Error) -> bool {
+    matches!(error.raw_os_error(), Some(225 | 226 | 1260 | 4551))
+}
+
 /// Spawns `cmd` detached with a hidden console and its own process group, attempting
 /// `CREATE_BREAKAWAY_FROM_JOB` first and retrying without it on any spawn error (matching
 /// `features/updater/src/windows.rs`, since Job Object / sandbox configurations can reject
@@ -75,7 +80,7 @@ pub(crate) fn spawn_command_detached(cmd: &mut Command) -> io::Result<Child> {
         .spawn()
         .or_else(|error| {
             // Asking again only makes Windows look the same file up once more.
-            if super::is_refusal(&error) { Err(error) } else { cmd.creation_flags(base).spawn() }
+            if is_refusal(&error) { Err(error) } else { cmd.creation_flags(base).spawn() }
         })
 }
 
