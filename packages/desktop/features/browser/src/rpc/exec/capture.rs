@@ -13,6 +13,7 @@ use rune::Waker;
 use serde_json::{Value, json};
 
 use super::super::session::{CapturedFile, SessionAttachment};
+use super::fullpage::{self, Strips};
 use super::point::PointResolver;
 use super::read::{queue_live_frame_refresh, step_live_frame_refresh};
 use super::{
@@ -82,6 +83,10 @@ impl ScreenshotState {
             | ScreenshotStage::Capture { cdp_req } => {
                 app.browser_mut().host.cancel_cdp(*cdp_req);
             }
+            ScreenshotStage::Strips(strips) => {
+                app.browser_mut().host.cancel_cdp(strips.cdp_req);
+                strips.restore(app, self.host_id);
+            }
             ScreenshotStage::Locate { resolver } => resolver.cancel_cleanup(app),
             ScreenshotStage::VerifyPost { pending, .. } => cancel_cdp_pending(app, pending),
             ScreenshotStage::Process { .. } => {}
@@ -96,21 +101,19 @@ pub(super) enum ScreenshotStage {
     /// That box, waiting for the page's scroll offset.
     PlaceRef { cdp_req: u64, rect: (f64, f64, f64, f64) },
     GetMetrics { cdp_req: u64 },
+    /// The whole page, one viewport at a time.
+    Strips(Strips),
     Capture { cdp_req: u64 },
     Process { rx: Receiver<Result<Vec<u8>, String>>, resources: Vec<String> },
     VerifyPost { pending: Vec<(u64, Option<String>)>, bytes: Vec<u8> },
 }
 
-fn screenshot_params(
+pub(super) fn screenshot_params(
     format: &str,
     quality: Option<u64>,
     clip: Option<Value>,
-    beyond_viewport: bool,
 ) -> Value {
     let mut params = json!({ "format": format });
-    if beyond_viewport {
-        params["captureBeyondViewport"] = json!(true);
-    }
     if let Some(c) = clip {
         params["clip"] = c;
     }
@@ -184,7 +187,7 @@ fn start_screenshot(
         let cdp_req = send_rpc_cdp(app, host_id, "Page.getLayoutMetrics", json!({}), None).map_err(op_fail)?;
         ScreenshotStage::GetMetrics { cdp_req }
     } else {
-        let params = screenshot_params(&format, quality, None, false);
+        let params = screenshot_params(&format, quality, None);
         let cdp_req = send_rpc_cdp(app, host_id, "Page.captureScreenshot", params, None).map_err(op_fail)?;
         ScreenshotStage::Capture { cdp_req }
     };
@@ -383,14 +386,35 @@ pub(super) fn step_screenshot(
             Err(e) => Some(op_fail(e)),
         };
     }
+    if let ScreenshotStage::Strips(strips) = &mut st.stage {
+        let resp = app.browser_mut().host.take_cdp_response(strips.cdp_req)?;
+        if let Err(o) = verify_authorized_state(att, app, &st.cmd, Some(st.expected_gen), st.expected_target.as_ref()) {
+            return Some(o);
+        }
+        let next = resp.map_err(|e| cdp_err_msg(&e)).and_then(|answer| strips.step(app, st.host_id, &answer, st.quality));
+        return match next {
+            Ok(fullpage::Next::Waiting) => None,
+            Ok(fullpage::Next::Joined(shots, view, height)) => {
+                if st.format == "webp" {
+                    st.format = "png".to_owned(); // no encoder here
+                }
+                let (format, quality) = (st.format.clone(), st.quality);
+                process(att, app, st, waker, move || fullpage::join(&shots, view, height, &format, quality))
+            }
+            Err(e) => {
+                strips.restore(app, st.host_id);
+                Some(op_fail(e))
+            }
+        };
+    }
     match &st.stage {
-        ScreenshotStage::Locate { .. } => None,
+        ScreenshotStage::Locate { .. } | ScreenshotStage::Strips(_) => None,
         ScreenshotStage::PlaceRef { cdp_req, rect } => {
             let (rect, resp) = (*rect, app.browser_mut().host.take_cdp_response(*cdp_req)?);
             let val = resp.unwrap_or_default();
             // Page coordinates, as official adds `cssLayoutViewport.pageX/pageY` (`chromium.ts` `emulatedScreenshot`).
             let page = |k: &str| val.get("cssLayoutViewport").and_then(|v| v.get(k)).and_then(Value::as_f64).unwrap_or(0.0);
-            capture_clip(app, st, (rect.0 + page("pageX"), rect.1 + page("pageY"), rect.2, rect.3), false)
+            capture_clip(app, st, (rect.0 + page("pageX"), rect.1 + page("pageY"), rect.2, rect.3))
         }
         ScreenshotStage::GetBox { cdp_req } => {
             let resp = app.browser_mut().host.take_cdp_response(*cdp_req)?;
@@ -400,7 +424,7 @@ pub(super) fn step_screenshot(
             let Some(rect) = box_model_rect(&val) else {
                 return Some(op_fail("Element has zero visible size."));
             };
-            capture_clip(app, st, rect, false)
+            capture_clip(app, st, rect)
         }
         ScreenshotStage::GetMetrics { cdp_req } => {
             let resp = app.browser_mut().host.take_cdp_response(*cdp_req)?;
@@ -408,10 +432,16 @@ pub(super) fn step_screenshot(
                 Ok(v) => v,
                 Err(e) => return Some(op_fail(cdp_err_msg(&e))),
             };
-            let rect = val.get("cssContentSize").or_else(|| val.get("contentSize"));
-            let w = rect.and_then(|r| r.get("width")).and_then(Value::as_f64).unwrap_or(1280.0).max(1.0);
-            let h = rect.and_then(|r| r.get("height")).and_then(Value::as_f64).unwrap_or(800.0).max(1.0);
-            capture_clip(app, st, (0.0, 0.0, w, h), true)
+            let started = match Strips::start(app, st.host_id, &val) {
+                Some(strips) => strips.map(ScreenshotStage::Strips),
+                None => send_rpc_cdp(app, st.host_id, "Page.captureScreenshot", screenshot_params(&st.format, st.quality, None), None)
+                    .map(|cdp_req| ScreenshotStage::Capture { cdp_req }),
+            };
+            match started {
+                Ok(stage) => st.stage = stage,
+                Err(e) => return Some(op_fail(e)),
+            }
+            None
         }
         ScreenshotStage::Capture { cdp_req } => {
             let resp = app.browser_mut().host.take_cdp_response(*cdp_req)?;
@@ -438,47 +468,12 @@ pub(super) fn step_screenshot(
                     "Captured screenshot exceeds the raw size limit. Try format='jpeg' or a smaller maxWidth.",
                 ));
             }
-            let resources = match att.source_urls(app, st.host_id) {
-                Ok(urls) => urls,
-                Err(e) => return Some(op_fail(e)),
-            };
-            let Some(guard) = ImgDecodeGuard::try_acquire() else {
-                return Some(op_fail(
-                    "Too many concurrent screenshot decodes in progress. Wait for an existing capture to finish and retry.",
-                ));
-            };
-            let b64_owned = b64.to_owned();
-            let format = st.format.clone();
-            let quality = st.quality;
-            let max_width = st.max_width;
-            let (tx, rx) = mpsc::channel();
-            std::thread::Builder::new()
-                .name("browser-rpc-img".into())
-                .spawn(move || {
-                    let _guard = guard;
-                    let res = (|| -> Result<Vec<u8>, String> {
-                        let mut bytes = base64::engine::general_purpose::STANDARD
-                            .decode(b64_owned.trim())
-                            .map_err(|_| "Screenshot image data was not valid base64.".to_owned())?;
-                        if let Some(max_w) = max_width {
-                            bytes = maybe_downscale(&bytes, &format, quality, max_w);
-                        }
-                        if bytes.len() > MAX_FILE_BYTES {
-                            return Err(
-                                "Captured screenshot exceeds the 5 MiB transfer limit. Try format='jpeg' or a smaller maxWidth."
-                                    .to_owned(),
-                            );
-                        }
-                        Ok(bytes)
-                    })();
-                    let _ = tx.send(res);
-                    if let Some(w) = waker {
-                        w();
-                    }
-                })
-                .ok();
-            st.stage = ScreenshotStage::Process { rx, resources };
-            None
+            let b64 = b64.to_owned();
+            process(att, app, st, waker, move || {
+                base64::engine::general_purpose::STANDARD
+                    .decode(b64.trim())
+                    .map_err(|_| "Screenshot image data was not valid base64.".to_owned())
+            })
         }
         ScreenshotStage::Process { rx, resources } => {
             let res = rx.try_recv().ok()?;
@@ -517,6 +512,53 @@ pub(super) fn step_screenshot(
             Some(finish_screenshot(att, app, st, bytes, resources))
         }
     }
+}
+
+/// Decodes and shrinks a capture away from the interface thread.
+fn process(
+    att: &mut SessionAttachment,
+    app: &mut dyn BrowserRpcHost,
+    st: &mut ScreenshotState,
+    waker: Option<Waker>,
+    picture: impl FnOnce() -> Result<Vec<u8>, String> + Send + 'static,
+) -> Option<Outcome> {
+    let resources = match att.source_urls(app, st.host_id) {
+        Ok(urls) => urls,
+        Err(e) => return Some(op_fail(e)),
+    };
+    let Some(guard) = ImgDecodeGuard::try_acquire() else {
+        return Some(op_fail(
+            "Too many concurrent screenshot decodes in progress. Wait for an existing capture to finish and retry.",
+        ));
+    };
+    let (format, quality, max_width) = (st.format.clone(), st.quality, st.max_width);
+    let (tx, rx) = mpsc::channel();
+    std::thread::Builder::new()
+        .name("browser-rpc-img".into())
+        .spawn(move || {
+            let _guard = guard;
+            let res = picture()
+                .map(|bytes| match max_width {
+                    Some(max_w) => maybe_downscale(&bytes, &format, quality, max_w),
+                    None => bytes,
+                })
+                .and_then(|bytes| {
+                    if bytes.len() > MAX_FILE_BYTES {
+                        return Err(
+                            "Captured screenshot exceeds the 5 MiB transfer limit. Try format='jpeg' or a smaller maxWidth."
+                                .to_owned(),
+                        );
+                    }
+                    Ok(bytes)
+                });
+            let _ = tx.send(res);
+            if let Some(w) = waker {
+                w();
+            }
+        })
+        .ok();
+    st.stage = ScreenshotStage::Process { rx, resources };
+    None
 }
 
 fn finish_screenshot(
@@ -575,23 +617,20 @@ fn maybe_downscale(bytes: &[u8], format: &str, quality: Option<u64>, max_w: u32)
     } else {
         resize_triangle::<3>(&pixels, src_w, src_h, dst_w, dst_h)
     };
-    if format == "jpeg" {
-        let (Ok(jw), Ok(jh)) = (u16::try_from(dst_w), u16::try_from(dst_h)) else {
-            return bytes.to_vec();
-        };
-        let q = quality.unwrap_or(75).clamp(1, 100) as u8;
-        let color = if channels == 4 { jpeg_encoder::ColorType::Rgba } else { jpeg_encoder::ColorType::Rgb };
-        let mut out = Vec::new();
-        let mut encoder = jpeg_encoder::Encoder::new(&mut out, q);
-        encoder.set_sampling_factor(jpeg_encoder::SamplingFactor::F_1_1);
-        if encoder.encode(&resized, jw, jh, color).is_ok() {
-            out
-        } else {
-            bytes.to_vec()
-        }
-    } else {
-        encode_screenshot_png(dst_w, dst_h, &resized, channels == 4).unwrap_or_else(|| bytes.to_vec())
+    encode_screenshot(format, quality, dst_w, dst_h, &resized, channels).unwrap_or_else(|| bytes.to_vec())
+}
+
+pub(super) fn encode_screenshot(format: &str, quality: Option<u64>, w: u32, h: u32, pixels: &[u8], channels: usize) -> Option<Vec<u8>> {
+    if format != "jpeg" {
+        return encode_screenshot_png(w, h, pixels, channels == 4);
     }
+    let q = quality.unwrap_or(75).clamp(1, 100) as u8;
+    let color = if channels == 4 { jpeg_encoder::ColorType::Rgba } else { jpeg_encoder::ColorType::Rgb };
+    let mut out = Vec::new();
+    let mut encoder = jpeg_encoder::Encoder::new(&mut out, q);
+    encoder.set_sampling_factor(jpeg_encoder::SamplingFactor::F_1_1);
+    encoder.encode(pixels, u16::try_from(w).ok()?, u16::try_from(h).ok()?, color).ok()?;
+    Some(out)
 }
 
 /// Aspect-preserving fit inside `(max_w, max_h)`, matching `image::DynamicImage::resize`.
@@ -604,7 +643,7 @@ fn fit_dimensions(width: u32, height: u32, max_w: u32, max_h: u32) -> (u32, u32)
     (nw, nh)
 }
 
-fn decode_screenshot_pixels(
+pub(super) fn decode_screenshot_pixels(
     bytes: &[u8],
     max_edge: u32,
     max_pixels: u64,
@@ -721,12 +760,11 @@ fn encode_screenshot_png(w: u32, h: u32, pixels: &[u8], has_alpha: bool) -> Opti
     }
 }
 
-/// Captures a clipped region (element box or full page) clamped to full-page pixel bounds.
+/// Captures an element's box, clamped to full-page pixel bounds.
 fn capture_clip(
     app: &mut dyn BrowserRpcHost,
     st: &mut ScreenshotState,
     (x, y, w, h): (f64, f64, f64, f64),
-    beyond_viewport: bool,
 ) -> Option<Outcome> {
     if ![x, y, w, h].iter().all(|v| v.is_finite()) || w <= 0.0 || h <= 0.0 {
         return Some(op_fail("Element has zero visible size."));
@@ -736,7 +774,6 @@ fn capture_clip(
         &st.format,
         st.quality,
         Some(json!({ "x": x, "y": y, "width": w, "height": h, "scale": scale })),
-        beyond_viewport,
     );
     match send_rpc_cdp(app, st.host_id, "Page.captureScreenshot", params, None) {
         Ok(req) => {

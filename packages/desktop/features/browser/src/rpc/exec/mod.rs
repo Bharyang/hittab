@@ -3,6 +3,7 @@
 //! dialogs, HTTP auth, extension-origin isolation, and clean cancellation teardown).
 
 pub(super) mod capture;
+mod fullpage;
 pub(super) mod dialog;
 mod dispatch;
 pub(super) mod files;
