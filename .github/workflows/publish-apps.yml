@@ -47,7 +47,7 @@ jobs:
           for run in $RUNS; do
             facts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '"\(.conclusion) \(.head_sha)"')
             [ "$facts" = "success $COMMIT" ] || { echo "run $run is not a finished build of $COMMIT: $facts"; exit 1; }
-            gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'packages-*' --dir "raw/$run"
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'packages-*' --pattern 'image-*' --dir "raw/$run"
           done
           find raw -type f -exec mv -t out {} +
           cd out
