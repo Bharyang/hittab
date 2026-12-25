@@ -3,6 +3,8 @@
 #   verify-engine-runtime.sh linux-bin <path/to/hittab-browser-engine>
 #   verify-engine-runtime.sh macos <sign-engines-macos-arm64-dir>
 #   verify-engine-runtime.sh windows <sign-engines-windows-dir>
+#   verify-engine-runtime.sh macos-app <HitTab Browser Engine.app>     (any signature, such as ad hoc)
+#   verify-engine-runtime.sh windows-dir <HitTab Browser Engine dir>   (signed or not)
 . "$(dirname "$0")/lib.sh"
 
 run_unix_probe() {
@@ -203,6 +205,13 @@ case "$mode" in
     [ -x "$arg" ] || die "Missing Linux engine binary: $arg"
     run_unix_probe linux "$arg"
     ;;
+  macos-app)
+    codesign --verify --deep --strict "$arg"
+    run_unix_probe macos "$arg/Contents/MacOS/hittab-browser-engine" --require-sandbox
+    ;;
+  windows-dir)
+    run_windows_probe "$(cygpath -w "$arg")"
+    ;;
   macos)
     req='anchor apple generic and certificate leaf[subject.OU] = "0000000000" and notarized'
     if [ "${BROWSER_ENGINE:-false}" = true ]; then
@@ -251,5 +260,5 @@ case "$mode" in
       "$work/office/HitTab Office Engine/hittab-office-engine.exe" --self-check
     fi
     ;;
-  *) die "Usage: verify-engine-runtime.sh <linux-bin|macos|windows> <path>" ;;
+  *) die "Usage: verify-engine-runtime.sh <linux-bin|macos|windows|macos-app|windows-dir> <path>" ;;
 esac

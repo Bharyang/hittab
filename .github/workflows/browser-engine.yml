@@ -1,0 +1,127 @@
+name: browser-engine
+
+# Builds the browser the desktop app downloads the first time it opens a page, starts each one and loads a page in it,
+# which a person then publishes. The archives aren't signed by a publisher: every app build names the exact
+# SHA-256 it accepts (packages/desktop/apps/browser-engine/pins.json), so no other file is ever run.
+# A person adds the results to a GitHub release of their own, marked as a pre-release so it never becomes "latest".
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-engine
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, os: linux, arch: x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, os: linux, arch: arm64, runner: ubuntu-24.04-arm }
+          - { target: macos-arm64, os: macos, arch: arm64, runner: macos-26 }
+          - { target: macos-x64, os: macos, arch: x64, runner: macos-15-intel }
+          - { target: windows-x64, os: windows, arch: x64, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Read the versions
+        shell: bash
+        working-directory: packages/desktop
+        run: |
+          cef=$(tr -d '\r' < apps/browser-engine/Cargo.lock | grep -A1 '^name = "cef-dll-sys"$' | sed -n 's/^version = ".*+\(.*\)"$/\1/p')
+          revision=$(tr -d '\r' < crates/browser-pane/src/installer.rs | sed -n 's/^pub const ENGINE_REVISION: u32 = \([0-9]*\);$/\1/p')
+          [ -n "$cef" ] && [ -n "$revision" ]
+          echo "CEF_VERSION=$cef" >> "$GITHUB_ENV"
+          echo "BROWSER_VERSION=$cef.$revision" >> "$GITHUB_ENV"
+      - name: Install Rust
+        shell: bash
+        working-directory: packages/desktop
+        run: rustup toolchain install
+
+      - name: Build for Linux
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential binutils bzip2 curl jq xz-utils zstd cmake ninja-build \
+            libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libdbus-1-3 libxkbcommon0 libxcomposite1 libxdamage1 \
+            libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64
+          bash packages/desktop/scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode standalone
+      - name: Package for Linux
+        if: matrix.os == 'linux'
+        working-directory: packages/desktop
+        env:
+          HITTAB_RUNE_MAX_GLIBC: "2.31"
+        run: |
+          bash apps/browser-engine/scripts/package-linux.sh --arch "$ARCH" "$RUNNER_TEMP/build"
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/probe"
+          cp "$RUNNER_TEMP/build/HitTab-Browser-Engine-$BROWSER_VERSION-linux-$ARCH.tar.zst" "$RUNNER_TEMP/out/"
+
+      - name: Package for Mac
+        if: matrix.os == 'macos'
+        env:
+          HITTAB_DRY_RUN: "true" # signs ad hoc: a Mac runs nothing without a signature, and we have no Developer ID
+          BROWSER_CEF: "true"
+          BROWSER_ENGINE: "true"
+        run: |
+          command -v cmake > /dev/null && command -v ninja > /dev/null || brew install cmake ninja
+          mkdir -p "$RUNNER_TEMP/in" "$RUNNER_TEMP/out"
+          for part in cef wrapper; do
+            bash packages/desktop/apps/browser-engine/scripts/package-release.sh --arch "$ARCH" --component "$part" \
+              --assemble-only "$RUNNER_TEMP/in/unsigned-browser-$part-macos-$ARCH.zip"
+          done
+          bash .github/release/sign-macos-bundle.sh --sign-engines "$ARCH" "$RUNNER_TEMP/in" "$RUNNER_TEMP/signed"
+          cp "$RUNNER_TEMP/signed/HitTab-Browser-Engine-$BROWSER_VERSION-macos-$ARCH.zip" "$RUNNER_TEMP/out/"
+
+      - name: Package for Windows
+        if: matrix.os == 'windows'
+        shell: pwsh
+        working-directory: packages/desktop
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath | Select-Object -First 1
+          $env:PATH = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;$env:PATH"
+          ./apps/browser-engine/scripts/package-windows.ps1 -Arch $env:ARCH -Out "$env:RUNNER_TEMP\build"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\out" | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\build\HitTab-Browser-Engine-$env:BROWSER_VERSION-windows-$env:ARCH.tar.zst" "$env:RUNNER_TEMP\out"
+
+      # Before the test, so an engine that fails it can still be looked into.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.target }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Open a page in it on Linux
+        if: matrix.os == 'linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          tar --zstd -xf "$RUNNER_TEMP"/out/*.tar.zst -C "$RUNNER_TEMP/probe"
+          bash .github/release/verify-engine-runtime.sh linux-bin "$RUNNER_TEMP/probe/HitTab Browser Engine/hittab-browser-engine"
+      - name: Open a page in it on Mac
+        if: matrix.os == 'macos'
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe"
+          /usr/bin/ditto -x -k "$RUNNER_TEMP"/out/*.zip "$RUNNER_TEMP/probe"
+          bash .github/release/verify-engine-runtime.sh macos-app "$RUNNER_TEMP/probe/HitTab Browser Engine.app"
+      - name: Open a page in it on Windows
+        if: matrix.os == 'windows'
+        shell: bash
+        run: |
+          temp=$(cygpath -u "$RUNNER_TEMP")
+          mkdir -p "$temp/probe"
+          "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$temp"/out/*.tar.zst)" -C "$(cygpath -w "$temp/probe")"
+          bash .github/release/verify-engine-runtime.sh windows-dir "$temp/probe/HitTab Browser Engine"
