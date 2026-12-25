@@ -5887,6 +5887,8 @@ pub struct ModelInfoExperimental {
     pub promotion: Option<ModelPromotion>,
     #[serde(rename = "defaultVariant", default, skip_serializing_if = "Option::is_none")]
     pub default_variant: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub included: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -14759,6 +14761,12 @@ pub struct ConfigEntryDocumentInfoProvidersValueModelsValueLimit {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigEntryDocumentInfoProvidersValueModelsValueExperimental {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub included: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigEntryDocumentInfoProvidersValueModelsValue {
     #[serde(rename = "modelID", default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
@@ -14792,6 +14800,8 @@ pub struct ConfigEntryDocumentInfoProvidersValueModelsValue {
     pub disabled: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<ConfigEntryDocumentInfoProvidersValueModelsValueLimit>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub experimental: Option<ConfigEntryDocumentInfoProvidersValueModelsValueExperimental>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

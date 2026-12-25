@@ -302,6 +302,7 @@
   "rune.menu.file.closeAll": "全部关闭",
   "rune.message.quote": "引用",
   "rune.model.favorited": "已收藏",
+  "rune.model.included": "包含在你的套餐中",
   "rune.notice.backgroundShell": "后台 Shell",
   "rune.notice.effortDefault": "已将推理强度切换为默认",
   "rune.notice.effortSwitched": "已将推理强度切换为 {{effort}}",

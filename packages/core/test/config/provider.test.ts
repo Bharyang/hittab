@@ -1081,6 +1081,29 @@ describe("ConfigProviderPlugin.Plugin", () => {
     }),
   )
 
+  it.effect("marks the models a plan pays for", () =>
+    Effect.gen(function* () {
+      const models = yield* Model.Service
+      yield* addPlugin([
+        new Document({
+          type: "document",
+          info: decode({
+            providers: {
+              custom: {
+                package: "aisdk:@ai-sdk/openai-compatible",
+                models: { paid: { experimental: { included: true } }, other: {} },
+              },
+            },
+          }),
+        }),
+      ])
+
+      const providerID = Provider.ID.make("custom")
+      expect(required(yield* models.get(providerID, Model.ID.make("paid"))).experimental?.included).toBe(true)
+      expect(required(yield* models.get(providerID, Model.ID.make("other"))).experimental?.included).toBeUndefined()
+    }),
+  )
+
   it.effect("keeps configured model variant bodies unchanged", () =>
     Effect.gen(function* () {
       const models = yield* Model.Service

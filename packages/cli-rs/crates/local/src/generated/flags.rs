@@ -3,7 +3,6 @@
 /// Every feature flag, in registry order.
 pub const FLAGS: &[&str] = &[
     "continue_after_reset",
-    "todo",
     "media_blob",
     "session_asset",
     "artifacts",
@@ -32,7 +31,6 @@ pub const FLAGS: &[&str] = &[
 
 /// Flags only their own name turns on: `all`, `all_flags` and the build default leave them off.
 pub const OPT_IN_ONLY: &[&str] = &[
-    "todo",
     "model_speeds",
 ];
 

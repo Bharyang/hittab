@@ -370,6 +370,7 @@
   "rune.menu.file.closeAll": "Fechar tudo",
   "rune.message.quote": "Citar",
   "rune.model.favorited": "Adicionado aos favoritos",
+  "rune.model.included": "Incluído no seu plano",
   "rune.notice.backgroundShell": "Shell em segundo plano",
   "rune.notice.effortDefault": "Nível de esforço alterado para o padrão",
   "rune.notice.effortSwitched": "Nível de esforço alterado para {{effort}}",

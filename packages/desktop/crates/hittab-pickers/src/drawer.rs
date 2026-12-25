@@ -15,7 +15,7 @@ use hittab_ui::virtual_key::with_prefixed_key;
 use rune::{El, TextStyle, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons as ic;
 
-use super::{FAVORITES, FREE, Item, Kind, ModelAction, PickerHost, RECENT};
+use super::{FAVORITES, FREE, Item, Kind, ModelAction, PLAN, PickerHost, RECENT};
 
 /// A row's name (`settings-row-title`): 13 / 16 at 440.
 const ROW: TextStyle = TextStyle::new(13.0, 440.0).lh(16.0);
@@ -133,7 +133,7 @@ fn provider_inner(s: &dyn provider_ops::ProviderOps, p: &Pal, items: &[Item], se
     let first = &items[0];
     let fold = first.group.clone();
     let open = searching || !s.pickers().collapsed_providers.contains(&fold);
-    let mark_id = if first.group == FREE { "hittab" } else { first.group.as_str() };
+    let mark_id = if first.group == FREE || first.group == PLAN { "hittab" } else { first.group.as_str() };
     let name = if first.group == FREE {
         hittab_i18n::t!("provider.connect.hittab.freeName").to_owned()
     } else if first.heading.is_empty() {

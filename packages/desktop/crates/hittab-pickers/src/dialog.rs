@@ -24,7 +24,7 @@ use rune::{ColorSpan, El, Icon, Span, Spring, Transition, Tx, col, el, icon, ric
 use rune_theme_opencode::icons as ic;
 use rustc_hash::FxHasher;
 
-use super::{FAVORITES, FREE, Item, Kind, ModelAction, PickerHost, WorkspaceRole, flyout, hover, workspace};
+use super::{FAVORITES, FREE, Item, Kind, ModelAction, PLAN, PickerHost, WorkspaceRole, flyout, hover, workspace};
 
 /// `<Dialog size="large" fit>` (`select-dialog.tsx`): the large size, 32 short of a narrower window
 /// and 96 short of a shorter one (the scrim's padding). It fits its rows up to the size's
@@ -334,7 +334,7 @@ fn memo_model_row<S: PickerHost>(
     let mut h = FxHasher::default();
     (TypeId::of::<S>(), p.theme, p.generation, p.dark, p.forced, p.readable).hash(&mut h);
     (hittab_i18n::locale().id(), hittab_i18n::direction() as u8).hash(&mut h);
-    (item.key.as_str(), item.label.as_str(), item.group.as_str(), item.note.as_str(), item.free, item.latest).hash(&mut h);
+    (item.key.as_str(), item.label.as_str(), item.group.as_str(), item.note.as_str(), item.free, item.latest, item.included).hash(&mut h);
     (lit, selected, starred, has_flyout).hash(&mut h);
     (
         mark.as_ref().map(|r| (r.start, r.end)),
@@ -363,10 +363,12 @@ fn model_row_inner(s: &dyn dialog_ops::DialogOps, p: &Pal, item: &Item, inputs: 
     };
     // The Free group's header already says so (`select-dialog.tsx:1136`).
     let show_free_badge = item.free && item.group != FREE;
+    let show_plan_badge = item.included && item.group != PLAN;
     let words = row().key("name").grow(1.0).shrink().min_w(0.0).gap(6.0).center_y()
         .child(name.key("label").font(UI).color(p.text).shrink().truncate())
         .children(starred.then(|| favorite_star(p)))
         .children((!item.note.is_empty()).then(|| text(&item.note).key("note").font(UI).color(p.faint).shrink().truncate()))
+        .children(show_plan_badge.then(|| pop::badge(p, hittab_i18n::t!("rune.model.included"))))
         .children(show_free_badge.then(|| pop::badge(p, hittab_i18n::t!("model.tag.free"))))
         .children(item.latest.then(|| pop::badge(p, hittab_i18n::t!("model.tag.latest"))));
     let variant = effort.as_ref().map(|label| {
@@ -382,6 +384,9 @@ fn model_row_inner(s: &dyn dialog_ops::DialogOps, p: &Pal, item: &Item, inputs: 
     }
     if !item.note.is_empty() {
         desc_parts.push(&item.note);
+    }
+    if show_plan_badge {
+        desc_parts.push(hittab_i18n::t!("rune.model.included"));
     }
     if show_free_badge {
         desc_parts.push(hittab_i18n::t!("model.tag.free"));

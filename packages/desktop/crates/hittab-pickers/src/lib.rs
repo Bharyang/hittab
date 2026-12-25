@@ -124,6 +124,8 @@ pub struct Item {
     pub note: String,
     pub free: bool,
     pub latest: bool,
+    /// Paid for by the person's HitTab plan.
+    pub included: bool,
     /// Whether this row's section heads or follows inside the Console HitTab group (`hittab#66848`).
     pub workspace: Option<WorkspaceRole>,
 }
@@ -137,6 +139,8 @@ impl Item {
 pub const FAVORITES: &str = "Favorites";
 pub const RECENT: &str = "Recent";
 pub const FREE: &str = "Free";
+/// The models the person's HitTab plan pays for, which lead the list.
+pub const PLAN: &str = "Plan";
 
 /// Server-scoped picker catalog (models, providers, integrations, limits, pricing, config, and
 /// agents). Active slices hold immutable `Arc` views directly so identical catalogs stay shared
@@ -507,7 +511,10 @@ impl Pickers {
             .as_ref()
             .filter(|c| connected(&c.provider) && cat.models.find_first_ref(&c.provider, &c.id).is_some())
             .map(|c| (c.provider.as_str(), c.id.as_str(), c.variant.as_str()));
+        // HitTab's server names Auto for people who haven't chosen yet. Someone who has gets what they chose.
+        let auto = configured.filter(|&(provider, id, _)| provider == "hittab" && id == "auto");
         configured
+            .filter(|_| auto.is_none())
             .or_else(|| {
                 self.prefs
                     .recent
@@ -518,6 +525,7 @@ impl Pickers {
                     })
                     .map(pick)
             })
+            .or(auto)
             .or_else(|| match cat.provider_order.is_empty() {
                 true => cat.models.iter().find(|m| !m.is_speed()).or_else(|| cat.models.first()).map(pick),
                 false => cat.provider_order.iter().find_map(|p| cat.models.first_for_provider(p.as_str())).map(pick),

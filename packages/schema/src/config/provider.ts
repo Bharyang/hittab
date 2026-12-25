@@ -125,6 +125,11 @@ class ModelConfig extends Schema.Class<ModelConfig>("Config.Model")({
   cost: Schema.Union([Cost, Cost.pipe(Schema.Array)]).pipe(optional),
   disabled: Schema.Boolean.pipe(optional),
   limit: Limit.pipe(optional),
+  experimental: Schema.Struct({
+    included: Schema.Boolean.pipe(optional).annotate({
+      description: "Whether the person's HitTab plan pays for this model. Clients list it first.",
+    }),
+  }).pipe(optional),
 }) {}
 
 export class Info extends Schema.Class<Info>("Config.Provider")({

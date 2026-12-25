@@ -1,7 +1,7 @@
 //! Model picker sections and provider ordering.
 
 use crate::order::{collapse_aliases, dedup_aliases, newest_first, same_name};
-use crate::{FAVORITES, FREE, Item, Model, Pickers, RECENT, search, workspace};
+use crate::{FAVORITES, FREE, Item, Model, PLAN, Pickers, RECENT, search, workspace};
 
 /// Groups `models` by provider id in the order each provider first appears.
 fn group_by_provider<'a>(models: impl IntoIterator<Item = &'a Model>) -> Vec<(String, Vec<&'a Model>)> {
@@ -33,13 +33,23 @@ pub(super) fn model_items(pk: &Pickers, current: &str) -> Vec<Item> {
     // Rows are grouped by the provider's id; the header says its name as sent.
     let item = |m: &Model, group: &str, heading: &str, note: bool| Item {
         key: m.key.to_string(), label: m.name.to_string(), group: group.to_owned(), heading: heading.to_owned(),
-        note: if note { m.group.to_string() } else { String::new() }, free: m.free(), latest: m.latest(),
+        note: if note { m.group.to_string() } else { String::new() }, free: m.free(), latest: m.latest(), included: m.included(),
         workspace: None,
     };
     let current = &pk.standard_key(current);
     let provider_filter = pk.provider_filter.as_deref();
     let matches_provider = |m: &Model| provider_filter.is_none_or(|p| m.provider() == p);
     let searching = !pk.search.text.trim().is_empty();
+    // What the plan pays for leads everything, newest first, which puts Auto on top. A search ranks by match instead,
+    // where each of these rows is marked.
+    let mut planned: Vec<&Model> = if searching { Vec::new() } else {
+        dedup_aliases(
+            pk.catalog.models.iter().filter(|m| m.included() && !m.is_speed() && pk.visible(m) && matches_provider(m)),
+            current,
+            &pk.prefs,
+        )
+    };
+    planned.sort_by(|a, b| newest_first(a, b));
     let (favorites, recent, raw_groups) = if searching {
         let query = search::Query::new(&pk.search.text);
         let score_model = |m: &Model| query.score(&[m.name.as_ref(), m.group.as_ref(), m.provider(), m.id()]);
@@ -83,7 +93,7 @@ pub(super) fn model_items(pk: &Pickers, current: &str) -> Vec<Item> {
         let prefs = &pk.prefs;
         let find = |k: &str| {
             let std_key = pk.standard_key(k);
-            pk.catalog.models.find_key(&std_key).filter(|m| !m.is_speed() && pk.visible(m) && matches_provider(m))
+            pk.catalog.models.find_key(&std_key).filter(|m| !m.included() && !m.is_speed() && pk.visible(m) && matches_provider(m))
         };
         let cur = find(current);
         let favorites = dedup_aliases(prefs.favorites.iter().filter_map(|k| find(k)), current, prefs);
@@ -97,7 +107,7 @@ pub(super) fn model_items(pk: &Pickers, current: &str) -> Vec<Item> {
         );
         let mut rest: Vec<(usize, &Model)> = dedup_aliases(
             pk.catalog.models.iter()
-                .filter(|m| !m.is_speed() && pk.visible(m) && matches_provider(m) && !favorites.iter().chain(&recent).any(|x| same_name(m, x))),
+                .filter(|m| !m.included() && !m.is_speed() && pk.visible(m) && matches_provider(m) && !favorites.iter().chain(&recent).any(|x| same_name(m, x))),
             current,
             prefs,
         )
@@ -112,7 +122,8 @@ pub(super) fn model_items(pk: &Pickers, current: &str) -> Vec<Item> {
     let managed = pk.console_provider_ids();
     let first_managed = split.groups.iter().position(|g| managed.contains(&g.category));
 
-    let mut out: Vec<Item> = favorites.iter().map(|m| item(m, FAVORITES, hittab_i18n::t!("dialog.model.favorites"), true))
+    let mut out: Vec<Item> = planned.iter().map(|m| item(m, PLAN, hittab_i18n::t!("rune.model.included"), false))
+        .chain(favorites.iter().map(|m| item(m, FAVORITES, hittab_i18n::t!("dialog.model.favorites"), true)))
         .chain(recent.iter().map(|m| item(m, RECENT, hittab_i18n::t!("dialog.model.recent"), true)))
         .collect();
     let mut push_group = |g: &hittab_kit::model::ModelGroup<'_>| {

@@ -2900,7 +2900,7 @@ export type ModelInfo = {
   body?: { [x: string]: any }
   capabilities: ModelCapabilities
   variants: Array<ModelVariant>
-  experimental?: { speed?: ModelSpeed; promotion?: ModelPromotion; defaultVariant?: string }
+  experimental?: { speed?: ModelSpeed; promotion?: ModelPromotion; defaultVariant?: string; included?: boolean }
   time: { released: number }
   cost: Array<ModelCost>
   status: "alpha" | "beta" | "deprecated" | "active"
@@ -3150,6 +3150,7 @@ export type ConfigEntry =
                     }>
                 disabled?: boolean
                 limit?: { context?: number; input?: number; output?: number }
+                experimental?: { included?: boolean }
               }
             }
           }
@@ -6086,6 +6087,7 @@ export type ExperimentalConfigUpdateInput = {
                   }>
               readonly disabled?: boolean
               readonly limit?: { readonly context?: number; readonly input?: number; readonly output?: number }
+              readonly experimental?: { readonly included?: boolean }
             }
           }
         } | null

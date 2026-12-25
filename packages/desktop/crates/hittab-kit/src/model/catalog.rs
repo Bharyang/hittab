@@ -13,6 +13,7 @@ const FLAG_LATEST: u8 = 1 << 2;
 const FLAG_PAID: u8 = 1 << 3;
 const FLAG_TOOLS: u8 = 1 << 4;
 const FLAG_IS_SPEED: u8 = 1 << 5;
+const FLAG_INCLUDED: u8 = 1 << 6;
 
 /// Which server protocol transports audio (`packages/core/src/session/model-request.ts`
 /// `AUDIO_APIS`). Chat Completions rejects it even on models that advertise audio.
@@ -435,6 +436,12 @@ impl Model {
     pub fn set_latest(&mut self, v: bool) { self.set_flag(FLAG_LATEST, v); }
     #[inline]
     pub const fn with_latest(mut self, v: bool) -> Self { self.flags = set_bit(self.flags, FLAG_LATEST, v); self }
+
+    /// Paid for by the person's HitTab plan (`experimental.included`): listed first and marked.
+    #[inline]
+    pub const fn included(&self) -> bool { self.flags & FLAG_INCLUDED != 0 }
+    #[inline]
+    pub const fn with_included(mut self, v: bool) -> Self { self.flags = set_bit(self.flags, FLAG_INCLUDED, v); self }
 
     /// Whether any cost tier of this model costs money (> 0).
     #[inline]

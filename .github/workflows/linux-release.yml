@@ -50,7 +50,7 @@ jobs:
         working-directory: packages/cli
         env:
           HITTAB_TARGET: ${{ matrix.target }}
-          HITTAB_RELEASE_NOTES: "The first HitTab release for Linux."
+          HITTAB_RELEASE_NOTES: "HitTab ${{ inputs.version }}"
           GH_TOKEN: ${{ github.token }}
         run: bun run build --skip-web-ui
       - uses: actions/upload-artifact@v4
@@ -91,6 +91,7 @@ jobs:
         run: |
           rustup toolchain install
           apps/desktop/scripts/set-crate-version.sh "$PWD" "$HITTAB_RUNE_VERSION"
+          bash scripts/pin-browser.sh "linux-${{ matrix.arch }}" >>"$GITHUB_ENV"
       - name: Build the app
         working-directory: packages/desktop
         run: cargo build --locked -p hittab-desktop --profile release-thin

@@ -1,0 +1,10 @@
+{
+  "source": "https://github.com/Bharyang/hittab/releases/download/browser-engine-158.0.7-76/index.json",
+  "sha256": {
+    "windows-x64": "65baefa9d3935881ad5628eddad17293f52d96b40fccc265d2e2b0be76e75d76",
+    "macos-arm64": "b825413ac548aa940381513b37202a73ae984bec71c4504c872bfea9937c1f47",
+    "macos-x64": "327acb3e939a1d326b908bb15190de956883234f2e7891effa7d55fc17efca35",
+    "linux-x64": "485f0f5fd036c4b0075cd7ee4a166c001ba9f2a84201d9e657d38bf152d6e8a5",
+    "linux-arm64": "49b74d4e2c1c95e24611966a84ebee4e4f1d8eef848faa7c3211c3fbd69c4b45"
+  }
+}

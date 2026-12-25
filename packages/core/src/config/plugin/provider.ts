@@ -290,5 +290,7 @@ function overlay(
       }))
     }
     if (config.disabled !== undefined) model.enabled = !config.disabled
+    if (config.experimental?.included !== undefined)
+      model.experimental = { ...model.experimental, included: config.experimental.included }
   })
 }

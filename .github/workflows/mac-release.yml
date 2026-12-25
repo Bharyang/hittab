@@ -51,7 +51,7 @@ jobs:
         working-directory: packages/cli
         env:
           HITTAB_TARGET: ${{ matrix.target }}
-          HITTAB_RELEASE_NOTES: "The first HitTab release for Mac."
+          HITTAB_RELEASE_NOTES: "HitTab ${{ inputs.version }}"
           GH_TOKEN: ${{ github.token }}
         run: bun run build --skip-web-ui
       - uses: actions/upload-artifact@v4
@@ -92,6 +92,7 @@ jobs:
           rustup target add "$HITTAB_RUNE_TARGET"
           command -v nasm > /dev/null || brew install nasm
           apps/desktop/scripts/set-crate-version.sh "$PWD" "$HITTAB_RUNE_VERSION"
+          bash scripts/pin-browser.sh "macos-${{ matrix.arch }}" >>"$GITHUB_ENV"
       - name: Build the app
         working-directory: packages/desktop
         env:

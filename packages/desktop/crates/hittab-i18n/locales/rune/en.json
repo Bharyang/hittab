@@ -388,6 +388,7 @@
   "rune.message.quote": "Quote",
   "rune.model.details.unsupported": "Not supported",
   "rune.model.favorited": "Favorited",
+  "rune.model.included": "Included in your plan",
   "rune.navigation.age.days": "{{count}}d",
   "rune.navigation.age.hours": "{{count}}h",
   "rune.navigation.age.minutes": "{{count}}m",
