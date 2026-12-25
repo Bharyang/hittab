@@ -137,27 +137,85 @@ fn program() -> Option<PathBuf> {
     places.into_iter().flatten().find(|path| path.exists())
 }
 
-/// Installs Ollama with Windows' own package manager, which checks that the file is Ollama's.
-/// Elsewhere, and where that isn't there, the person uses Ollama's own installer.
-#[cfg(target_os = "windows")]
-fn install() -> bool {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    Command::new("winget")
-        .args(["install", "--id", "Ollama.Ollama", "--exact", "--source", "winget", "--silent"])
-        .args(["--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .status()
-        .is_ok_and(|status| status.success())
-        || program().is_some()
+/// Runs `command` out of sight, and says whether it worked.
+fn runs(command: &mut Command) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success())
 }
 
-#[cfg(not(target_os = "windows"))]
+/// A new folder only this person can write to, gone when dropped.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Option<Self> {
+        let path = std::env::temp_dir().join(format!("hittab-{}", hittab_kit::client::browser_rpc::uuid_v4()));
+        #[cfg_attr(not(unix), allow(unused_mut))]
+        let mut folder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
+        folder.create(&path).ok()?;
+        Some(Self(path))
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+/// Downloads `address` with the curl that every supported system brings.
+fn fetch(address: &str, to: &std::path::Path) -> bool {
+    runs(Command::new("curl").args(["--fail", "--silent", "--location", "--proto", "=https", "--retry", "3", "--output"]).arg(to).arg(address))
+}
+
+/// Installs Ollama with Windows' own package manager, or else with Ollama's own installer. Both
+/// ways the file is only run when it is Ollama's. Where neither works, the person installs it.
+#[cfg(target_os = "windows")]
 fn install() -> bool {
-    false
+    let winget = runs(
+        Command::new("winget")
+            .args(["install", "--id", "Ollama.Ollama", "--exact", "--source", "winget", "--silent"])
+            .args(["--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"]),
+    );
+    if winget || program().is_some() {
+        return true;
+    }
+    let Some(dir) = Folder::new() else { return false };
+    let setup = dir.0.join("OllamaSetup.exe");
+    fetch("https://ollama.com/download/OllamaSetup.exe", &setup)
+        && runs(
+            Command::new("powershell")
+                .args(["-NoProfile", "-NonInteractive", "-Command"])
+                .arg("$s = Get-AuthenticodeSignature -LiteralPath $env:HITTAB_CHECK; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=\"?Ollama') { exit 1 }")
+                .env("HITTAB_CHECK", &setup),
+        )
+        && runs(Command::new(&setup).args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]))
+        && program().is_some()
+}
+
+/// Puts Ollama's app into Applications, once macOS confirms that Apple checked it.
+#[cfg(target_os = "macos")]
+fn install() -> bool {
+    let Some(dir) = Folder::new() else { return false };
+    let (zip, app) = (dir.0.join("ollama.zip"), dir.0.join("Ollama.app"));
+    fetch("https://ollama.com/download/Ollama-darwin.zip", &zip)
+        && runs(Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(&zip).arg(&dir.0))
+        && runs(Command::new("/usr/sbin/spctl").args(["--assess", "--type", "execute"]).arg(&app))
+        && runs(Command::new("/usr/bin/ditto").arg(&app).arg("/Applications/Ollama.app"))
+}
+
+/// Runs Ollama's own install script, after the system asks for the person's password.
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn install() -> bool {
+    let Some(dir) = Folder::new() else { return false };
+    let script = dir.0.join("install.sh");
+    fetch("https://ollama.com/install.sh", &script) && runs(Command::new("pkexec").arg("/bin/sh").arg(&script)) && program().is_some()
 }
 
 fn start() {
