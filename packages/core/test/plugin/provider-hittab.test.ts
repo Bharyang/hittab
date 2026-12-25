@@ -164,6 +164,7 @@ describe("HittabPlugin", () => {
             { key: "password", type: "string", hidden: true },
             { key: "create", type: "boolean", hidden: true },
             { key: "browser", type: "boolean", hidden: true },
+            { key: "trial", type: "string", hidden: true },
           ],
         },
         { type: "key", label: "API key (service account)" },
