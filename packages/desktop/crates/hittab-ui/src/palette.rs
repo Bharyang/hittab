@@ -762,7 +762,11 @@ fn kit_from(p: &Pal) -> Kit {
     // HitTab's switch: a flat pill with a round knob, one size everywhere.
     let pill = rune_kit::SwitchMetrics { track_width: 36.0, track_height: 20.0, knob_width: 14.0, knob_height: 14.0, inset: 3.0 };
     k.metrics.switch = Some(rune_kit::BySize { mini: pill, small: pill, regular: pill, large: pill, extra_large: pill });
-    k.metrics.switch_look = Some(rune_kit::SwitchLook::flat(&k));
+    // On light, an edge keeps a switch that is off easy to see.
+    let edge = if p.dark { 0.0 } else { 1.0 };
+    let look = rune_kit::SwitchLook { track_border: edge, track_border_off: p.muted.alpha(0.6), track_border_on: p.bg_accent, ..rune_kit::SwitchLook::flat(&k) };
+    k.metrics.switch_look = Some(look);
+    k.c.knob = if p.dark { k.c.knob } else { Color::WHITE };
     if p.theme == 0 {
         return k;
     }

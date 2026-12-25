@@ -360,7 +360,7 @@ pub fn settings_section(s: &App, p: &Pal) -> El {
     crate::settings::section(p, "Developer", crate::settings::settings_card(p, "developer-list", [(
         "record-glitches",
         "Rewind",
-        &format!("Keep the last minute of the window. {} freezes it so you can step back to what you didn't like and send it to the session.", crate::keymap::Bind::Rewind.label()),
+        &format!("Remember the last minute on screen. When something looks wrong, press {} to go back and show it to the AI.", crate::keymap::Bind::Rewind.label()),
         crate::settings::switch(p, "record-glitches-switch", on).on_press(|s: &mut App| s.change_settings(|st| st.record_glitches = !st.record_glitches)),
     )]))
 }
