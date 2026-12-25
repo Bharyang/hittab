@@ -187,10 +187,12 @@ jobs:
       # What people see for a copy their browser downloaded, which the install steps describe.
       - name: Open it as a downloaded copy
         continue-on-error: true
+        timeout-minutes: 4
         run: |
           image="$RUNNER_TEMP/out/HitTab-mac-$ARCH.dmg"
           spctl --status || true
-          sudo spctl --global-enable || true
+          sudo -n spctl --global-enable < /dev/null > /dev/null 2>&1 & # may wait for a click too
+          sleep 5
           spctl --status || true
           xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$image"
           hdiutil attach -quiet -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" "$image"
@@ -198,10 +200,10 @@ jobs:
           cp -R "$RUNNER_TEMP/dmg/HitTab.app" "$HOME/Applications/HitTab.app"
           xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$HOME/Applications/HitTab.app"
           spctl --assess --type execute --verbose=4 "$HOME/Applications/HitTab.app" || true
-          open "$HOME/Applications/HitTab.app" || true
+          open "$HOME/Applications/HitTab.app" > /dev/null 2>&1 & # waits for someone to answer the warning
           sleep 20
           screencapture -x "$RUNNER_TEMP/shots/downloaded.png"
-          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" || true
+          open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" > /dev/null 2>&1 &
           sleep 10
           screencapture -x "$RUNNER_TEMP/shots/settings.png"
       - if: always()
