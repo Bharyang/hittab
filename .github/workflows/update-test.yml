@@ -119,7 +119,7 @@ jobs:
           }
           start() {
             case $SYSTEM in
-              mac) open -n /Applications/HitTab.app --env "HITTAB_RUNE_UPDATE_INITIAL_DELAY_MS=3000" "$@" ;;
+              mac) open -n /Applications/HitTab.app --stdout "$PWD/app-$RANDOM.log" --stderr "$PWD/app-$RANDOM.log" --env "HITTAB_RUNE_UPDATE_INITIAL_DELAY_MS=3000" "$@" ;;
               *) "$APP" > "app-$RANDOM.log" 2>&1 & ;;
             esac
           }

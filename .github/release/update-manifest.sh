@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # update-manifest.sh <version> <dir>: prints hittab-update.json, which installed apps read from the newest GitHub
 # release to find a newer version. It lists the files of a release that are in <dir>, with their size and SHA-256.
+# The names are the ones rune-update asks for: an installed Mac app asks for darwin-*, and macos-*-dmg is its manual download.
 set -euo pipefail
 version=$1 dir=$2
 [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "not a release version: $version" >&2; exit 1; }
@@ -14,8 +15,8 @@ while read -r key name; do
 done <<'LIST'
 windows-x64-zst hittab-update-windows-x64.tar.zst
 windows-x64-setup HitTab-Setup-x64.exe
-macos-arm64-zst hittab-update-mac-arm64.tar.zst
-macos-x64-zst hittab-update-mac-x64.tar.zst
+darwin-aarch64 hittab-update-mac-arm64.tar.zst
+darwin-x86_64 hittab-update-mac-x64.tar.zst
 macos-arm64-dmg HitTab-mac-arm64.dmg
 macos-x64-dmg HitTab-mac-x64.dmg
 linux-x64-appimage HitTab-x64.AppImage
