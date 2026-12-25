@@ -11,7 +11,8 @@
 
 <p align="center">
   <a href="https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe"><b>Download for Windows</b></a> ·
-  <a href="#download"><b>Download for Linux</b></a> ·
+  <a href="#download"><b>Mac</b></a> ·
+  <a href="#download"><b>Linux</b></a> ·
   <a href="https://hittab.com">Website</a> ·
   <a href="#how-hittab-compares">Compare</a> ·
   <a href="#questions">Questions</a> ·
@@ -28,16 +29,27 @@ everything it changed.
 | System | Status |
 | --- | --- |
 | Windows 10 and 11 (64-bit) | [Download the .exe](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-Setup-x64.exe) |
+| Mac with Apple chip (M1 or newer) | [Download the .dmg](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-mac-arm64.dmg) |
+| Mac with Intel | [Download the .dmg](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-mac-x64.dmg) |
 | Ubuntu, Debian and Mint | [Download the .deb](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-amd64.deb) · ARM: [.deb](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.deb) |
 | Fedora | [Download the .rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x86_64.rpm) · ARM: [.rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-aarch64.rpm) |
 | Other Linux | [Download the AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x64.AppImage) · ARM: [AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.AppImage) |
-| macOS | Coming soon |
 
-On Ubuntu or Debian, open the `.deb`, or run `sudo apt install ./HitTab-amd64.deb` in your downloads folder. For the
+The Windows and Mac apps aren't signed yet, so your computer warns you the first time. **Signed versions are coming soon.**
+
+**On a Mac:**
+
+1. Open the `.dmg` and drag HitTab into Applications.
+2. Open HitTab. Your Mac says it can't check the app. Choose **Done**, not Move to Trash.
+3. Open **System Settings › Privacy & Security**, scroll down to the message about HitTab and choose **Open Anyway**.
+
+You only do this once for each version.
+
+**On Windows:** choose **More info**, then **Run anyway**. PCs with Smart App Control turned on block unsigned apps; please
+wait for the signed version there.
+
+**On Linux:** on Ubuntu or Debian, open the `.deb`, or run `sudo apt install ./HitTab-amd64.deb` in your downloads folder. For the
 AppImage, allow it to run as a program in its file properties, then open it.
-
-The Windows app isn't code-signed yet, so Windows warns about an unknown publisher. Choose **More info**, then
-**Run anyway**. PCs with Smart App Control turned on block unsigned apps; please wait for the signed version there.
 
 ## What it does
 
