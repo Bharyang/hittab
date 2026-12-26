@@ -112,7 +112,6 @@ module.exports = plugin.defineWindow((ctx) => {
             view.Memo("goal-edit", `${objective.Version()}:${I18n.Locale().id}`, () =>
                 getMenuMod().renderEdit(objective, getController())
             ),
-        onDismiss: () => getController().closeEdit(),
     });
 
     ctx.AddCommand({

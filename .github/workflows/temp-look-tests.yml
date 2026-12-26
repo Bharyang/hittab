@@ -1,7 +1,7 @@
 name: temp-look-tests
 on:
   push:
-    branches: [look]
+    branches: [look-tests]
 permissions:
   contents: read
 jobs:

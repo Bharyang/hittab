@@ -207,7 +207,7 @@ it.live(
     Effect.gen(function* () {
       const { phone, call } = yield* connected()
       phone.write("Fix the login page")
-      const working = yield* phone.shows("Working on it")
+      const working = yield* phone.shows("On it")
       expect(phone.buttons(working)[0]?.text).toContain("Pause")
       yield* phone.shows("Did it: Fix the login page")
       // A picture or file goes along.
@@ -313,7 +313,7 @@ it.live(
       yield* phone.shows("Paused", from)
       const before = phone.asked.length
       from = phone.tap(paused, "Resume")
-      yield* phone.shows("Working on it", from)
+      yield* phone.shows("On it", from)
       yield* Effect.promise(async () => {
         for (let i = 0; i < 1_000 && phone.asked.length === before; i++) await Bun.sleep(10)
       })
