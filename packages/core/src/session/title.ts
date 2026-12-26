@@ -6,6 +6,7 @@ import type { Agent } from "@hittab/schema/agent"
 import { Context, Data, DateTime, Effect, Layer, Stream } from "effect"
 import { Database } from "../database/database.js"
 import { Bus } from "../bus.js"
+import { Provider } from "../provider.js"
 import { makeLocationNode } from "@hittab/util/effect/app-node"
 import { isExactRootFallback } from "@hittab/util/session-title-fallback"
 import { TextBoundary } from "@hittab/util/text-boundary"
@@ -175,8 +176,10 @@ export const layer = Layer.effect(
         : messagePrompt(firstUser.text)
       const selection = yield* context.selectTitle(session)
       if (!selection) return
+      // Another company's coding agent only answers in a chat, so it never names one.
       const named =
-        !currentTitle && ONE_AT_A_TIME.includes(selection.selected.ref.providerID)
+        selection.selected.ref.providerID === Provider.ID.acpAgent ||
+        (!currentTitle && ONE_AT_A_TIME.includes(selection.selected.ref.providerID))
           ? firstUser.text.trim().split("\n")[0]
           : undefined
       const title =

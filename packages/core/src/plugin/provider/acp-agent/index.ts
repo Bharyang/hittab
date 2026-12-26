@@ -1,5 +1,5 @@
 import path from "node:path"
-import type { LanguageModelV3, LanguageModelV3CallOptions, LanguageModelV3StreamPart } from "@ai-sdk/provider"
+import type { LanguageModelV3, LanguageModelV3StreamPart } from "@ai-sdk/provider"
 import { define } from "@hittab/plugin/effect/plugin"
 import { Session } from "@hittab/schema/session"
 import { Effect, Option, Stream } from "effect"
@@ -188,11 +188,6 @@ function languageModel(agent: KnownAgents.Agent, sessions: ReturnType<typeof Age
             controller.error(error)
           }
           emit({ type: "stream-start", warnings: [] })
-          // A name for the chat isn't worth starting an agent for.
-          if (kind === "title") {
-            title(options).forEach(emit)
-            return finish()
-          }
           const sessionID = options.headers?.[SESSION]
           if (kind !== "primary" || !sessionID)
             return finish(new Error(`${agent.name} only answers in a chat. Pick another model for this.`))
@@ -214,26 +209,4 @@ function languageModel(agent: KnownAgents.Agent, sessions: ReturnType<typeof Age
       return { stream }
     },
   }
-}
-
-function title(options: LanguageModelV3CallOptions): LanguageModelV3StreamPart[] {
-  const asked = options.prompt.findLast((item) => item.role === "user")
-  const words =
-    asked?.role === "user" ? asked.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join(" ") : ""
-  const line = words.replace(/\s+/g, " ").trim()
-  const none = { total: 0, noCache: 0, cacheRead: 0, cacheWrite: 0 }
-  return [
-    { type: "text-start", id: "title" },
-    {
-      type: "text-delta",
-      id: "title",
-      delta: (line.length > 60 ? `${line.slice(0, 57).trimEnd()}...` : line) || "New chat",
-    },
-    { type: "text-end", id: "title" },
-    {
-      type: "finish",
-      finishReason: { unified: "stop", raw: undefined },
-      usage: { inputTokens: none, outputTokens: { total: 0, text: 0, reasoning: 0 } },
-    },
-  ]
 }

@@ -73,10 +73,10 @@ it.live("a refusal keeps the agent from starting", () =>
   }),
 )
 
-it.live("names a chat without starting an agent, and does no other work in the background", () =>
+it.live("does no work in the background, such as naming a chat", () =>
   Effect.gen(function* () {
     const t = yield* start(() => true)
-    expect(yield* t.say("Fix  the\nlogin page", "title")).toBe("Fix the login page")
+    expect(yield* t.say("name this", "title")).toContain("only answers in a chat")
     expect(yield* t.say("shorten this", "compaction")).toContain("only answers in a chat")
     expect(t.asked).toEqual([])
   }),

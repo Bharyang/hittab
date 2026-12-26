@@ -51,6 +51,11 @@ const localModel = languageModel({
   provider: "ollama",
   api: ChatCompletions.with({ baseURL: "http://127.0.0.1:11434/v1" }),
 })
+const agentModel = languageModel({
+  id: "title-model",
+  provider: Provider.ID.acpAgent,
+  api: ChatCompletions.with({ baseURL: "http://127.0.0.1:1/v1" }),
+})
 const cost = [
   {
     input: Money.USDPerMillionTokens.make(1),
@@ -90,7 +95,8 @@ const client = TestAI.layer({
 const models = Layer.mock(SessionRunnerModel.Service)({
   resolve: (session) => {
     selections.push(session.model)
-    const used = session.model?.providerID === "ollama" ? localModel : model
+    const provider = session.model?.providerID
+    const used = provider === "ollama" ? localModel : provider === Provider.ID.acpAgent ? agentModel : model
     return Effect.succeed(
       SessionRunnerModel.resolved(session.model?.id === "title-small" ? smallModel : used, {
         capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
@@ -440,6 +446,27 @@ it.effect("names a chat on a local AI from its first message without asking the 
     const title = yield* SessionTitle.Service
     yield* title.generate(sessionID)
     const store = yield* SessionStore.Service
+    expect((yield* store.get(sessionID))?.title).toBe("Fix the login page")
+    expect(requests).toHaveLength(0)
+  }),
+)
+
+it.effect("names a chat with another agent from its first message, also when asked for a new name", () =>
+  Effect.gen(function* () {
+    yield* enableTitleAgent
+    const sessionID = Session.ID.make("ses_title_other_agent")
+    yield* insertSession(
+      sessionID,
+      undefined,
+      undefined,
+      Model.Ref.make({ providerID: Provider.ID.acpAgent, id: Model.ID.make("title-model") }),
+    )
+    yield* prompt(sessionID, "Fix the login page\nIt fails on phones")
+    const title = yield* SessionTitle.Service
+    const store = yield* SessionStore.Service
+    yield* title.generate(sessionID)
+    expect((yield* store.get(sessionID))?.title).toBe("Fix the login page")
+    yield* title.generate(sessionID)
     expect((yield* store.get(sessionID))?.title).toBe("Fix the login page")
     expect(requests).toHaveLength(0)
   }),
