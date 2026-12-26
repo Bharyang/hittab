@@ -755,7 +755,10 @@ function fetchConfig(http: HttpClient.HttpClient, value: Credential.Key | Creden
   }).pipe(
     Effect.flatMap((response) =>
       Effect.gen(function* () {
-        if (response.status === 404) return undefined
+        // A web host answers for a stopped server with its own "not found" page. That says nothing about the account, so
+        // it counts as an outage, which keeps the last config.
+        const page = response.headers["content-type"]?.includes("text/html") === true
+        if (response.status === 404 && !page) return undefined
         if (response.status === 401) {
           const body = yield* HttpClientResponse.schemaBodyJson(Unauthorized)(response).pipe(Effect.option)
           if (Option.isSome(body)) return yield* new SignedOutError()

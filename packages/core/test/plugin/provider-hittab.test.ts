@@ -2354,6 +2354,46 @@ describe("HittabPlugin", () => {
   )
 
   it.effect(
+    "keeps the last config when the web host answers for a stopped Console, and drops it on Console's own 404",
+    () =>
+      Effect.gen(function* () {
+        const credentials = yield* Credential.Service
+        const config = yield* Config.Service
+        const sudo: ConfigPolicy.Info = { action: "tool.use", resource: "shell:sudo *", effect: "deny" }
+        const state: { answer: "config" | "host" | "none" } = { answer: "config" }
+        const server = {
+          fetch: () => {
+            if (state.answer === "config") return Response.json({ providers: {}, policies: [sudo] })
+            if (state.answer === "none") return new Response(null, { status: 404 })
+            return new Response("Not Found", {
+              status: 404,
+              headers: { "content-type": "text/html; charset=iso-8859-1" },
+            })
+          },
+        }
+        yield* credentials.create({
+          integrationID: Integration.ID.make("hittab"),
+          value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: "https://console.test" } }),
+        })
+        yield* addPlugin().pipe(inProcess(server))
+        yield* drain
+        expect(yield* consolePolicies(config)).toEqual([sudo])
+
+        state.answer = "host"
+        yield* TestClock.adjust("6 minutes")
+        yield* drain
+        yield* TestClock.adjust("10 seconds")
+        yield* drain
+        expect(yield* consolePolicies(config)).toEqual([sudo])
+
+        state.answer = "none"
+        yield* TestClock.adjust("6 minutes")
+        yield* drain
+        expect(yield* consolePolicies(config)).toEqual([])
+      }),
+  )
+
+  it.effect(
     "applies Console policies while its instructions and skills fail, and keeps a list over a malformed one",
     () =>
       Effect.gen(function* () {
