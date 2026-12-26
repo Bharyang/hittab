@@ -1351,6 +1351,14 @@ pub fn project_update(input: &ProjectUpdateInput) -> Call<ProjectUpdateOutput> {
     call
 }
 
+/// `POST /api/experimental/project/clone` (`clone`)
+pub fn experimental_project_clone(input: &ExperimentalProjectCloneInput) -> Call<ExperimentalProjectCloneOutput> {
+    let mut call = Call::new("POST", "/api/experimental/project/clone".to_owned(), Reply::Json, 200, &[400, 401]);
+    call.object();
+    call.field("remote", &input.remote);
+    call
+}
+
 /// `GET /api/form` (`list`)
 pub fn form_list(input: &FormListInput) -> Call<FormListOutput> {
     let mut call = Call::new("GET", "/api/form".to_owned(), Reply::Json, 200, &[400, 401, 404]);
@@ -3563,6 +3571,9 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 commands: field(input, "commands")?,
             })
             .cast())
+        })()),
+        "experimental.project.clone" => Some((|| {
+            Ok(experimental_project_clone(&ExperimentalProjectCloneInput { remote: field(input, "remote")? }).cast())
         })()),
         "form.list" => Some((|| Ok(form_list(&FormListInput { location: field(input, "location")? }).cast()))()),
         "permission.request.list" => Some((|| {

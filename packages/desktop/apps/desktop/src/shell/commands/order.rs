@@ -34,6 +34,7 @@ pub const SETTINGS: u16 = 80;
 pub const SETTINGS_WINDOW: u16 = 85;
 #[cfg(not(target_arch = "wasm32"))]
 pub const OPEN_PROJECT: u16 = 90;
+pub const CLONE_PROJECT: u16 = 91;
 pub const SELECT_PROJECT: u16 = 100;
 pub const SESSION_LOCATION_SELECT: u16 = 110;
 pub const SESSION_BRANCH_CHOOSE: u16 = 120;

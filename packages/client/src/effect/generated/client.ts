@@ -207,6 +207,8 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ExperimentalProjectCloneInput,
+  ExperimentalProjectCloneOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1563,6 +1565,15 @@ const adaptGroupProject = (raw: RawClient["server.project"]) => ({
   update: EndpointProjectUpdate(raw),
 })
 
+const EndpointExperimentalProjectClone = (raw: RawClient["server.project"]) => (input: ExperimentalProjectCloneInput) =>
+  preserveEffect<ExperimentalProjectCloneOutput>()(
+    raw["project.clone"]({ payload: { remote: input["remote"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const adaptGroupExperimentalProject = (raw: RawClient["server.project"]) => ({
+  clone: EndpointExperimentalProjectClone(raw),
+})
+
 const EndpointFormList = (raw: RawClient["server.form"]) => (input?: FormListInput) =>
   preserveEffect<FormListOutput>()(
     raw["form.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2773,6 +2784,7 @@ const adaptClient = (raw: RawClient) => {
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
+      project: adaptGroupExperimentalProject(raw["server.project"]),
       permission: adaptGroupExperimentalPermission(raw["server.permission"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       vcs: adaptGroupExperimentalVcs(raw["server.vcs"]),

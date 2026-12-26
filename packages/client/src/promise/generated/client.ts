@@ -201,6 +201,8 @@ import type {
   ProjectListOutput,
   ProjectUpdateInput,
   ProjectUpdateOutput,
+  ExperimentalProjectCloneInput,
+  ExperimentalProjectCloneOutput,
   FormListInput,
   FormListOutput,
   PermissionRequestListInput,
@@ -1216,6 +1218,20 @@ export function make(options: ClientOptions) {
               requestOptions,
             ),
         },
+      },
+      project: {
+        clone: (input: ExperimentalProjectCloneInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalProjectCloneOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/project/clone`,
+              body: { remote: input["remote"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ),
       },
       permission: {
         mode: {

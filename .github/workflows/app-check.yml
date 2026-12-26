@@ -1,0 +1,91 @@
+name: app-check
+
+# Starts a built Linux app and uses it like a person: an AI opens a very slow page and films the browser, then another
+# company's agent answers a chat. The AI is a stand-in, so nothing is spent. Nothing is published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_run:
+        description: "Run id of the linux-release build to try"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GOOSE_VERSION: v1.64.0
+      GOOSE_SHA256: a0a1f491f9adf74ed78ba81c0b75465aac3d7ff41dade4ff38c818336ad36b00
+      GOOSE_PROVIDER: openai
+      GOOSE_MODEL: stand-in
+      GOOSE_DISABLE_KEYRING: "1"
+      OPENAI_HOST: http://127.0.0.1:5998
+      OPENAI_API_KEY: nothing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages-x64
+          path: packages
+          run-id: ${{ inputs.app_run }}
+          github-token: ${{ github.token }}
+      - name: Install the app, a screen and another agent
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends xvfb x11-utils xdotool ffmpeg mesa-vulkan-drivers
+          sudo apt-get install -y -q ./packages/*.deb
+          mkdir goose
+          curl -fsSL -o goose/goose.tar.gz "https://github.com/aaif-goose/goose/releases/download/$GOOSE_VERSION/goose-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$GOOSE_SHA256  goose/goose.tar.gz" | sha256sum -c
+          tar -xzf goose/goose.tar.gz -C goose
+          sudo install -m755 "$(find goose -type f -name goose | head -1)" /usr/local/bin/goose
+          goose --version
+      - name: Use the app
+        run: |
+          mkdir -p shots "$HOME/run" "$HOME/Documents" "$HOME/.config/hittab"
+          chmod 700 "$HOME/run"
+          export DISPLAY=:7 XDG_RUNTIME_DIR="$HOME/run" LIBGL_ALWAYS_SOFTWARE=1 HITTAB_CONSOLE_URL=http://127.0.0.1:9/console
+          node .github/app-check/stand-in.mjs "$PWD/shots/model.log" > shots/stand-in.log 2>&1 &
+          Xvfb :7 -screen 0 1280x800x24 -noreset & sleep 3
+          shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i :7 -frames:v 1 "shots/$1.png"; }
+          use() {
+            cat > "$HOME/.config/hittab/hittab.json" <<JSON
+          {"update":"disable","model":"$1","permissions":[{"action":"*","resource":"*","effect":"allow"}],"providers":{"standin":{"name":"Stand-in","package":"aisdk:@ai-sdk/openai-compatible","settings":{"apiKey":"nothing","baseURL":"http://127.0.0.1:5998/v1"},"models":{"stand-in":{"name":"Stand-in","capabilities":{"tools":true,"input":["text"],"output":["text"]},"cost":{"input":0,"output":0},"limit":{"context":100000,"output":10000}}}}}}
+          JSON
+            hittab > "shots/app-$2.log" 2>&1 & app=$!
+            sleep 25
+            window=$(xdotool search --name '^HitTab' | tail -1)
+            xdotool windowmove "$window" 0 0 windowsize "$window" 1280 800; sleep 3
+            shot "$2-1-opened"
+            xdotool key Escape; sleep 2
+            shot "$2-2-start"
+            xdotool mousemove 700 369 click 1; sleep 1
+            xdotool type --delay 40 "$3"; sleep 1
+            shot "$2-3-typed"
+            xdotool key Return
+          }
+          use standin/stand-in browser "Check the browser"
+          for at in $(seq 30); do sleep 10; [ $((at % 3)) = 0 ] && shot "browser-4-$(printf %02d "$at")"; grep -q "BROWSER CHECK DONE" shots/model.log && break; done
+          sleep 4; shot browser-5-end
+          kill "$app"; sleep 5
+          use acp-agent/goose agent "Make a small file"
+          for at in $(seq 12); do sleep 10; shot "agent-4-$(printf %02d "$at")"; grep -q "OTHER AGENT DONE" shots/model.log && break; done
+          sleep 5; shot agent-5-end
+          find "$HOME" -name other-agent.txt -exec sh -c 'echo "$1"; cat "$1"' _ {} \; | tee shots/agent-file.txt
+          grep -o '"path":"[^"]*\.gif"\|\\"path\\":\\"[^"]*\.gif' shots/model.log | tail -1 || true
+          find "$HOME" /tmp -name '*.gif' -newer shots/stand-in.log 2>/dev/null | while read -r gif; do cp "$gif" shots/; done || true
+          cat shots/model.log
+          grep -q "BROWSER CHECK DONE" shots/model.log
+          grep -q "OTHER AGENT DONE" shots/model.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-check
+          path: shots
+          retention-days: 7

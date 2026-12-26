@@ -1,8 +1,5 @@
-//! `menu-v2`'s standard look (`appearance="standard"`, `menu.css`), as Desktop's app menu takes
-//! it (`windows-menu.tsx`, `.desktop-app-menu`): a 4 pt padding inside a one-pixel ring, the v1
-//! raised surface and `shadow-md`, 6 pt corners, rows 4 pt by 8 pt around a 13 pt label on 19.5 in
-//! `text-strong`, lit in `surface-raised-base-hover`, a shortcut or a submenu's chevron at the
-//! end, and one-pixel rules 4 pt above and below.
+//! The app menu's look: 5 pt padding inside a one-pixel ring, 10 pt corners, 30 pt rows around a regular 13 pt
+//! label, a quiet shortcut in plain letters or a submenu's thin chevron at the end, and inset one-pixel rules.
 
 use rune::{El, Icon, Shadow, TextStyle, Tx, col, el, icon, row, text};
 use crate::palette::Pal;
@@ -14,21 +11,22 @@ use super::state::{choose, choose_sub, hover_row, moved, open_sub};
 use super::view::takes_focus;
 use super::{PopupHost, SubOpen};
 
-const PAD: f32 = 4.0;
-const RADIUS: f32 = 6.0;
-const ROW_RADIUS: f32 = 4.0;
-const ROW_X: f32 = 8.0;
-const ROW_H: f32 = 4.0 + 19.5 + 4.0;
-const GAP: f32 = 8.0;
+const PAD: f32 = 5.0;
+const RADIUS: f32 = 10.0;
+const ROW_RADIUS: f32 = 6.0;
+const ROW_X: f32 = 10.0;
+const ROW_H: f32 = 30.0;
+/// Between a label and what ends its row.
+const GAP: f32 = 28.0;
 /// A submenu's narrowest (`min-width: 8rem`).
-const SUB_MIN_W: f32 = 128.0;
-const LABEL: TextStyle = TextStyle::new(13.0, 530.0).lh(19.5);
+const SUB_MIN_W: f32 = 200.0;
+const LABEL: TextStyle = TextStyle::new(13.0, 440.0).lh(19.5);
+const SHORTCUT: TextStyle = TextStyle::new(12.0, 440.0).lh(19.5);
 
-/// `menu-v2-item-chevron`.
 static CHEVRON: Icon = Icon {
-    name: "menu-v2-chevron",
+    name: "app-menu-chevron",
     view: 16.0,
-    body: r#"<path d="M6 4L10 8L6 12V4Z" fill="currentColor"/>"#,
+    body: r#"<path d="M6.5 4.5L10 8L6.5 11.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
 
 /// The menu, row `active` lit, and the row whose submenu `sub` is open.
@@ -38,14 +36,14 @@ pub(super) fn root<S: PopupHost + 'static>(p: &Pal, menu: &Menu, active: Option<
         // other item in the menu is highlighted.
         let lit = active == Some(n) || (active.is_none() && sub.is_some_and(|o| o.at == n));
         match entry {
-            Entry::Item(i) => item(p, &row_key(&i.id), &i.title, &i.keycaps, i.enabled, lit)
+            Entry::Item(i) => item(p, &row_key(&i.id), &i.title, i.shortcut.as_deref(), i.enabled, lit)
                 .on_hover_change(move |s: &mut S, inside, tx: &mut Tx| hover_row(s, 0, n, inside, tx))
                 .on_press(move |s: &mut S, tx: &mut Tx| choose(s, n, tx)),
-            Entry::Sub(sub) if sub.enabled => item(p, &row_key(&sub.id), &sub.title, &[], true, lit)
+            Entry::Sub(sub) if sub.enabled => item(p, &row_key(&sub.id), &sub.title, None, true, lit)
                 .child(icon(&CHEVRON, 16.0).key("chevron").color(p.standard.icon).mirror_in_rtl())
                 .on_hover_change(move |s: &mut S, inside, tx: &mut Tx| hover_row(s, 0, n, inside, tx))
                 .on_press(move |s: &mut S, tx: &mut Tx| open_sub(s, n, false, tx)),
-            Entry::Sub(sub) => item(p, &row_key(&sub.id), &sub.title, &[], false, false)
+            Entry::Sub(sub) => item(p, &row_key(&sub.id), &sub.title, None, false, false)
                 .child(icon(&CHEVRON, 16.0).key("chevron").color(p.standard.icon).mirror_in_rtl()),
             Entry::Separator => rule(p, n, hair),
             Entry::Group(title) => heading(p, n, title),
@@ -65,7 +63,7 @@ pub(super) fn root<S: PopupHost + 'static>(p: &Pal, menu: &Menu, active: Option<
 /// A submenu, row `active` lit.
 pub(super) fn sub<S: PopupHost + 'static>(p: &Pal, menu: &Menu, active: Option<usize>, hair: f32) -> El {
     let rows = menu.entries.iter().enumerate().map(|(m, entry)| match entry {
-        Entry::Item(i) => item(p, &row_key(&i.id), &i.title, &i.keycaps, i.enabled, active == Some(m))
+        Entry::Item(i) => item(p, &row_key(&i.id), &i.title, i.shortcut.as_deref(), i.enabled, active == Some(m))
             .on_hover_change(move |s: &mut S, inside, tx: &mut Tx| hover_row(s, 1, m, inside, tx))
             .on_press(move |s: &mut S, tx: &mut Tx| choose_sub(s, m, tx)),
         Entry::Separator => rule(p, m, hair),
@@ -83,7 +81,7 @@ fn row_w(entry: &Entry) -> f32 {
     let w = |s: &str, style| rune::text::measure(s, &[], style, None).0;
     2.0 * ROW_X
         + match entry {
-            Entry::Item(i) => w(&i.title, LABEL) + if i.keycaps.is_empty() { 0.0 } else { GAP + crate::keycap::chord_width(&i.keycaps, crate::keycap::Size::Md) },
+            Entry::Item(i) => w(&i.title, LABEL) + i.shortcut.as_deref().filter(|x| !x.is_empty()).map_or(0.0, |x| GAP + w(x, SHORTCUT)),
             Entry::Group(title) => w(title, LABEL),
             Entry::Sub(sub) => w(&sub.title, LABEL) + GAP + 16.0,
             Entry::Separator => 0.0,
@@ -125,14 +123,7 @@ fn surface_shell(p: &Pal, key: &str, menu: &Menu, hair: f32) -> El {
 
 /// A row: its label, and a shortcut at its end. A disabled one is faint and neither lights nor
 /// picks.
-fn item(p: &Pal, key: &str, title: &str, keycaps: &[String], enabled: bool, lit: bool) -> El {
-    let tone = if !enabled {
-        crate::keycap::Tone::Quiet
-    } else if lit {
-        crate::keycap::Tone::Selected
-    } else {
-        crate::keycap::Tone::Row
-    };
+fn item(p: &Pal, key: &str, title: &str, shortcut: Option<&str>, enabled: bool, lit: bool) -> El {
     let r = row()
         .key(key.to_owned())
         .role("menuitem")
@@ -144,7 +135,7 @@ fn item(p: &Pal, key: &str, title: &str, keycaps: &[String], enabled: bool, lit:
         .radius(ROW_RADIUS)
         .fill(if lit && enabled { p.standard.hover } else { rune::Color::TRANSPARENT })
         .child(text(title.to_owned()).key("label").font(LABEL).color(if enabled { p.standard.text } else { p.standard.weak }).grow(1.0))
-        .children((!keycaps.is_empty()).then(|| crate::keycap::chord(p, keycaps, crate::keycap::Size::Md, tone).key("shortcut")));
+        .children(shortcut.filter(|x| !x.is_empty()).map(|x| text(x.to_owned()).key("shortcut").font(SHORTCUT).color(p.standard.weak)));
     if enabled { takes_focus(r) } else { r.disabled(true) }
 }
 
@@ -160,9 +151,9 @@ fn heading(p: &Pal, n: usize, title: &str) -> El {
         .child(text(title.to_owned()).font(LABEL).color(p.standard.weak))
 }
 
-/// A one-pixel rule across the whole surface, 4 pt above and below.
+/// A one-pixel rule as wide as the rows' words.
 fn rule(p: &Pal, n: usize, hair: f32) -> El {
     let mut key_buf = [0u8; 32];
     let key = format_index_key(b"popup-sep-", n, &mut key_buf);
-    col().key(key).h(1.0).my(PAD).mx(-PAD).child(el().w_full().h(hair).fill(p.border_muted))
+    col().key(key).h(1.0).my(PAD).mx(ROW_X).child(el().w_full().h(hair).fill(p.border_muted))
 }

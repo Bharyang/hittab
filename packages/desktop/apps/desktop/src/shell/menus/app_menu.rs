@@ -1,7 +1,5 @@
-//! Desktop's app menu off macOS (`windows-menu.tsx`): ≡ at the titlebar row's start opens
-//! "HitTab" and its File, Edit, View, Go, Window and Help submenus (`desktop-menu.ts`, the
-//! entries Windows shows), drawn in the window in menu-v2's standard look. An item shows its
-//! command's keys or the menu's own accelerator, and runs what Desktop's does.
+//! The app menu off macOS: ≡ at the titlebar row's start opens the File, Edit, View and Help submenus, drawn in the
+//! window. An item shows its command's keys or the menu's own accelerator.
 
 use crate::popup::MenuButton as _;
 use hittab_ui::focus::FocusExt;
@@ -16,8 +14,8 @@ use crate::popup::{self, Item, Menu};
 
 /// The button's key, which the menu opens under.
 const KEY: &str = "app-menu";
-/// The menu's width (`.desktop-app-menu`).
-const W: f32 = 160.0;
+/// The menu's width.
+const W: f32 = 176.0;
 
 /// Help › Share feedback and Report a bug: the feedback form on hittab.com, which needs no account.
 pub(crate) const FEEDBACK_URL: &str =
@@ -30,6 +28,9 @@ pub(crate) const BUG_URL: &str =
 pub(crate) enum Act {
     NewSession,
     Settings,
+    /// File › Open Folder…: a folder to work in, added to the projects.
+    OpenFolder,
+    Clone,
     NewWindow,
     CloseTab,
     CloseWindow,
@@ -51,8 +52,6 @@ pub(crate) enum Act {
     Forward,
     PreviousSession,
     NextSession,
-    Minimize,
-    Maximize,
     ExportLogs,
     /// macOS's App › Install CLI…, linking the bundled `hittab-cli` onto `PATH`.
     InstallCli,
@@ -89,17 +88,18 @@ const fn it(title: hittab_i18n::Key, act: Act, keys: Keys) -> Row {
     Some((title, act, keys))
 }
 
-/// `DESKTOP_MENU`, as Windows shows it: the app menu is macOS's alone. A submenu's English
-/// name is what plugins' menubar items name it by.
-const MENUS: [(&str, hittab_i18n::Key, &[Row]); 6] = [
+/// The menus, the app menu being macOS's alone. Settings opens from the profile and by its keys. A submenu's
+/// English name is what plugins' menubar items name it by ([`home`]).
+const MENUS: [(&str, hittab_i18n::Key, &[Row]); 4] = [
     ("File", hittab_i18n::key!("desktop.menu.file"), &[
         it(hittab_i18n::key!("desktop.menu.newSession"), Act::NewSession, Keys::Command(Bind::TabNew)),
-        it(hittab_i18n::key!("desktop.menu.settings"), Act::Settings, Keys::Command(Bind::Settings)),
         it(hittab_i18n::key!("desktop.menu.newWindow"), Act::NewWindow, Keys::Command(Bind::WindowNew)),
         None,
-        it(hittab_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::Command(Bind::WindowClose)),
+        it(hittab_i18n::key!("rune.menu.file.openFolder"), Act::OpenFolder, Keys::None),
+        it(hittab_i18n::key!("rune.menu.file.clone"), Act::Clone, Keys::None),
         None,
-        it(hittab_i18n::key!("desktop.backgroundNotice.quit"), Act::Quit, Keys::Command(Bind::AppQuit)),
+        it(hittab_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::Command(Bind::WindowClose)),
+        it(hittab_i18n::key!("rune.menu.file.exit"), Act::Quit, Keys::Command(Bind::AppQuit)),
     ]),
     ("Edit", hittab_i18n::key!("desktop.menu.edit"), &[
         it(hittab_i18n::key!("desktop.menu.undo"), Act::Edit(EditKey::Undo), Keys::Fixed("Ctrl+Z")),
@@ -109,43 +109,50 @@ const MENUS: [(&str, hittab_i18n::Key, &[Row]); 6] = [
         it(hittab_i18n::key!("desktop.menu.copy"), Act::Edit(EditKey::Copy), Keys::Fixed("Ctrl+C")),
         it(hittab_i18n::key!("desktop.menu.paste"), Act::Edit(EditKey::Paste), Keys::Fixed("Ctrl+V")),
         it(hittab_i18n::key!("desktop.menu.delete"), Act::Edit(EditKey::Delete), Keys::None),
+        None,
         it(hittab_i18n::key!("desktop.menu.selectAll"), Act::Edit(EditKey::SelectAll), Keys::Fixed("Ctrl+A")),
     ]),
     ("View", hittab_i18n::key!("desktop.menu.view"), &[
-        it(hittab_i18n::key!("desktop.menu.toggleSidebar"), Act::ToggleSidebar, Keys::Command(Bind::Sidebar)),
-        it(hittab_i18n::key!("desktop.menu.toggleTerminal"), Act::ToggleTerminal, Keys::Plugin(crate::keymap::TERMINAL_TOGGLE)),
+        it(hittab_i18n::key!("rune.menu.view.showSidebar"), Act::ToggleSidebar, Keys::Command(Bind::Sidebar)),
+        it(hittab_i18n::key!("rune.menu.view.showTerminal"), Act::ToggleTerminal, Keys::Plugin(crate::keymap::TERMINAL_TOGGLE)),
         None,
-        it(hittab_i18n::key!("desktop.menu.reload"), Act::Reload, Keys::None),
-        it(hittab_i18n::key!("desktop.menu.toggleDeveloperTools"), Act::DevTools, Keys::Command(Bind::Knobs)),
+        it(hittab_i18n::key!("desktop.menu.back"), Act::Back, Keys::Command(Bind::GoBack)),
+        it(hittab_i18n::key!("desktop.menu.forward"), Act::Forward, Keys::Command(Bind::GoForward)),
+        it(hittab_i18n::key!("desktop.menu.previousSession"), Act::PreviousSession, Keys::Command(Bind::SessionPrev)),
+        it(hittab_i18n::key!("desktop.menu.nextSession"), Act::NextSession, Keys::Command(Bind::SessionNext)),
         None,
         it(hittab_i18n::key!("desktop.menu.actualSize"), Act::ActualSize, Keys::Command(Bind::ZoomReset)),
         it(hittab_i18n::key!("desktop.menu.zoomIn"), Act::ZoomIn, Keys::Command(Bind::ZoomIn)),
         it(hittab_i18n::key!("desktop.menu.zoomOut"), Act::ZoomOut, Keys::Command(Bind::ZoomOut)),
+        it(hittab_i18n::key!("rune.menu.view.fullScreen"), Act::FullScreen, Keys::None),
         None,
-        it(hittab_i18n::key!("desktop.menu.toggleFullScreen"), Act::FullScreen, Keys::None),
-    ]),
-    ("Go", hittab_i18n::key!("desktop.menu.go"), &[
-        it(hittab_i18n::key!("desktop.menu.back"), Act::Back, Keys::Command(Bind::GoBack)),
-        it(hittab_i18n::key!("desktop.menu.forward"), Act::Forward, Keys::Command(Bind::GoForward)),
-        None,
-        it(hittab_i18n::key!("desktop.menu.previousSession"), Act::PreviousSession, Keys::Command(Bind::SessionPrev)),
-        it(hittab_i18n::key!("desktop.menu.nextSession"), Act::NextSession, Keys::Command(Bind::SessionNext)),
-    ]),
-    ("Window", hittab_i18n::key!("desktop.menu.window"), &[
-        it(hittab_i18n::key!("desktop.menu.minimize"), Act::Minimize, Keys::None),
-        it(hittab_i18n::key!("desktop.menu.maximize"), Act::Maximize, Keys::None),
-        None,
-        it(hittab_i18n::key!("desktop.menu.closeWindow"), Act::CloseWindow, Keys::None),
+        it(hittab_i18n::key!("desktop.menu.reload"), Act::Reload, Keys::None),
     ]),
     ("Help", hittab_i18n::key!("desktop.menu.help"), &[
-        it(hittab_i18n::key!("desktop.menu.documentation"), Act::Open("https://hittab.com/docs"), Keys::None),
-        it(hittab_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
+        it(hittab_i18n::key!("rune.menu.help.help"), Act::Open("https://hittab.com/docs"), Keys::None),
         it(hittab_i18n::key!("plugin.updater.menu.check"), Act::CheckForUpdates, Keys::None),
         None,
         it(hittab_i18n::key!("desktop.menu.shareFeedback"), Act::Open(FEEDBACK_URL), Keys::None),
         it(hittab_i18n::key!("desktop.menu.reportBug"), Act::Open(BUG_URL), Keys::None),
+        None,
+        it(hittab_i18n::key!("desktop.menu.exportLogs"), Act::ExportLogs, Keys::None),
+        it(hittab_i18n::key!("desktop.menu.toggleDeveloperTools"), Act::DevTools, Keys::Command(Bind::Knobs)),
     ]),
 ];
+
+/// The submenu that holds a plugin's items for `menu`: Go's and Window's are part of View here.
+fn home(menu: &str) -> &str {
+    if menu.eq_ignore_ascii_case("go") || menu.eq_ignore_ascii_case("window") { "View" } else { menu }
+}
+
+/// An item's words: what is on screen is hidden, and what isn't is shown.
+fn words(s: &App, title: hittab_i18n::Key, act: Act) -> hittab_i18n::Key {
+    match act {
+        Act::ToggleSidebar if *s.sidebar_open && s.shows_sidebar() => hittab_i18n::key!("rune.menu.view.hideSidebar"),
+        Act::ToggleTerminal if crate::shell::menus::panel_menu::pane_of(s, "terminal").is_some() => hittab_i18n::key!("rune.menu.view.hideTerminal"),
+        _ => title,
+    }
+}
 
 /// The button at the titlebar row's start (`IconButton` ghost-muted, large) in its 36pt slot
 /// (`h-7 w-9 px-1`): lit as pressed while its menu is open.
@@ -195,7 +202,7 @@ fn menu(s: &App) -> Menu {
     let plugin_items = crate::plugin_host::menubar_items_in(Some(s));
     let menus = MENUS.iter().enumerate().map(|(m, (name, title, rows))| {
         let title = hittab_i18n::I18N.text(*title);
-        let theirs: Vec<_> = plugin_items.iter().filter(|e| e.menu.eq_ignore_ascii_case(name)).collect();
+        let theirs: Vec<_> = plugin_items.iter().filter(|e| home(e.menu).eq_ignore_ascii_case(name)).collect();
         let mut placed = vec![false; theirs.len()];
         let make_plugin_item = |e: &crate::plugin_host::contrib::MenubarEntry| {
             let mut item = Item::new([PLUGIN, e.key].concat(), e.title.clone()).enabled(e.enabled);
@@ -237,7 +244,7 @@ fn menu(s: &App) -> Menu {
             match row {
                 None => sub = sub.separator(),
                 Some((row_title, act, keys)) => {
-                    sub = sub.item(Item::new(id(m, r), hittab_i18n::I18N.text(*row_title)).keycaps(caps(*keys)).shortcut(label(*keys)).enabled(enabled(s, *act)));
+                    sub = sub.item(Item::new(id(m, r), hittab_i18n::I18N.text(words(s, *row_title, *act))).shortcut(label(*keys)).enabled(enabled(s, *act)));
                     let slug = act_slug(*act);
                     for (idx, entry) in theirs.iter().enumerate() {
                         if !placed[idx]
@@ -266,7 +273,7 @@ fn menu(s: &App) -> Menu {
         }
         (m, title, sub)
     });
-    menus.fold(Menu::new(hittab_i18n::t!("desktop.menu.app")).standard(W).remembers_focus().group(hittab_i18n::t!("desktop.menu.app")), |menu, (m, title, sub)| {
+    menus.fold(Menu::new(hittab_i18n::t!("desktop.menu.app")).standard(W).remembers_focus(), |menu, (m, title, sub)| {
         menu.submenu(format!("app-menu-{m}"), title, sub)
     })
 }
@@ -275,6 +282,8 @@ fn act_slug(act: Act) -> &'static str {
     match act {
         Act::NewSession => "new-session",
         Act::Settings => "settings",
+        Act::OpenFolder => "open-folder",
+        Act::Clone => "clone",
         Act::NewWindow => "new-window",
         Act::CloseTab => "close-tab",
         Act::CloseWindow => "close-window",
@@ -299,8 +308,6 @@ fn act_slug(act: Act) -> &'static str {
         Act::Forward => "forward",
         Act::PreviousSession => "previous-session",
         Act::NextSession => "next-session",
-        Act::Minimize => "minimize",
-        Act::Maximize => "maximize",
         Act::ExportLogs => "export-logs",
         Act::InstallCli => "install-cli",
         Act::CheckForUpdates => "check-for-updates",
@@ -325,15 +332,6 @@ fn label(keys: Keys) -> String {
         Keys::Command(bind) => bind.label(),
         Keys::Plugin(bind) => bind.label(),
         Keys::Fixed(keys) => keys.to_owned(),
-    }
-}
-
-fn caps(keys: Keys) -> Vec<String> {
-    match keys {
-        Keys::None => Vec::new(),
-        Keys::Command(bind) => bind.keycaps(),
-        Keys::Plugin(bind) => bind.keycaps(),
-        Keys::Fixed(keys) => hittab_ui::keycap::split_label(keys),
     }
 }
 
@@ -378,6 +376,8 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
             tx.instant();
             s.open_settings();
         }
+        Act::Clone => crate::clone_project::open(s, tx),
+        Act::OpenFolder => crate::shell::view::home::projects::add_project(s, tx),
         Act::NewWindow => {
             // A hidden last window came back instead.
             if !revealed {
@@ -426,8 +426,6 @@ pub(crate) fn run(s: &mut App, act: Act, tx: &mut Tx) {
         }
         Act::PreviousSession => s.select_adjacent(-1, tx),
         Act::NextSession => s.select_adjacent(1, tx),
-        Act::Minimize => tx.minimize(),
-        Act::Maximize => tx.toggle_maximized(),
         Act::ExportLogs => s.export_logs(),
         Act::InstallCli => s.install_cli(),
         // Its words never change, so it only ever checks: a ready update answers with Update
@@ -457,3 +455,18 @@ fn edit_key(key: EditKey) -> KeyEvent {
     };
     KeyEvent { key, mods }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+fn scene(s: &mut App, submenu: usize) {
+    crate::scenes::open_settled(s);
+    let tx = &mut Tx::default();
+    open_menu(s, tx);
+    popup::open_submenu(s, submenu, tx);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
+    ("app-menu-file", |s| scene(s, 0)),
+    ("app-menu-view", |s| scene(s, 2)),
+    ("app-menu-help", |s| scene(s, 3)),
+]);

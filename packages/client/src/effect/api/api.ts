@@ -2116,6 +2116,16 @@ export interface ProjectApi<E = never> {
   readonly update: ProjectUpdateOperation<E>
 }
 
+export type ExperimentalProjectCloneInput = { readonly remote: string }
+export type ExperimentalProjectCloneOutput = { readonly directory: string }
+export type ExperimentalProjectCloneOperation<E = never> = (
+  input: ExperimentalProjectCloneInput,
+) => Effect.Effect<ExperimentalProjectCloneOutput, E>
+
+export interface ExperimentalProjectApi<E = never> {
+  readonly clone: ExperimentalProjectCloneOperation<E>
+}
+
 export type FormListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 export type FormListOutput = { readonly location: Location.PublicRef; readonly data: ReadonlyArray<Form.Info> }
 export type FormListOperation<E = never> = (input?: FormListInput) => Effect.Effect<FormListOutput, E>
@@ -3873,6 +3883,7 @@ export interface AppApi<E = never> {
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
+    readonly project: ExperimentalProjectApi<E>
     readonly permission: ExperimentalPermissionApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly vcs: ExperimentalVcsApi<E>

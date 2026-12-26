@@ -6,6 +6,7 @@ pub mod model_prefs;
 pub mod publish;
 pub mod pulls;
 pub mod run;
+pub mod clone_project;
 pub mod secrets;
 pub mod settings;
 pub mod setup;

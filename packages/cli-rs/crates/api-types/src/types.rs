@@ -8487,6 +8487,17 @@ pub struct ProjectUpdateInput {
 /// Output of `Client::project_update`.
 pub type ProjectUpdateOutput = Project;
 
+/// Input of `Client::experimental_project_clone`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalProjectCloneInput {
+    pub remote: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalProjectCloneOutput {
+    pub directory: String,
+}
+
 /// Input of `Client::form_list`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FormListInput {

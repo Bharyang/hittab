@@ -1,5 +1,5 @@
 //! The chat header's one menu for what opens beside the chat: Changes, Files, Terminal, Browser and
-//! what other plugins offer, the chat's details, then Run, Commit and pull requests. The panel in view is checked,
+//! what other plugins offer, the chat's details, then Run, Commit and pull requests, and the other projects it can move to. The panel in view is checked,
 //! and picking it again closes it.
 
 use hittab_i18n::t;
@@ -36,7 +36,7 @@ fn name(plugin: &str) -> Option<&'static str> {
 }
 
 /// The pane that has one of `plugin`'s tabs in view.
-fn pane_of(s: &App, plugin: &str) -> Option<SessionPane> {
+pub(super) fn pane_of(s: &App, plugin: &str) -> Option<SessionPane> {
     [(SessionPane::Side, s.side_open()), (SessionPane::Split, s.side_open()), (SessionPane::Bottom, s.bottom_open())]
         .into_iter()
         .find(|(pane, open)| *open && s.pane_shown_tab(*pane).is_some_and(|key| key.split(':').next() == Some(plugin)))
@@ -72,6 +72,9 @@ fn menu(s: &App) -> Menu {
             .item(Item::new(PULLS, t!("rune.pulls.title")).icon(&crate::pulls::ICON))
             .item(Item::new(SECRETS, t!("rune.secrets.title")).icon(&crate::secrets::ICON));
     }
+    if let Some(projects) = crate::session::menu::move_project::submenu(s) {
+        menu = menu.separator().submenu_icon("move", t!("rune.move.title"), &ic::FOLDER, projects);
+    }
     menu
 }
 
@@ -85,6 +88,7 @@ fn open(s: &mut App, tx: &mut Tx) {
         Some(PUBLISH) => crate::publish::open(s, tx),
         Some(PULLS) => crate::pulls::open(s, tx),
         Some(SECRETS) => crate::secrets::open(s, tx),
+        Some(entry) if crate::session::menu::move_project::pick(s, entry, tx) => {}
         Some(entry) => pick(s, entry, tx),
         None => {}
     });

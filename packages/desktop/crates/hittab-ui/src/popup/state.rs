@@ -425,6 +425,11 @@ pub(super) fn choose_at<S: PopupHost + 'static>(s: &mut S, level: usize, m: usiz
     ops::choose_at(s, level, m, tx);
 }
 
+/// Opens the root's row `n`'s submenu as a press on it does, for the app's scenes.
+pub fn open_submenu<S: PopupHost + 'static>(s: &mut S, n: usize, tx: &mut Tx) {
+    ops::open_sub_at(s, 0, n, false, tx);
+}
+
 /// Opens the root's row `n`'s submenu, lighting its first row when the keys opened it.
 pub(super) fn open_sub<S: PopupHost + 'static>(s: &mut S, n: usize, keys: bool, tx: &mut Tx) {
     ops::open_sub_at(s, 0, n, keys, tx);

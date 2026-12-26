@@ -649,6 +649,7 @@ impl Feature<App> for ProjectsFeature {
                 |s, tx| s.open_project_dialog(tx),
             ),
         );
+        builder.add_command(CommandEntry::<App>::from_key("clone-project", hittab_i18n::key!("rune.clone.title"), crate::commands::order::CLONE_PROJECT, crate::clone_project::open));
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "project.copyID",

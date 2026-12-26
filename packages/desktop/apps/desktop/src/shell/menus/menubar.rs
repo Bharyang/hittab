@@ -243,6 +243,8 @@ fn resolve_native_after(
         ("app", "export-logs") => "App/ExportLogs",
         ("file", "new-session") => "File/NewSession",
         ("file", "new-window") => "File/NewWindow",
+        ("file", "open-folder") => "File/OpenFolder",
+        ("file", "clone") => "File/Clone",
         ("file", "close-tab") => "File/CloseTab",
         ("file", "close-window") => "File/CloseWindow",
         ("file", "close-all") => "File/CloseAll",
@@ -293,6 +295,9 @@ fn file() -> Vec<MenuItem<App>> {
     vec![
         keyed_as(act_item(m, "File/NewSession", t!("desktop.menu.newSession"), Act::NewSession), Bind::TabNew, "mod+n").keys_first(),
         fixed(act_item(m, "File/NewWindow", t!("desktop.menu.newWindow"), Act::NewWindow), "mod+shift+n"),
+        MenuItem::separator().menu("File"),
+        act_item(m, "File/OpenFolder", t!("rune.menu.file.openFolder"), Act::OpenFolder),
+        act_item(m, "File/Clone", t!("rune.menu.file.clone"), Act::Clone),
         MenuItem::separator().menu("File"),
         keyed(act_item(m, "File/CloseTab", t!("command.tab.close"), Act::CloseTab), Bind::TabClose).keys_first(),
         fixed(act_item(m, "File/CloseWindow", t!("desktop.menu.closeWindow"), Act::CloseWindow), "mod+shift+w"),

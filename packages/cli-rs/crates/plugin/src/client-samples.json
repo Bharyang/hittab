@@ -103,6 +103,7 @@
 "credential.remove":{"credentialID":"s0"},
 "project.list":{"archived":true},
 "project.update":{"projectID":"s0","canonical":"s0","name":"s0","icon":{"url":"s1","override":"s1","color":"s1"},"commands":{"start":"s1"}},
+"experimental.project.clone":{"remote":"s0"},
 "form.list":{"location":{"directory":"s3"}},
 "permission.request.list":{"location":{"directory":"s3"}},
 "permission.saved.list":{"projectID":"s1"},

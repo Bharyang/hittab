@@ -7,4 +7,4 @@ pub use hittab_api_types::types;
 pub use types::*;
 
 /// Endpoints in the generated client.
-pub const ENDPOINTS: usize = 231;
+pub const ENDPOINTS: usize = 232;

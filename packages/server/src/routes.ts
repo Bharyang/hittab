@@ -18,6 +18,7 @@ import { BrowserTunnelGateway } from "@hittab/core/experimental/browser-tunnel"
 import { PtyTicket } from "@hittab/core/pty/ticket"
 import { PersistentPty } from "@hittab/core/persistent-pty"
 import { Project } from "@hittab/core/project"
+import { ProjectClone } from "@hittab/core/project/clone"
 import { BlobStore } from "@hittab/core/blob-store"
 import { VideoGeneration } from "@hittab/core/video-generation"
 import { Worktree } from "@hittab/core/worktree"
@@ -99,6 +100,7 @@ const applicationServiceNodes = [
   Job.node,
   Project.node,
   Project.sweepNode,
+  ProjectClone.node,
   Worktree.node,
   Session.node,
   Instance.node,

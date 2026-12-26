@@ -173,7 +173,7 @@ fn with_default_edit_shortcuts(popup: &PopupMenu) -> PopupMenu {
 #[allow(unused_imports)]
 pub use hittab_ui::popup::{
     Align, Item, Menu, MenuButton, NATIVE, PRESS_ON_DOWN, PopupAnchor, PopupItem, PopupMenu, Side,
-    dismiss, key, menu_button, open, open_drawn, open_searchable, open_with_field, poll, view,
+    dismiss, key, menu_button, open, open_drawn, open_searchable, open_submenu, open_with_field, poll, view,
 };
 
 /// `menu` as a drawn surface, row `active` lit (specialized to [`App`] for storybook previews).

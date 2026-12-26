@@ -11,6 +11,7 @@
 #![deny(unsafe_code)]
 
 mod delete_tabs;
+pub(crate) mod move_project;
 mod split;
 
 pub(crate) use delete_tabs::{DeletedEntry, DeletedTab, tabs_with_pending_deletes};
