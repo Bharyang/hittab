@@ -576,6 +576,8 @@ export type UsageLimitsBilling = {
   url: string
 }
 
+export type UsageLimitsTeam = { company: string; shared: boolean; waiting: boolean; url: string }
+
 export type UsageLimitsPurchase = { status: "paid" | "pending" | "card" | "declined"; message?: string }
 
 export type UsageLimitsWelcome = {
@@ -3325,6 +3327,7 @@ export type UsageLimitsInfo = {
   workspace: { id: string; name?: string; usageURL: string }
   go?: UsageLimitsGo
   billing?: UsageLimitsBilling
+  team?: UsageLimitsTeam
   budgets: Array<UsageLimitsBudget>
 }
 

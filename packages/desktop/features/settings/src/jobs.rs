@@ -267,7 +267,7 @@ pub enum SettingsReply {
     GoUsageLoaded {
         key: ServerKey,
         generation: u64,
-        go: Option<hittab_ui::go_meter::GoUsage>,
+        loaded: Option<crate::pages::go_usage::Loaded>,
     },
     AgentModelsLoaded {
         key: ServerKey,
@@ -509,12 +509,8 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
         }
         SettingsRequest::LoadGoUsage { key, active_dir, generation } => {
             let path = format!("/api/experimental/usage/limits{}", location_query(active_dir.as_deref()));
-            let go = srv
-                .get_json_with(&path, hittab_ui::go_meter::parse_go_usage_bytes)
-                .await
-                .ok()
-                .flatten();
-            SettingsReply::GoUsageLoaded { key, generation, go }
+            let loaded = srv.get_json_with(&path, crate::pages::go_usage::parse).await.ok();
+            SettingsReply::GoUsageLoaded { key, generation, loaded }
         }
         SettingsRequest::LoadAgentModels { key } => {
             let snapshot = srv.get_json_with("/api/config", parse_global_agent_models_bytes).await.ok().flatten();
@@ -741,9 +737,9 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
                 }
             }
         }
-        SettingsReply::GoUsageLoaded { key, generation, go } => {
+        SettingsReply::GoUsageLoaded { key, generation, loaded } => {
             tx.instant();
-            crate::pages::go_usage::apply_loaded(host, key, generation, go);
+            crate::pages::go_usage::apply_loaded(host, key, generation, loaded);
         }
         SettingsReply::AgentModelsLoaded { key, snapshot } => {
             if let Some(snapshot) = snapshot {

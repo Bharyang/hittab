@@ -62,6 +62,18 @@ export const Budget = Schema.Struct({
   resetsAt: Instant,
 }).annotate({ identifier: "UsageLimits.Budget" })
 
+/** A company whose admins can read this member's chats, as the member agreed. */
+export interface Team extends Schema.Schema.Type<typeof Team> {}
+export const Team = Schema.Struct({
+  company: Schema.String,
+  /** Teammates can read them too. */
+  shared: Schema.Boolean,
+  /** The member still has to read about it before the company's AI works. */
+  waiting: Schema.Boolean,
+  /** Where the member sees what others see. */
+  url: Schema.String,
+}).annotate({ identifier: "UsageLimits.Team" })
+
 /** What the workspace can buy to keep going, charged to its saved card. */
 export interface Billing extends Schema.Schema.Type<typeof Billing> {}
 export const Billing = Schema.Struct({
@@ -156,5 +168,6 @@ export const Info = Schema.Struct({
   }),
   go: Go.pipe(optional),
   billing: Billing.pipe(optional),
+  team: Team.pipe(optional),
   budgets: Schema.Array(Budget),
 }).annotate({ identifier: "UsageLimits.Info" })

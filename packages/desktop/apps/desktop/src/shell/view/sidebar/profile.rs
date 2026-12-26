@@ -26,9 +26,10 @@ pub(super) fn row_view(s: &App, p: &Pal) -> El {
     // Nothing is claimed until the sign-ins are read.
     let signed_in = account.is_some();
     let (name, state) = match account {
-        Some(email) => (email, Some(t!("rune.profile.account"))),
+        // Someone whose company reads their chats is never left to forget it.
+        Some(email) => (email, Some(usage_ring::team(s).map_or_else(|| t!("rune.profile.account").to_owned(), |team| t!("rune.profile.team", company = team.company)))),
         None if crate::account::signed_out(s) => (t!("rune.profile.signedOut").to_owned(), None),
-        None if crate::launch::offline(s) => ("HitTab".to_owned(), Some(t!("rune.profile.offline"))),
+        None if crate::launch::offline(s) => ("HitTab".to_owned(), Some(t!("rune.profile.offline").to_owned())),
         None => ("HitTab".to_owned(), None),
     };
     let initial: String = name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
@@ -133,7 +134,7 @@ fn menu(s: &App) -> Menu {
         .above()
         .gap(6.0)
         .min_width(216.0)
-        .rows_before_scroll(12.0)
+        .rows_before_scroll(13.0)
         .item(Item::new("settings", t!("sidebar.settings")).icon(&ic::SETTINGS_GEAR).keycaps(crate::keymap::Bind::Settings.keycaps()))
         .submenu_icon("appearance", t!("settings.general.section.appearance"), Page::Appearance.icon(), schemes)
         .item(Item::new("language", t!("settings.general.row.language.title")).icon(Page::General.icon()))
@@ -141,6 +142,7 @@ fn menu(s: &App) -> Menu {
         .item(Item::new("usage", t!("command.usage.view")).icon(Page::Models.icon()))
         .separator()
         .item(account.icon(&ic::GLOBE))
+        .items(usage_ring::team(s).map(|team| Item::new("team", t!("rune.profile.team.see", company = team.company)).icon(&ic::OUTLINE_EYE)))
         .item(Item::new("setup", t!("rune.setup.title")).icon(&ic::CIRCLE_CHECK))
         .item(Item::new("connect", t!("command.provider.connect")).icon(Page::Providers.icon()))
         .item(Item::new("founders", t!("rune.founders.title")).icon(Page::Founders.icon()))
@@ -166,6 +168,11 @@ fn pick(s: &mut App, id: &str, tx: &mut Tx) {
             crate::plugin_host::run_command(s, "usage.view", tx);
         }
         "account" => crate::account::open(s, tx),
+        "team" => {
+            if let Some(url) = usage_ring::team(s).map(|team| team.url.to_string()) {
+                crate::open_in::open_external(tx, &url);
+            }
+        }
         "setup" => crate::setup::open(s, tx),
         "founders" => s.open_settings_page(Page::Founders, tx),
         "connect" => s.open_connect(None, false, tx),

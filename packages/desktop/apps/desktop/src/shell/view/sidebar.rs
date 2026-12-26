@@ -341,7 +341,7 @@ pub(super) fn region_inputs(s: &App, p: &Pal) -> impl std::hash::Hash {
             matches!(rune::Tracked::untracked(&s.route), Route::Home) && *rune::Tracked::untracked(&s.gestures.home_open),
         ),
         // The profile names the signed-in account, and is lit while its menu is up.
-        ((s.catalogs_stamp(), usage_ring::stamp(s), update_button::stamp(s)), s.popup.open_at(profile::ANCHOR), s.settings_rail_docked().then(|| {
+        ((s.catalogs_stamp(), usage_ring::stamp(s), usage_ring::team(s).cloned(), update_button::stamp(s)), s.popup.open_at(profile::ANCHOR), s.settings_rail_docked().then(|| {
             (
                 crate::plugin_host::ui::view::settings_surfaces_version(s),
                 s.kernel.slots.version(&crate::settings::SETTINGS_SPLIT),

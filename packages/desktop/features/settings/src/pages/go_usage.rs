@@ -14,10 +14,37 @@ use crate::jobs::{SettingsJob, SettingsRequest};
 pub const OVERLAY_ID: &str = "dialog.settings.go_usage";
 const TRIGGER_KEY: &str = "settings-go-usage-trigger";
 
+/// A company that can read the chats its AI is used for, as the person agreed when they joined.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Team {
+    pub company: Box<str>,
+    /// Where they see what the company sees.
+    pub url: Box<str>,
+}
+
+/// One answer of `GET /api/experimental/usage/limits`.
+#[derive(Clone, Debug, Default)]
+pub struct Loaded {
+    pub go: Option<GoUsage>,
+    pub team: Option<Team>,
+}
+
+pub(crate) fn parse(bytes: &[u8]) -> Result<Loaded, String> {
+    let go = go_meter::parse_go_usage_bytes(bytes)?;
+    // A team that can't be read hides the reminder, never the allowance.
+    let answer: serde_json::Value = hittab_kit::json::from_slice(bytes).unwrap_or_default();
+    let team = answer.get("data").unwrap_or(&answer).get("team").and_then(|team| {
+        let words = |name: &str| team.get(name)?.as_str().map(Box::from);
+        Some(Team { company: words("company")?, url: words("url")? })
+    });
+    Ok(Loaded { go, team })
+}
+
 /// Per-server cached Go usage allowance and popover state for Settings -> Providers.
 #[derive(Default)]
 pub struct State {
     pub by_server: HashMap<ServerKey, GoUsage>,
+    pub teams: HashMap<ServerKey, Team>,
     /// Monotonic per-server generation so stale in-flight replies from a prior account or
     /// sign-out are discarded (`hittab#68413`).
     pub generation: HashMap<ServerKey, u64>,
@@ -63,6 +90,7 @@ pub fn invalidate(host: &mut dyn SettingsHost, server: &ServerKey) {
     {
         let st = &mut host.settings_pages_mut().go_usage;
         st.by_server.remove(server);
+        st.teams.remove(server);
         if let Some(g) = st.generation.get_mut(server) {
             *g = g.wrapping_add(1);
         }
@@ -76,15 +104,28 @@ pub fn invalidate(host: &mut dyn SettingsHost, server: &ServerKey) {
 }
 
 /// Applies a completed `LoadGoUsage` reply if its generation still matches the latest request.
-pub(crate) fn apply_loaded(host: &mut dyn SettingsHost, key: ServerKey, generation: u64, go: Option<GoUsage>) {
+pub(crate) fn apply_loaded(host: &mut dyn SettingsHost, key: ServerKey, generation: u64, loaded: Option<Loaded>) {
     let current = host.settings_pages().go_usage.generation.get(&key).copied().unwrap_or(0);
     if generation != current {
         return;
     }
+    // Without an answer the last known company stays: its reminder must not come and go with the connection.
+    let (go, team) = match loaded {
+        Some(Loaded { go, team }) => (go, team),
+        None => (None, host.settings_pages().go_usage.teams.get(&key).cloned()),
+    };
     let close_popover = go.is_none()
         && host.settings_pages().go_usage.open
         && host.settings_pages().server.key == key;
     let st = &mut host.settings_pages_mut().go_usage;
+    match team {
+        Some(team) => {
+            st.teams.insert(key.clone(), team);
+        }
+        None => {
+            st.teams.remove(&key);
+        }
+    }
     match go {
         Some(go) => {
             st.by_server.insert(key, go);

@@ -4594,6 +4594,7 @@ declare module "hittab:plugin" {
     }
     go?: UsageLimitsGo
     billing?: UsageLimitsBilling
+    team?: UsageLimitsTeam
     budgets: UsageLimitsBudget[]
   }
 
@@ -4606,6 +4607,13 @@ declare module "hittab:plugin" {
   export type UsageLimitsPurchase = {
     status: "paid" | "pending" | "card" | "declined"
     message?: string
+  }
+
+  export type UsageLimitsTeam = {
+    company: string
+    shared: boolean
+    waiting: boolean
+    url: string
   }
 
   export type UsageLimitsWelcome = {

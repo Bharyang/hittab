@@ -21,6 +21,12 @@ fn allowance(s: &App) -> Option<GoUsage> {
     pages.go_usage.by_server.get(&pages.server.key).copied()
 }
 
+/// The company that can read this person's chats, as they agreed.
+pub(super) fn team(s: &App) -> Option<&crate::settings::pages::go_usage::Team> {
+    let pages = s.kernel.slots.get(&crate::settings::SETTINGS_PAGES);
+    pages.go_usage.teams.get(&pages.server.key).filter(|_| profile::account(s).is_some())
+}
+
 /// Reads the allowance once an account is known to be signed in.
 pub(crate) fn load(s: &mut App) {
     if profile::account(s).is_some() {
@@ -133,5 +139,12 @@ mod scenes {
         ("usage-ring-low", |s| { signed_in(s, 90.0); open_menu(s, &mut Tx::default()); }),
         ("usage-ring-signed-out", |s| { crate::scenes::open_scene(s); s.finish_stream(); open_menu(s, &mut Tx::default()); }),
         ("profile-menu", |s| { signed_in(s, 40.0); profile::open_menu(s, &mut Tx::default()); }),
+        ("profile-team", |s| {
+            signed_in(s, 40.0);
+            let pages = s.kernel.slots.get_mut(&crate::settings::SETTINGS_PAGES);
+            let key = pages.server.key.clone();
+            pages.go_usage.teams.insert(key, crate::settings::pages::go_usage::Team { company: "Maple Bakery".into(), url: "https://hittab.com/console".into() });
+            profile::open_menu(s, &mut Tx::default());
+        }),
     ]);
 }

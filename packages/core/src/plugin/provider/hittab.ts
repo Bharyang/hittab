@@ -27,11 +27,13 @@ import { IntegrationConnection } from "../../integration/connection.js"
 import { OauthLoopback } from "../../oauth/loopback.js"
 import { Provider } from "../../provider.js"
 import { AbsolutePath } from "../../schema.js"
+import { Secret } from "../../secret.js"
 import { SharedCache } from "../../shared-cache.js"
 import { Skill } from "../../skill.js"
 import { SkillDiscovery } from "../../skill/discovery.js"
 import { WebSearch } from "../../websearch.js"
 import { HittabArtifacts } from "./hittab-artifacts.js"
+import { HittabTeam } from "./hittab-team.js"
 import { HittabWatches } from "./hittab-watches.js"
 import { ProviderRefresh } from "./refresh.js"
 
@@ -143,7 +145,12 @@ function oauth(http: HttpClient.HttpClient) {
           return { mode: "auto" as const, url: server, instructions: "", callback: Effect.succeed(signedIn) }
         }
         if (typeof answer.trial === "string") {
-          const { key } = yield* post(http, `${server}/auth/trial`, { client_id: clientID, device: answer.trial }, Trial)
+          const { key } = yield* post(
+            http,
+            `${server}/auth/trial`,
+            { client_id: clientID, device: answer.trial },
+            Trial,
+          )
           return {
             mode: "auto" as const,
             url: server,
@@ -266,6 +273,7 @@ export const HittabPlugin = define<
   | Flag.Service
   | InstructionDiscovery.Service
   | ProviderRefresh.Service
+  | Secret.Service
   | SharedCache.Service
   | Skill.Service
   | Scope.Scope
@@ -307,6 +315,7 @@ export const HittabPlugin = define<
     let describers: typeof explainers = []
     const watches = yield* HittabWatches.make(ctx, http)
     const artifacts = yield* HittabArtifacts.make(ctx, http)
+    const team = yield* HittabTeam.make(ctx, http)
 
     // Every project signed in to the same workspace shares one fetch, reused while it is younger than `maxAge`.
     const load = Effect.fn("HittabPlugin.load")(function* (maxAge: Duration.Input = pollInterval, force = false) {
@@ -421,6 +430,25 @@ export const HittabPlugin = define<
       const result = yield* integrate(document)
       const allowed = result._tag === "Applied"
       yield* syncInstructionsAndSkills(next, allowed)
+      const connection = next.connection
+      const since = next.remote?.teamSince
+      team.sync(
+        connection?.type === "credential" && since !== undefined
+          ? {
+              credentialID: connection.id,
+              since,
+              credential: ctx.integration.connection
+                .resolve(connection)
+                .pipe(
+                  Effect.flatMap((credential) =>
+                    credential && credential.type !== "external"
+                      ? Effect.succeed(credential)
+                      : Effect.fail(new Error("HitTab Console is not connected")),
+                  ),
+                ),
+            }
+          : undefined,
+      )
       const watching = allowed && next.remote?.watches === true && (yield* flags.enabled("console_watches"))
       yield* syncWatches(watching ? next.connection : undefined)
       yield* artifacts.sync(allowed && next.remote?.artifacts === true ? next.connection : undefined, watching)
@@ -743,8 +771,15 @@ function fetchConfig(http: HttpClient.HttpClient, value: Credential.Key | Creden
         const watches = response.headers[HittabWatches.header] !== undefined
         const lists = response.headers[listsHeader] !== undefined
         const artifacts = response.headers[HittabArtifacts.header] !== undefined
+        const agreed = Number(response.headers[HittabTeam.header])
         const body = yield* HttpClientResponse.filterStatusOk(response).pipe(Effect.flatMap((ok) => ok.json))
-        return { ...(yield* Schema.decodeUnknownEffect(ConfigIntegration.Remote)(body)), watches, lists, artifacts }
+        return {
+          ...(yield* Schema.decodeUnknownEffect(ConfigIntegration.Remote)(body)),
+          watches,
+          lists,
+          artifacts,
+          teamSince: Number.isFinite(agreed) && agreed > 0 ? agreed : undefined,
+        }
       }),
     ),
     Effect.scoped,

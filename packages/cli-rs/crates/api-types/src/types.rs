@@ -14342,6 +14342,14 @@ pub struct UsageLimitsBilling {
     pub url: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UsageLimitsTeam {
+    pub company: String,
+    pub shared: bool,
+    pub waiting: bool,
+    pub url: String,
+}
+
 literal_enum! {
 UsageLimitsBudgetScope {
     Each => "each",
@@ -14406,6 +14414,8 @@ pub struct UsageLimitsInfo {
     pub go: Option<UsageLimitsGo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub billing: Option<UsageLimitsBilling>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<UsageLimitsTeam>,
     pub budgets: Vec<UsageLimitsBudget>,
 }
 

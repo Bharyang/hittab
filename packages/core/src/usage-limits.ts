@@ -82,13 +82,14 @@ export const layer = Layer.effect(
       const account = yield* signedIn()
       if (!account) return undefined
       const { credential, workspaceID, server } = account
-      const [budgets, go, billing] = yield* Effect.all(
+      const [budgets, go, billing, team] = yield* Effect.all(
         [
           readBudgets(http, server, credential),
           readGo(http, server, credential, workspaceID),
           readBilling(http, server, credential, workspaceID),
+          readTeam(http, server, credential),
         ],
-        { concurrency: 3 },
+        { concurrency: 4 },
       ).pipe(
         Effect.timeoutOrElse({
           duration: Duration.seconds(15),
@@ -104,6 +105,7 @@ export const layer = Layer.effect(
         },
         ...(go === undefined ? {} : { go }),
         ...(billing === undefined ? {} : { billing }),
+        ...(team === undefined ? {} : { team }),
         budgets,
       }
     })
@@ -301,6 +303,28 @@ function readBilling(
     Effect.timeout(Duration.seconds(10)),
     Effect.option,
     Effect.map((billing) => Option.getOrUndefined(billing) ?? undefined),
+  )
+}
+
+const ConsoleTeam = Schema.Struct({
+  watched: Schema.Boolean,
+  waiting: Schema.Boolean,
+  shared: Schema.Boolean,
+  company: Schema.String,
+  page: Schema.String,
+})
+
+/** Whether a company can read this member's chats. An older Console has no such page, and nothing it could read. */
+function readTeam(http: HttpClient.HttpClient, server: string, credential: Credential.Key | Credential.OAuth) {
+  return ConsoleAccess.request(http, { url: `${server}/api/watch`, headers: ConsoleAccess.headers(credential) }).pipe(
+    Effect.flatMap(HttpClientResponse.filterStatusOk),
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(ConsoleTeam)),
+    Effect.map((team) =>
+      team.watched ? { company: team.company, shared: team.shared, waiting: team.waiting, url: team.page } : undefined,
+    ),
+    Effect.scoped,
+    Effect.timeout(Duration.seconds(10)),
+    Effect.orElseSucceed(() => undefined),
   )
 }
 

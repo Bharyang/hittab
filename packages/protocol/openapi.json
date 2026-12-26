@@ -34729,6 +34729,9 @@
           "billing": {
             "$ref": "#/components/schemas/UsageLimits.Billing"
           },
+          "team": {
+            "$ref": "#/components/schemas/UsageLimits.Team"
+          },
           "budgets": {
             "type": "array",
             "items": {
@@ -34811,6 +34814,25 @@
           }
         },
         "required": ["cents", "name", "public"],
+        "additionalProperties": false
+      },
+      "UsageLimits.Team": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "waiting": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": ["company", "shared", "waiting", "url"],
         "additionalProperties": false
       },
       "UsageLimits.Welcome": {

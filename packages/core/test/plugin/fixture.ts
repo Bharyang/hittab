@@ -42,6 +42,7 @@ import { PushSender } from "@hittab/core/push/sender"
 import { Session } from "@hittab/core/session"
 import { SessionInbox } from "@hittab/core/session/inbox"
 import { SessionRunnerModel } from "@hittab/core/session/runner/model"
+import { Secret } from "@hittab/core/secret"
 import { SharedCache } from "@hittab/core/shared-cache"
 import { InstructionEntry } from "@hittab/core/session/instruction-entry"
 import { PersistentPty } from "@hittab/core/persistent-pty"
@@ -161,6 +162,7 @@ export const makePluginTestLayer = (
       SessionInbox.node,
       Session.node,
       SessionRunnerModel.node,
+      Secret.node,
       SharedCache.node,
       InstructionEntry.node,
       PersistentPty.node,

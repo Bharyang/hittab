@@ -200,6 +200,11 @@ it.effect("reads the member's Go allowance and budgets from the Console they sig
         workspace: [["x-org-id", "wrk_anomaly"]],
       },
       {
+        url: "https://dev.hittab.com/console/api/watch",
+        authorization: "Bearer console-access",
+        workspace: [["x-org-id", "wrk_anomaly"]],
+      },
+      {
         url: "https://dev.hittab.com/zen/go/v1/usage",
         authorization: "Bearer console-access",
         workspace: [["x-hittab-org-id", "wrk_anomaly"]],

@@ -70,6 +70,7 @@ import { SessionSearch } from "../session/search.js"
 import { SessionSearchBuild } from "../session/search-build.js"
 import { SessionStore } from "../session/store.js"
 import { SubagentJob } from "../session/subagent-job.js"
+import { Secret } from "../secret.js"
 import { SharedCache } from "../shared-cache.js"
 import { Shell } from "../shell.js"
 import { ShellSelect } from "../shell/select.js"
@@ -203,6 +204,7 @@ const nodes = [
   SessionSearchBuild.node,
   SessionStore.node,
   SubagentJob.node,
+  Secret.node,
   SharedCache.node,
   Shell.node,
   ShellSelect.node,
