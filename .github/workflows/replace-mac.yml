@@ -1,0 +1,57 @@
+name: replace-mac
+
+# Swaps the Mac files of a published release for signed ones from a finished mac-release run, with the checksums and
+# the update list. Everything else on the release stays as it is.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+        type: string
+      mac_run:
+        description: "A mac-release run with signed turned on"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  replace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      RUN: ${{ inputs.mac_run }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Put the files together
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .conclusion)" = success ] || { echo "run $RUN did not succeed"; exit 1; }
+          built=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)
+          git fetch --quiet origin "$built" "refs/tags/v$VERSION:refs/tags/v$VERSION"
+          git diff --quiet "$built" "v$VERSION" -- packages || { echo "run $RUN built other code: $built"; exit 1; }
+          mkdir out raw
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir out
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          cp out/SHA256SUMS.txt before.txt
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --pattern 'image-*' --pattern 'update-*' --dir raw
+          find raw -type f -exec mv -f -t out {} +
+          cd out
+          awk '{print $2}' ../before.txt | sed 's/^\*//' | xargs sha256sum > SHA256SUMS.txt
+          bash ../.github/release/update-manifest.sh "$VERSION" . > ../hittab-update.json
+          mv ../hittab-update.json .
+          [ "$(jq '.release.targets | length' hittab-update.json)" = 12 ] || { echo "the update list is not complete"; exit 1; }
+          [ "$(ls | wc -l)" = 14 ] || { ls -la; exit 1; }
+          diff ../before.txt SHA256SUMS.txt || true
+          [ "$(diff ../before.txt SHA256SUMS.txt | grep -c '^>')" = 4 ] || { echo "other files changed too"; exit 1; }
+      - name: Swap them on the release
+        run: |
+          cd out
+          gh release upload "v$VERSION" HitTab-mac-{arm64,x64}.dmg hittab-update-mac-{arm64,x64}.tar.zst SHA256SUMS.txt hittab-update.json --repo "$GITHUB_REPOSITORY" --clobber
