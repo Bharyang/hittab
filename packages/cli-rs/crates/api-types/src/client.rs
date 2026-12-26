@@ -2358,6 +2358,26 @@ pub fn experimental_location_scratch() -> Call<ExperimentalLocationScratchOutput
     Call::new("POST", "/api/experimental/location/scratch".to_owned(), Reply::Json, 200, &[400, 401, 403, 404, 503])
 }
 
+/// `GET /api/experimental/telegram` (`telegram.get`)
+pub fn experimental_telegram_get() -> Call<ExperimentalTelegramGetOutput> {
+    Call::new("GET", "/api/experimental/telegram".to_owned(), Reply::Data, 200, &[400, 401])
+}
+
+/// `GET /api/experimental/telegram/changed` (`telegram.changed`)
+pub fn experimental_telegram_changed() -> Call<ExperimentalTelegramChangedOutput> {
+    Call::new("GET", "/api/experimental/telegram/changed".to_owned(), Reply::Data, 200, &[400, 401])
+}
+
+/// `POST /api/experimental/telegram/link` (`telegram.link`)
+pub fn experimental_telegram_link() -> Call<ExperimentalTelegramLinkOutput> {
+    Call::new("POST", "/api/experimental/telegram/link".to_owned(), Reply::Data, 200, &[400, 401, 503])
+}
+
+/// `DELETE /api/experimental/telegram` (`telegram.unlink`)
+pub fn experimental_telegram_unlink() -> Call<ExperimentalTelegramUnlinkOutput> {
+    Call::new("DELETE", "/api/experimental/telegram".to_owned(), Reply::Data, 200, &[400, 401])
+}
+
 /// `GET /api/shell` (`list`)
 pub fn shell_list(input: &ShellListInput) -> Call<ShellListOutput> {
     let mut call = Call::new("GET", "/api/shell".to_owned(), Reply::Json, 200, &[400, 401, 404]);
@@ -4075,6 +4095,10 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
         })()),
         "experimental.space.reset" => Some((|| Ok(experimental_space_reset().cast()))()),
         "experimental.location.scratch" => Some((|| Ok(experimental_location_scratch().cast()))()),
+        "experimental.telegram.get" => Some((|| Ok(experimental_telegram_get().cast()))()),
+        "experimental.telegram.changed" => Some((|| Ok(experimental_telegram_changed().cast()))()),
+        "experimental.telegram.link" => Some((|| Ok(experimental_telegram_link().cast()))()),
+        "experimental.telegram.unlink" => Some((|| Ok(experimental_telegram_unlink().cast()))()),
         "shell.list" => Some((|| Ok(shell_list(&ShellListInput { location: field(input, "location")? }).cast()))()),
         "shell.create" => Some((|| {
             Ok(shell_create(&ShellCreateInput {

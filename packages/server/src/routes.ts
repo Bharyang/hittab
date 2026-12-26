@@ -51,6 +51,7 @@ import { WellKnown } from "@hittab/core/wellknown"
 import { PushList } from "@hittab/core/push/list"
 import { PushSender } from "@hittab/core/push/sender"
 import { PushWatcher } from "@hittab/core/push/watcher"
+import { Telegram } from "@hittab/core/telegram"
 import { Workspace } from "@hittab/core/workspace"
 import { Environments } from "@hittab/core/environments"
 import { WorkspaceConnector } from "@hittab/core/environment/workspace-connector"
@@ -138,6 +139,7 @@ const applicationServiceNodes = [
   PushList.node,
   PushSender.node,
   PushWatcher.node,
+  Telegram.node,
 ] as const
 const applicationServices = LayerNode.group(applicationServiceNodes)
 

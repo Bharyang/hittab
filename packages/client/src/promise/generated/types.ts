@@ -511,6 +511,11 @@ export type SpaceCursor = string
 
 export type SpaceEpoch = string
 
+export type TelegramInfo =
+  | { status: "off" }
+  | { status: "waiting"; url: string; expires: number | "Infinity" | "-Infinity" | "NaN" }
+  | { status: "linked"; person: string; computer: string; problem?: string }
+
 export type ReferenceGitSource = { type: "git"; repository: string; branch?: string }
 
 export type VcsBranch = { current?: string; default?: string }
@@ -5909,6 +5914,14 @@ export type ExperimentalSpaceUnsubscribeOutput = void
 export type ExperimentalSpaceResetOutput = void
 
 export type ExperimentalLocationScratchOutput = LocationPublicRef
+
+export type ExperimentalTelegramGetOutput = { data: TelegramInfo }["data"]
+
+export type ExperimentalTelegramChangedOutput = { data: TelegramInfo }["data"]
+
+export type ExperimentalTelegramLinkOutput = { data: TelegramInfo }["data"]
+
+export type ExperimentalTelegramUnlinkOutput = { data: TelegramInfo }["data"]
 
 export type ShellListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 

@@ -13,6 +13,9 @@
 use crate::knobs::{STATUS_DWELL, STATUS_SETTLE, secs};
 use crate::run_state::LiveActivity;
 
+/// How often the note beside a lasting activity is written again, in seconds: its time moves on.
+const BEAT: f64 = 10.0;
+
 /// Explicit state machine for the active session's steady status line.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) enum Steady {
@@ -23,8 +26,10 @@ pub(crate) enum Steady {
         session: String,
         shown: LiveActivity,
         since: f64,
-        /// The current thought title, stamped with the label.
+        /// What the activity is about (a thought's title, a file, a command), stamped with the label.
         heading: Option<String>,
+        /// How many [`BEAT`]s it had lasted when last seen.
+        beat: u32,
     },
     /// Holding `shown` (since `since`) while `next` (steady since `first`) waits for settle and
     /// dwell to elapse.
@@ -89,13 +94,13 @@ fn same(a: LiveActivity, b: LiveActivity) -> bool {
 }
 
 #[inline]
-pub(crate) fn step(state: &mut Steady, event: Event<'_>, heading_for: impl FnOnce(LiveActivity) -> Option<String>) -> Effects {
+pub(crate) fn step(state: &mut Steady, event: Event<'_>, heading_for: impl FnOnce(LiveActivity, f64) -> Option<String>) -> Effects {
     let mut heading_for = Some(heading_for);
-    step_in(state, event, &mut |activity| heading_for.take().and_then(|f| f(activity)))
+    step_in(state, event, &mut |activity, lasted| heading_for.take().and_then(|f| f(activity, lasted)))
 }
 
 #[inline(never)]
-fn step_in(state: &mut Steady, event: Event<'_>, heading_for: &mut dyn FnMut(LiveActivity) -> Option<String>) -> Effects {
+fn step_in(state: &mut Steady, event: Event<'_>, heading_for: &mut dyn FnMut(LiveActivity, f64) -> Option<String>) -> Effects {
     let Event::Seen { active, now, timing, separate, thought_folded } = event;
     let Some((session, raw)) = active else {
         let changed = !matches!(state, Steady::Idle);
@@ -108,13 +113,13 @@ fn step_in(state: &mut Steady, event: Event<'_>, heading_for: &mut dyn FnMut(Liv
         Steady::Idle => false,
     };
     if !same_session {
-        *state = Steady::Showing { session: session.to_owned(), shown: raw, since: now, heading: heading_for(raw) };
+        *state = Steady::Showing { session: session.to_owned(), shown: raw, since: now, heading: heading_for(raw, 0.0), beat: 0 };
         return Effects { changed: true };
     }
 
     let prev = std::mem::take(state);
     let (session_owned, old_shown, since, old_heading, pending) = match prev {
-        Steady::Showing { session, shown, since, heading } => (session, shown, since, heading, None),
+        Steady::Showing { session, shown, since, heading, .. } => (session, shown, since, heading, None),
         Steady::Settling { session, shown, since, heading, next, first } => {
             (session, shown, since, heading, Some((next, first)))
         }
@@ -139,8 +144,9 @@ fn step_in(state: &mut Steady, event: Event<'_>, heading_for: &mut dyn FnMut(Liv
         }
     };
     // The label and its detail settle together. A thought may lose its title
-    // while held; other activities carry no heading.
-    let (heading, changed) = match heading_for(shown) {
+    // while held.
+    let beat = ((now - since) / BEAT).max(0.0) as u32;
+    let (heading, changed) = match heading_for(shown, f64::from(beat) * BEAT) {
         None if old_shown == shown && shown == LiveActivity::Thinking => (old_heading, false),
         next => {
             let changed = next != old_heading;
@@ -149,7 +155,7 @@ fn step_in(state: &mut Steady, event: Event<'_>, heading_for: &mut dyn FnMut(Liv
     };
     *state = match waiting {
         Some(first) => Steady::Settling { session: session_owned, shown, since, heading, next: raw, first },
-        None => Steady::Showing { session: session_owned, shown, since, heading },
+        None => Steady::Showing { session: session_owned, shown, since, heading, beat },
     };
     Effects { changed: changed || shown != old_shown }
 }
@@ -212,11 +218,13 @@ impl Steady {
         }
     }
 
-    /// When the activity waiting to show may, on the app clock.
+    /// When the line may change by itself, on the app clock: the activity waiting to show, or the
+    /// time beside the one shown.
     pub fn due(&self, timing: Timing) -> Option<f64> {
         match self {
             Steady::Settling { since, first, .. } => Some(due(*since, *first, timing)),
-            Steady::Idle | Steady::Showing { .. } => None,
+            Steady::Showing { since, beat, .. } => Some(since + f64::from(beat + 1) * BEAT),
+            Steady::Idle => None,
         }
     }
 }

@@ -366,6 +366,10 @@ import type {
   ExperimentalSpaceUnsubscribeOutput,
   ExperimentalSpaceResetOutput,
   ExperimentalLocationScratchOutput,
+  ExperimentalTelegramGetOutput,
+  ExperimentalTelegramChangedOutput,
+  ExperimentalTelegramLinkOutput,
+  ExperimentalTelegramUnlinkOutput,
   ShellListInput,
   ShellListOutput,
   ShellCreateInput,
@@ -2070,6 +2074,52 @@ export function make(options: ClientOptions) {
             },
             requestOptions,
           ),
+      },
+      telegram: {
+        get: (requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalTelegramGetOutput }>(
+            {
+              method: "GET",
+              path: `/api/experimental/telegram`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        changed: (requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalTelegramChangedOutput }>(
+            {
+              method: "GET",
+              path: `/api/experimental/telegram/changed`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        link: (requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalTelegramLinkOutput }>(
+            {
+              method: "POST",
+              path: `/api/experimental/telegram/link`,
+              successStatus: 200,
+              declaredStatuses: [400, 401, 503],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
+        unlink: (requestOptions?: RequestOptions) =>
+          request<{ readonly data: ExperimentalTelegramUnlinkOutput }>(
+            {
+              method: "DELETE",
+              path: `/api/experimental/telegram`,
+              successStatus: 200,
+              declaredStatuses: [400, 401],
+              empty: false,
+            },
+            requestOptions,
+          ).then((value) => value.data),
       },
       vcs: {
         publishState: (input?: ExperimentalVcsPublishStateInput, requestOptions?: RequestOptions) =>

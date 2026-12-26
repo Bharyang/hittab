@@ -111,9 +111,9 @@ pub fn preset_description(id: &str) -> &'static str {
 }
 
 impl Default for Detail {
-    /// Desktop's default, Compact.
+    /// Detailed: every command and edit shows as it happens, so people can follow the work.
     fn default() -> Self {
-        PRESETS[2].2
+        PRESETS[1].2
     }
 }
 

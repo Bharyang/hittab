@@ -14,5 +14,6 @@ Reply with exactly one line of JSON and nothing else, in one of these shapes:
 {"verdict":"blocked","reason":"<what the assistant needs from the user, or why the goal is impossible>"}
 ${paused}${wait}
 Rules:
+- The user may have edited the goal partway. Judge only the objective above. Work done before the edit counts if it still fits.
 - "done" only when the evidence shows the whole goal is met. When in doubt, answer "continue".
 ${pauseRule}- "blocked" only when the assistant cannot make progress without the user, such as a decision, credentials or a manual step, or when the goal cannot be achieved at all. Slow progress is not a blocker.

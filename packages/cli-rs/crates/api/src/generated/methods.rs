@@ -258,6 +258,34 @@ impl Client {
         json,
         ExperimentalLocationScratchOutput
     );
+    endpoint!(
+        " `GET /api/experimental/telegram` (`telegram.get`)",
+        experimental_telegram_get,
+        experimental_telegram_get_call,
+        data,
+        ExperimentalTelegramGetOutput
+    );
+    endpoint!(
+        " `GET /api/experimental/telegram/changed` (`telegram.changed`)",
+        experimental_telegram_changed,
+        experimental_telegram_changed_call,
+        data,
+        ExperimentalTelegramChangedOutput
+    );
+    endpoint!(
+        " `POST /api/experimental/telegram/link` (`telegram.link`)",
+        experimental_telegram_link,
+        experimental_telegram_link_call,
+        data,
+        ExperimentalTelegramLinkOutput
+    );
+    endpoint!(
+        " `DELETE /api/experimental/telegram` (`telegram.unlink`)",
+        experimental_telegram_unlink,
+        experimental_telegram_unlink_call,
+        data,
+        ExperimentalTelegramUnlinkOutput
+    );
     endpoint!(" `GET /api/shell` (`list`)", shell_list, shell_list_call, json, ShellListOutput, input: ShellListInput);
     endpoint!(" `POST /api/shell` (`create`)", shell_create, shell_create_call, json, ShellCreateOutput, input: ShellCreateInput);
     endpoint!(" `GET /api/shell/:id` (`get`)", shell_get, shell_get_call, json, ShellGetOutput, input: ShellGetInput);

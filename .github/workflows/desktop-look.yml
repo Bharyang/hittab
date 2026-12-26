@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       scenes:
-        description: "Scenes to photograph, separated by spaces"
+        description: "Scenes to photograph, separated by spaces. scene@8 photographs it after 8 seconds"
         default: settings settings-experimental
         type: string
 
@@ -43,9 +43,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/look"
           for scene in $SCENES; do
+            at=1.0; case "$scene" in *@*) at="${scene#*@}";; esac
             for theme in dark light; do
-              timeout 120 xvfb-run -a target/debug/hittab-desktop --fixture apps/desktop/assets/fixture.json --scene "$scene" \
-                --size 1280x1000 --scale 2 --theme "$theme" --at 1.0 --snap "$RUNNER_TEMP/look/$scene-$theme.png"
+              timeout 300 xvfb-run -a target/debug/hittab-desktop --fixture apps/desktop/assets/fixture.json --scene "${scene%@*}" \
+                --size 1280x1000 --scale 2 --theme "$theme" --at "$at" --snap "$RUNNER_TEMP/look/$scene-$theme.png"
             done
           done
       - if: ${{ !cancelled() }}

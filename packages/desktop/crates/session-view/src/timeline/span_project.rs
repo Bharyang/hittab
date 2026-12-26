@@ -8,7 +8,7 @@ use super::super::{
     RowContent, RowSpec, TurnDiffDetail, TurnTailDetail, delivery, echoes_user_shell_in,
     entries_for, interrupted, prompt_images_in, prompts_join, rhythm, turn_cache,
 };
-use super::{Inputs, MsgIx, Open, SpanBuilder, SpanOut, TurnBuild, run_at, run_key};
+use super::{Inputs, MsgIx, Open, SpanBuilder, SpanOut, TurnBuild, opens_run, run_at, run_key};
 use crate::compaction::Run;
 use crate::detail::{Placement, notice_placement};
 use crate::turns::{self, Entry};
@@ -60,6 +60,8 @@ pub(super) fn project_inner(
     // Only needed when `turn_diffs` is enabled and an `Idle` notice inside `range` can flush it.
     let track_run = turn_diffs && t.prev_idle_before(range.end).is_some_and(|i| i >= range.start);
     let mut run = if base && track_run { run_at(t, range.start, fork_at) } else { None };
+    // Whether a notice opened it.
+    let mut noticed = false;
     let mut open = Open {
         turn: messages
             .get(range.start)
@@ -94,6 +96,10 @@ pub(super) fn project_inner(
                 can_reply: matches!(m, Message::User { .. } | Message::Assistant(_)),
             };
             run = None;
+        }
+        if track_run && run.is_none() && opens_run(m) {
+            run = Some((m.id().to_owned(), Default::default()));
+            noticed = true;
         }
         match m {
             Message::Assistant(a) => {
@@ -291,7 +297,11 @@ pub(super) fn project_inner(
             }
             Message::User { id, .. } => {
                 if track_run {
-                    run.get_or_insert_with(|| (id.clone(), Default::default()));
+                    // A prompt opens the run before a notice does, unless the notice's work came first.
+                    if run.as_ref().is_none_or(|r| noticed && r.1.is_empty()) {
+                        run = Some((id.clone(), Default::default()));
+                    }
+                    noticed = false;
                 }
                 let mut end = delivery::end(
                     turn_build.prefix_range(),

@@ -41,6 +41,7 @@ import { PromptInput } from "@hittab/schema/prompt-input"
 import { Provider } from "@hittab/schema/provider"
 import { Pty } from "@hittab/schema/pty"
 import { Push } from "@hittab/schema/push"
+import { Telegram } from "@hittab/schema/telegram"
 import { PtyTicket } from "@hittab/schema/pty-ticket"
 import { Question } from "@hittab/schema/question"
 import { Reference } from "@hittab/schema/reference"
@@ -106,6 +107,7 @@ const effectTypeReferences = [
   ...namespaceTypes("Provider", "@hittab/schema/provider", Provider),
   ...namespaceTypes("Pty", "@hittab/schema/pty", Pty),
   ...namespaceTypes("Push", "@hittab/schema/push", Push),
+  ...namespaceTypes("Telegram", "@hittab/schema/telegram", Telegram),
   ...namespaceTypes("PtyTicket", "@hittab/schema/pty-ticket", PtyTicket),
   ...namespaceTypes("Question", "@hittab/schema/question", Question),
   ...namespaceTypes("Reference", "@hittab/schema/reference", Reference),

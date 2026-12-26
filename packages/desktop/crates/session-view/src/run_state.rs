@@ -35,6 +35,8 @@ pub enum LiveActivity {
     Thinking,
     /// The step's last call is a running shell command.
     WaitingShell,
+    /// The step's last call is another running tool, which the line names ([`Doing`]).
+    Doing(Doing),
     /// The step's last call is a running Code Mode script the run can move to the background.
     WaitingScript,
     /// The run waits on its foreground subagents: the step's last calls. A `background: true`
@@ -46,20 +48,64 @@ pub enum LiveActivity {
     Retrying,
 }
 
+/// What a running tool does, in the words of someone watching.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Doing {
+    Reading,
+    Looking,
+    Editing,
+    Writing,
+    SearchingWeb,
+    OpeningPage,
+    UsingSkill,
+    Planning,
+    UsingTool,
+}
+
+impl Doing {
+    fn of(tool: &str) -> Doing {
+        match crate::activity::rules::current_name(tool) {
+            "read" => Doing::Reading,
+            "list" | "glob" | "grep" | "codemode_search" => Doing::Looking,
+            "edit" | "patch" => Doing::Editing,
+            "write" => Doing::Writing,
+            "websearch" => Doing::SearchingWeb,
+            "webfetch" => Doing::OpeningPage,
+            "skill" => Doing::UsingSkill,
+            "todowrite" => Doing::Planning,
+            _ => Doing::UsingTool,
+        }
+    }
+    fn words(self) -> &'static str {
+        match self {
+            Doing::Reading => hittab_i18n::t!("rune.live.reading"),
+            Doing::Looking => hittab_i18n::t!("rune.live.looking"),
+            Doing::Editing => hittab_i18n::t!("rune.live.editing"),
+            Doing::Writing => hittab_i18n::t!("rune.live.writing"),
+            Doing::SearchingWeb => hittab_i18n::t!("rune.live.searchingWeb"),
+            Doing::OpeningPage => hittab_i18n::t!("rune.live.openingPage"),
+            Doing::UsingSkill => hittab_i18n::t!("rune.live.usingSkill"),
+            Doing::Planning => hittab_i18n::t!("rune.live.planning"),
+            Doing::UsingTool => hittab_i18n::t!("rune.live.usingTool"),
+        }
+    }
+}
+
 impl LiveActivity {
-    /// The status line's words (`timeline-next/status.ts`'s `timelineStatus`): Working unless
-    /// the turn thinks or waits on the user, on a shell command or on its subagents. A script and
-    /// a retry read as Working (the retry's countdown stands beside it, `tail::status_row`).
+    /// The status line's words: the step the run is on. What it works on stands beside them
+    /// ([`crate::working::live_note`]), and a retry's countdown does too (`tail::status_row`).
     pub fn words(self) -> &'static str {
         match self {
             LiveActivity::Preparing(words) => words,
             LiveActivity::Thinking => hittab_i18n::t!("ui.sessionTurn.status.thinking"),
             LiveActivity::WaitingUser(Waiting::Approval) => hittab_i18n::t!("session.timeline.status.waitingApproval"),
             LiveActivity::WaitingUser(Waiting::Answer) => hittab_i18n::t!("session.timeline.status.waitingAnswer"),
-            LiveActivity::WaitingShell => hittab_i18n::t!("session.timeline.status.waitingShell"),
+            LiveActivity::WaitingShell => hittab_i18n::t!("rune.live.command"),
+            LiveActivity::WaitingScript => hittab_i18n::t!("rune.live.script"),
+            LiveActivity::Doing(doing) => doing.words(),
             LiveActivity::WaitingSubagents { count: 1 } => hittab_i18n::t!("rune.session.status.waitingSubagent"),
             LiveActivity::WaitingSubagents { count: 2.. } => hittab_i18n::t!("rune.session.status.waitingSubagents"),
-            LiveActivity::Working | LiveActivity::WaitingScript | LiveActivity::WaitingSubagents { count: 0 } | LiveActivity::Retrying => {
+            LiveActivity::Working | LiveActivity::WaitingSubagents { count: 0 } | LiveActivity::Retrying => {
                 hittab_i18n::t!("session.timeline.status.working")
             }
         }
@@ -371,7 +417,8 @@ fn step_activity_in(
         Some((Call::Shell, _)) => LiveActivity::WaitingShell,
         Some((Call::Script, _)) => LiveActivity::WaitingScript,
         Some((Call::Subagent, count)) => LiveActivity::WaitingSubagents { count },
-        Some((Call::Other, _)) | None => LiveActivity::Working,
+        Some((Call::Other(doing), _)) => LiveActivity::Doing(doing),
+        None => LiveActivity::Working,
     }
 }
 
@@ -380,7 +427,7 @@ enum Call {
     Shell,
     Script,
     Subagent,
-    Other,
+    Other(Doing),
 }
 
 /// Matches `isWaitingShell` (`packages/session-ui/src/timeline-next/status.ts:10-16`, `hittab#67350`).
@@ -407,7 +454,44 @@ fn running(p: &Part) -> Option<Call> {
         "shell" => Call::Shell,
         "subagent" if sum.input.input_background == Some(true) => return None,
         "subagent" => Call::Subagent,
-        "execute" if sum.meta_background == Some(true) => Call::Script,
-        _ => Call::Other,
+        "execute" => match running_inner(t) {
+            Some(call) if sum.meta_background != Some(true) => Call::Other(Doing::of(&call.tool)),
+            _ => Call::Script,
+        },
+        name => Call::Other(Doing::of(name)),
     })
+}
+
+/// The call a script is making right now.
+fn running_inner(t: &hittab_kit::model::ToolPart) -> Option<&hittab_kit::model::CollapsedCallSummary> {
+    let calls = t.payload.summary().execute()?.collapsed.as_deref()?;
+    calls.iter().rev().find(|c| c.status == hittab_kit::model::CollapsedCallStatus::Running)
+}
+
+/// What the run's current step works on: the file, the search, or what the command is for. With
+/// several calls at once, how many more there are.
+pub(crate) fn step_target(t: &Transcript, revert: Option<&str>) -> Option<String> {
+    let (_, step) = current_step(t, revert)?;
+    let mut calls = step.parts.iter().rev().filter_map(|p| match p {
+        Part::Tool(t) if matches!(t.status, ToolStatus::Running | ToolStatus::Pending) => Some(t),
+        _ => None,
+    });
+    let last = calls.next()?;
+    let (name, input, target) = match running_inner(last) {
+        Some(call) => (&*call.tool, &call.input_summary, call.title()),
+        None => (&*last.name, &last.payload.summary().input, last.payload.summary().title(&last.name)),
+    };
+    let target = match crate::activity::rules::current_name(name) {
+        "read" | "write" | "edit" => hittab_kit::path::tail(&target, 1),
+        "websearch" | "codemode_search" => input.query().unwrap_or_default(),
+        "webfetch" => target.split("://").last().and_then(|rest| rest.split(['/', '?']).next()).unwrap_or_default(),
+        _ => &target,
+    };
+    let more = calls.count();
+    let target = target.trim();
+    match (target.is_empty(), more) {
+        (true, _) => None,
+        (false, 0) => Some(target.to_owned()),
+        (false, more) => Some(hittab_i18n::t!("rune.live.more", target = target, count = more)),
+    }
 }

@@ -1,0 +1,332 @@
+import { $ } from "bun"
+import fs from "node:fs/promises"
+import path from "node:path"
+import { expect } from "bun:test"
+import { makeGlobalNode } from "@hittab/util/effect/app-node"
+import { httpClient } from "@hittab/util/effect/app-node-platform"
+import { Effect, Fiber, Layer } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { tmpdirScoped } from "../../core/test/fixture/tmpdir"
+import { it } from "../../core/test/lib/effect"
+import { serveRoutes } from "./fixture/routes"
+
+type Json = Record<string, any>
+type Sent = { method: string; id: number; body: Json }
+
+/** HitTab's website with a phone behind it, and an AI that does what the last message says. */
+function outside() {
+  const sent: Sent[] = []
+  const asked: string[] = []
+  const queue: Json[] = []
+  let seq = 0
+  let linked = false
+  let gone = false
+  let release = () => {}
+  const relay: Record<string, (body: Json) => Promise<Response> | Response> = {
+    link: () => Response.json({ device: "tgd_test", url: "https://t.me/test_bot?start=abc", expires: Date.now() + 600_000 }),
+    unlink: () => ((gone = true), Response.json({})),
+    file: () => new Response("a note"),
+    async poll(body) {
+      for (let i = 0; i < 200; i++) {
+        if (gone) return Response.json({ status: "gone" }, { status: 410 })
+        while (queue[0] && queue[0].seq <= body.after) queue.shift()
+        if (queue.length > 0) break
+        if (linked && i > 5) break
+        await Bun.sleep(10)
+      }
+      return Response.json({ status: linked ? "linked" : "waiting", person: "Sam", wait: 0, updates: queue })
+    },
+    send(body) {
+      sent.push({ method: body.method, id: sent.length + 1, body: body.body })
+      if (body.method === "sendRichMessage" && body.body.rich_message.markdown.includes("unreadable"))
+        return Response.json({ ok: false, error_code: 400, description: "can't parse" })
+      return Response.json({ ok: true, message: sent.length })
+    },
+  }
+  const say = (delta: Json, finish: string | null = null) =>
+    `data: ${JSON.stringify({ id: "x", object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    idleTimeout: 60,
+    async fetch(request) {
+      const { pathname } = new URL(request.url)
+      const body = (await request.json().catch(() => ({}))) as Json
+      const route = relay[pathname.replace("/console/api/telegram/", "")]
+      if (route) return route(body)
+      if (!pathname.endsWith("/chat/completions")) return new Response("Not found", { status: 404 })
+      const last = body.messages.at(-1)
+      const text = typeof last.content === "string" ? last.content : (last.content ?? []).map((x: Json) => x.text ?? "").join("\n")
+      const call = (name: string, input: Json) =>
+        say({ role: "assistant", tool_calls: [{ index: 0, id: `call_${++seq}`, type: "function", function: { name, arguments: JSON.stringify(input) } }] }) +
+        say({}, "tool_calls")
+      if (body.tools?.length) asked.push(text)
+      if (body.tools?.length && text.includes("wait here")) await new Promise<void>((resolve) => (release = resolve))
+      const answer =
+        !body.tools?.length || last.role === "tool"
+          ? say({ role: "assistant", content: last.role === "tool" ? `Tool said ${text}` : "A title" }) + say({}, "stop")
+          : text.includes("change a file")
+            ? call("write", { path: "hello.txt", content: "one\ntwo\n" })
+          : text.includes("run a command")
+            ? call("shell", { command: "echo from-the-phone", description: "Say hello" })
+            : text.includes("ask me")
+              ? call("question", {
+                  questions: [
+                    { question: "Which color?", header: "Color", options: [{ label: "Red", description: "Warm" }, { label: "Blue", description: "Cold" }] },
+                    { question: "Which name?", header: "Name", options: [{ label: "Ann", description: "Short" }] },
+                  ],
+                })
+              : say({ role: "assistant", content: `Did it: ${text.slice(0, 60)}` }) + say({}, "stop")
+      return new Response(`${answer}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
+    },
+  })
+  const buttons = (item: Sent | undefined) => (item?.body.reply_markup?.inline_keyboard ?? []).flat() as { text: string; callback_data: string }[]
+  const find = (match: (item: Sent) => boolean, from = 0) =>
+    Effect.promise(async () => {
+      for (let i = 0; i < 1_500; i++) {
+        const found = sent.slice(from).find(match)
+        if (found) return found
+        await Bun.sleep(10)
+      }
+      throw new Error(`Not sent. Got:\n${sent.slice(from).map((x) => `${x.method} ${JSON.stringify(x.body)}`).join("\n")}\nAI got: ${asked.join(" | ")}`)
+    })
+  const text = (item: Sent) => String(item.body.text ?? item.body.rich_message?.markdown ?? "")
+  return {
+    server, sent, asked, text, buttons,
+    connect: () => void (linked = true),
+    disconnect: () => void (gone = true),
+    release: () => release(),
+    write: (words: string, extra: Json = {}) => {
+      queue.push({ type: "message", seq: ++seq, time: 1, text: words, message: 900 + seq, ...extra })
+      return sent.length
+    },
+    tap: (item: Sent, label: string) => {
+      const button = buttons(item).find((x) => x.text.includes(label))
+      if (!button) throw new Error(`No button ${label} in ${JSON.stringify(item.body)}`)
+      queue.push({ type: "tap", seq: ++seq, time: 1, data: button.callback_data, query: "q", message: item.id })
+      return sent.length
+    },
+    shows: (words: string, from = 0) => find((x) => text(x).includes(words), from),
+  }
+}
+
+const start = Effect.fnUntraced(function* (ready = false) {
+  const phone = yield* Effect.acquireRelease(Effect.sync(outside), (x) => Effect.promise(() => x.server.stop(true)))
+  const [project, config] = [(yield* tmpdirScoped()).path, (yield* tmpdirScoped()).path]
+  // Changes are only kept track of in a git project.
+  if (ready) yield* Effect.promise(() => $`git init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m start`.cwd(project).quiet())
+  const base = `http://127.0.0.1:${phone.server.port}`
+  yield* Effect.promise(() =>
+    fs.writeFile(
+      path.join(config, "hittab.json"),
+      JSON.stringify({
+        model: "custom/chat",
+        providers: {
+          custom: {
+            package: "aisdk:@ai-sdk/openai-compatible",
+            settings: { apiKey: "secret", baseURL: `${base}/v1` },
+            models: { chat: { name: "Test model", capabilities: { tools: true, input: ["text"], output: ["text"] } } },
+          },
+        },
+      }),
+    ),
+  )
+  const server = yield* serveRoutes(
+    { database: { path: ":memory:" }, config: { directory: config }, fs: { filewatcher: false }, models: { fetch: false } },
+    [
+      httpClient.replace(
+        makeGlobalNode({
+          service: HttpClient.HttpClient,
+          layer: Layer.effect(
+            HttpClient.HttpClient,
+            HttpClient.HttpClient.pipe(
+              Effect.map(HttpClient.mapRequest((x) => HttpClientRequest.setUrl(x, x.url.replace("https://hittab.com", base)))),
+            ),
+          ).pipe(Layer.provide(FetchHttpClient.layer)),
+          deps: [],
+        }),
+      ),
+    ],
+  )
+  yield* server.pluginsLoaded(project)
+  const call = (method: string, route: string, body?: unknown) =>
+    Effect.promise(async () => {
+      const response = await server.fetch(`http://hittab.local${route}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      })
+      const text = await response.text()
+      return { status: response.status, body: text ? JSON.parse(text) : undefined }
+    })
+  // The project someone last worked in.
+  const chat = yield* call("POST", "/api/session", { location: { directory: project } })
+  const all = { phone, call, project, chat: chat.body.data.id as string }
+  if (!ready) return all
+  yield* call("POST", "/api/experimental/telegram/link")
+  const changed = yield* Effect.forkChild(call("GET", "/api/experimental/telegram/changed"), { startImmediately: true })
+  phone.connect()
+  yield* Fiber.join(changed)
+  return all
+})
+
+const connected = Effect.fnUntraced(function* () {
+  const all = yield* start()
+  yield* all.call("POST", "/api/experimental/telegram/link")
+  const changed = yield* Effect.forkChild(all.call("GET", "/api/experimental/telegram/changed"), { startImmediately: true })
+  all.phone.connect()
+  yield* Fiber.join(changed)
+  return all
+})
+
+it.live(
+  "connects with one link, and disconnects from either side",
+  () =>
+    Effect.gen(function* () {
+      const { phone, call } = yield* start()
+      expect((yield* call("GET", "/api/experimental/telegram")).body).toEqual({ data: { status: "off" } })
+      expect((yield* call("POST", "/api/experimental/telegram/link")).body.data).toMatchObject({
+        status: "waiting",
+        url: "https://t.me/test_bot?start=abc",
+      })
+      const changed = yield* Effect.forkChild(call("GET", "/api/experimental/telegram/changed"), { startImmediately: true })
+      phone.connect()
+      yield* Fiber.join(changed)
+      expect((yield* call("GET", "/api/experimental/telegram")).body.data).toMatchObject({ status: "linked", person: "Sam" })
+      const ended = yield* Effect.forkChild(call("GET", "/api/experimental/telegram/changed"), { startImmediately: true })
+      phone.disconnect()
+      yield* Fiber.join(ended)
+      expect((yield* call("GET", "/api/experimental/telegram")).body).toEqual({ data: { status: "off" } })
+    }),
+  30_000,
+)
+
+it.live(
+  "does what a message says, and answers",
+  () =>
+    Effect.gen(function* () {
+      const { phone, call } = yield* connected()
+      phone.write("Fix the login page")
+      const working = yield* phone.shows("On it")
+      expect(phone.buttons(working)[0]?.text).toContain("Pause")
+      yield* phone.shows("Did it: Fix the login page")
+      // A picture or file goes along.
+      phone.write("Read this", { file: { id: "f1", name: "note.txt", mime: "text/plain", size: 6 } })
+      yield* phone.shows("Did it: Read this")
+      // Formatting Telegram can't read is sent as plain words.
+      const from = phone.write("an unreadable answer")
+      const plain = yield* phone.shows("Did it: an unreadable answer", from)
+      expect(["sendRichMessage", "sendMessage"]).toContain(plain.method)
+      yield* Effect.promise(async () => {
+        for (let i = 0; i < 500 && !phone.sent.slice(from).some((x) => x.method === "sendMessage" && phone.text(x).startsWith("Did it")); i++) await Bun.sleep(10)
+      })
+      expect(phone.sent.slice(from).some((x) => x.method === "sendMessage" && phone.text(x).startsWith("Did it"))).toBe(true)
+      const sessions = yield* call("GET", "/api/session")
+      expect(sessions.body.data).toHaveLength(2)
+      phone.write("/chats")
+      expect(phone.buttons(yield* phone.shows("Your latest chats"))).toHaveLength(2)
+    }),
+  30_000,
+)
+
+it.live(
+  "tells what it does, and shows the old and new code of what it changed",
+  () =>
+    Effect.gen(function* () {
+      const { phone, project } = yield* start(true)
+      expect(project).toBeTruthy()
+      let from = phone.write("wait here a moment")
+      yield* phone.shows("🧠", from)
+      phone.release()
+      yield* phone.shows("Did it: wait here", from)
+      from = phone.write("change a file")
+      const list = yield* phone.shows("1 file changed, +2 −0", from)
+      from = phone.tap(list, "hello.txt")
+      const diff = phone.text(yield* phone.shows("**hello.txt**", from))
+      expect(diff).toContain("+one\n+two")
+    }),
+  40_000,
+)
+
+it.live(
+  "asks before a command runs, and takes the answer from the phone or the computer",
+  () =>
+    Effect.gen(function* () {
+      const { phone, call, project } = yield* connected()
+      phone.write("/approvals")
+      phone.tap(yield* phone.shows("What should HitTab ask"), "Ask me first")
+      yield* phone.shows("It asks before it changes files")
+      let from = phone.write("run a command")
+      const request = yield* phone.shows("HitTab wants to run this command", from)
+      expect(phone.text(request)).toContain("echo from-the-phone")
+      phone.tap(request, "Allow")
+      yield* phone.shows("✅ Allowed once", from)
+      expect(phone.text(yield* phone.shows("Tool said", from))).toContain("from-the-phone")
+
+      from = phone.write("run a command again")
+      phone.tap(yield* phone.shows("HitTab wants to run this command", from), "Don't allow")
+      yield* phone.shows("❌ Not allowed", from)
+
+      from = phone.write("run a command once more")
+      yield* phone.shows("HitTab wants to run this command", from)
+      const { body } = yield* call("GET", `/api/permission/request?location[directory]=${encodeURIComponent(project)}`)
+      const pending = body.data[0]
+      expect((yield* call("POST", `/api/session/${pending.sessionID}/permission/${pending.id}/reply`, { decision: "once" })).status).toBeLessThan(300)
+      yield* phone.shows("Answered on the computer", from)
+    }),
+  40_000,
+)
+
+it.live(
+  "asks the AI's questions with buttons, and takes a written answer",
+  () =>
+    Effect.gen(function* () {
+      const { phone } = yield* connected()
+      const from = phone.write("ask me something")
+      phone.tap(yield* phone.shows("Which color?", from), "Blue")
+      yield* phone.shows("Which name?", from)
+      phone.write("Zoe")
+      const answer = phone.text(yield* phone.shows("Tool said", from))
+      expect(answer).toContain("Blue")
+      expect(answer).toContain("Zoe")
+    }),
+  30_000,
+)
+
+it.live(
+  "sets a goal, pauses and resumes",
+  () =>
+    Effect.gen(function* () {
+      const { phone } = yield* connected()
+      let from = phone.write("🎯 Goal")
+      yield* phone.shows("What should HitTab keep working on", from)
+      from = phone.write("wait here until the tests pass")
+      yield* phone.shows("🎯 Goal set: wait here", from)
+      yield* Effect.promise(async () => {
+        for (let i = 0; i < 1_000 && !phone.asked.some((x) => x.includes("wait here")); i++) await Bun.sleep(10)
+      })
+      from = phone.write("📊 Status")
+      yield* phone.shows("Running now", from)
+      from = phone.write("⏸ Pause")
+      const paused = yield* phone.shows("⏸ Paused", from)
+      from = phone.write("/goal")
+      yield* phone.shows("Paused", from)
+      const before = phone.asked.length
+      from = phone.tap(paused, "Resume")
+      yield* phone.shows("On it", from)
+      yield* Effect.promise(async () => {
+        for (let i = 0; i < 1_000 && phone.asked.length === before; i++) await Bun.sleep(10)
+      })
+      expect(phone.asked.length).toBeGreaterThan(before)
+      from = phone.write("/goal")
+      from = phone.tap(yield* phone.shows("wait here until", from), "Edit goal")
+      yield* phone.shows("new words", from)
+      from = phone.write("wait here until all is green")
+      yield* phone.shows("✏️ Goal changed: wait here until all is green", from)
+      from = phone.write("/pause")
+      yield* phone.shows("⏸ Paused", from)
+      from = phone.write("/nonsense")
+      yield* phone.shows("There is no /nonsense", from)
+    }),
+  60_000,
+)

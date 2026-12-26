@@ -10084,6 +10084,73 @@
         }
       }
     },
+    "/api/experimental/project/clone": {
+      "post": {
+        "tags": ["project"],
+        "operationId": "experimental.project.clone",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "directory": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["directory"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Copy a Git repository into a new folder in the user's HitTab folder and return that folder. Experimental: may change without compatibility guarantees.",
+        "summary": "Clone a project",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "remote": {
+                    "type": "string",
+                    "description": "A Git address, or `owner/name` for a GitHub repository."
+                  }
+                },
+                "required": ["remote"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/api/form": {
       "get": {
         "tags": ["form"],
@@ -18049,6 +18116,210 @@
         },
         "description": "Experimental: may change without compatibility guarantees. Create a persistent working directory for a session without a project.",
         "summary": "Create a scratch location"
+      }
+    },
+    "/api/experimental/telegram": {
+      "get": {
+        "tags": ["experimental"],
+        "operationId": "experimental.telegram.get",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Telegram.Info"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Whether this computer can be used from Telegram, and by whom. Experimental: may change without compatibility guarantees.",
+        "summary": "Get the Telegram connection"
+      },
+      "delete": {
+        "tags": ["experimental"],
+        "operationId": "experimental.telegram.unlink",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Telegram.Info"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stop taking messages from Telegram. Experimental: may change without compatibility guarantees.",
+        "summary": "Disconnect Telegram"
+      }
+    },
+    "/api/experimental/telegram/changed": {
+      "get": {
+        "tags": ["experimental"],
+        "operationId": "experimental.telegram.changed",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Telegram.Info"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Answers once the connection changes, or after 20 seconds with what it is. Experimental: may change without compatibility guarantees.",
+        "summary": "Wait for the Telegram connection to change"
+      }
+    },
+    "/api/experimental/telegram/link": {
+      "post": {
+        "tags": ["experimental"],
+        "operationId": "experimental.telegram.link",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Telegram.Info"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "InvalidRequestError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidRequestErrorEncoded"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UnauthorizedError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedErrorEncoded"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ServiceUnavailableError",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableErrorEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Make a link that connects whoever opens it in Telegram and presses Start. It works once, for ten minutes. Ends the connection there was. Experimental: may change without compatibility guarantees.",
+        "summary": "Connect Telegram"
       }
     },
     "/api/shell": {
@@ -34287,6 +34558,69 @@
       },
       "Space.Value": {
         "type": "string"
+      },
+      "Telegram.Info": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["off"]
+              }
+            },
+            "required": ["status"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["waiting"]
+              },
+              "url": {
+                "type": "string",
+                "description": "Opens the bot in Telegram. Show it as a link and as a QR code."
+              },
+              "expires": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "string",
+                    "enum": ["Infinity", "-Infinity", "NaN"]
+                  }
+                ]
+              }
+            },
+            "required": ["status", "url", "expires"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["linked"]
+              },
+              "person": {
+                "type": "string",
+                "description": "The name on the Telegram account."
+              },
+              "computer": {
+                "type": "string",
+                "description": "What the bot calls this computer."
+              },
+              "problem": {
+                "type": "string"
+              }
+            },
+            "required": ["status", "person", "computer"],
+            "additionalProperties": false
+          }
+        ]
       },
       "TokenUsage.Info": {
         "type": "object",

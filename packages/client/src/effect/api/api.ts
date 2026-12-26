@@ -45,6 +45,7 @@ import type { Automation } from "@hittab/schema/automation"
 import type { Artifact } from "@hittab/schema/artifact"
 import type { Job } from "@hittab/schema/job"
 import type { Push } from "@hittab/schema/push"
+import type { Telegram } from "@hittab/schema/telegram"
 import type { Reference } from "@hittab/schema/reference"
 import type { Worktree } from "@hittab/schema/worktree"
 import type { Vcs } from "@hittab/schema/vcs"
@@ -3096,6 +3097,18 @@ export type ExperimentalSpaceResetOperation<E = never> = () => Effect.Effect<Exp
 export type ExperimentalLocationScratchOutput = Location.PublicRef
 export type ExperimentalLocationScratchOperation<E = never> = () => Effect.Effect<ExperimentalLocationScratchOutput, E>
 
+export type ExperimentalTelegramGetOutput = Telegram.Info
+export type ExperimentalTelegramGetOperation<E = never> = () => Effect.Effect<ExperimentalTelegramGetOutput, E>
+
+export type ExperimentalTelegramChangedOutput = Telegram.Info
+export type ExperimentalTelegramChangedOperation<E = never> = () => Effect.Effect<ExperimentalTelegramChangedOutput, E>
+
+export type ExperimentalTelegramLinkOutput = Telegram.Info
+export type ExperimentalTelegramLinkOperation<E = never> = () => Effect.Effect<ExperimentalTelegramLinkOutput, E>
+
+export type ExperimentalTelegramUnlinkOutput = Telegram.Info
+export type ExperimentalTelegramUnlinkOperation<E = never> = () => Effect.Effect<ExperimentalTelegramUnlinkOutput, E>
+
 export interface ExperimentalApi<E = never> {
   readonly persistentPty: {
     readonly read: ExperimentalPersistentPtyReadOperation<E>
@@ -3173,6 +3186,12 @@ export interface ExperimentalApi<E = never> {
     readonly reset: ExperimentalSpaceResetOperation<E>
   }
   readonly location: { readonly scratch: ExperimentalLocationScratchOperation<E> }
+  readonly telegram: {
+    readonly get: ExperimentalTelegramGetOperation<E>
+    readonly changed: ExperimentalTelegramChangedOperation<E>
+    readonly link: ExperimentalTelegramLinkOperation<E>
+    readonly unlink: ExperimentalTelegramUnlinkOperation<E>
+  }
 }
 
 export type ShellListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }

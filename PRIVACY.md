@@ -17,6 +17,7 @@ chats that use a company's AI, as described below.
 | You use your company's AI through a HitTab team | The chat too, so the people who run your company's team can read it. This starts only after you read a notice and choose **I understand** | hittab.com |
 | You start the free try without an account | A random code for this installation, to limit the free try to one per computer. Your internet address is used for the same limit | hittab.com |
 | You sign in or buy a plan | Your account and order details | hittab.com, and Stripe for card payments |
+| You connect Telegram | What you write to the bot, and HitTab's answers and questions, including the commands it wants to run, what it is doing right now and the names of files it changed. The changed code itself goes only when you tap a file. Also your computer's name | hittab.com and Telegram. Our server keeps a message until your computer fetches it, for at most a day |
 | The app looks up AI models | A request for the model list | hittab.com |
 | The app looks for a new version | A request for the newest release, with the app's version | GitHub |
 | You or the AI use the browser, web search, Git or an add-on | What that site or service needs | That site or service |

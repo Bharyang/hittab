@@ -86,9 +86,9 @@ impl Script<'_> {
         id
     }
 
-    fn end_step(&mut self, mid: &str, cost: f64, context: u64) {
+    fn end_step(&mut self, mid: &str, cost: f64, context: u64, files: &[&str]) {
         let tokens = json!({ "input": 8, "output": context / 40, "reasoning": 160, "cache": { "read": context, "write": 1200 } });
-        self.ev("session.step.ended", json!({ "assistantMessageID": mid, "finish": "tool-calls", "cost": cost, "tokens": tokens }));
+        self.ev("session.step.ended", json!({ "assistantMessageID": mid, "finish": "tool-calls", "cost": cost, "tokens": tokens, "files": files }));
     }
 
     /// Words as a model streams them: one to three per delta, uneven gaps, faster in code.
@@ -125,8 +125,9 @@ impl Script<'_> {
 }
 
 fn edit(file: &str, before: &str, after: &str) -> Value {
-    let diff = format!("--- {file}\n+++ {file}\n@@\n-{}\n+{}\n", before.replace('\n', "\n-"), after.replace('\n', "\n+"));
-    json!({ "diff": diff, "filediff": { "file": file, "before": before, "after": after, "additions": after.lines().count(), "deletions": before.lines().count() } })
+    let (added, removed) = (after.lines().count(), before.lines().count());
+    let patch = format!("--- {file}\n+++ {file}\n@@ -1,{removed} +1,{added} @@\n-{}\n+{}\n", before.replace('\n', "\n-"), after.replace('\n', "\n+"));
+    json!({ "files": [{ "file": file, "patch": patch, "additions": added, "deletions": removed, "status": if before.is_empty() { "added" } else { "modified" } }] })
 }
 
 const DIR: &str = "/Users/demo/code/lumen";
@@ -149,7 +150,7 @@ pub fn events(ids: &Ids) -> Vec<Event> {
     s.tool(&m1, "read", json!({ "filePath": p("src/theme/tokens.ts") }), 0.45, json!({}));
     s.tool(&m1, "read", json!({ "filePath": p("src/settings/SettingsPage.tsx") }), 0.5, json!({}));
     s.tool(&m1, "read", json!({ "filePath": p("src/settings/store.ts") }), 0.4, json!({}));
-    s.end_step(&m1, 0.06, 18_400);
+    s.end_step(&m1, 0.06, 18_400, &[]);
 
     // The plan, with Markdown and a code block, then the edits and a test run.
     let m2 = s.step(0.25, 0.3);
@@ -161,7 +162,7 @@ pub fn events(ids: &Ids) -> Vec<Event> {
     s.tool(&m2, "edit", json!({ "filePath": p("src/settings/SettingsPage.tsx") }), 1.2, edit("src/settings/SettingsPage.tsx", "<Row label=\"Language\">", "<Row label=\"Appearance\">\n  <Segmented options={THEMES} />\n</Row>\n<Row label=\"Language\">"));
     s.tool(&m2, "shell", json!({ "command": "bun test src/settings", "description": "Run the settings tests" }), 3.2, json!({ "output": "bun test v1.3.2\n\nsrc/settings/store.test.ts:\n✓ remembers the theme [1.20ms]\n✓ falls back to system [0.41ms]\n\n 9 pass\n 0 fail\nRan 9 tests across 3 files. [212.00ms]", "exit": 0 }));
     let m2_end = s.t;
-    s.end_step(&m2, 0.11, 24_900);
+    s.end_step(&m2, 0.11, 24_900, &["src/theme/tokens.ts", "src/theme/applyTheme.ts", "src/settings/SettingsPage.tsx"]);
 
     // Meanwhile Kit types a second message; it waits as a steer, then the run takes it up.
     let mut typing = Script { ids, t: steer_from, seed: 0x7e3a_11ce, steps: 0, out: Vec::new() };
@@ -222,7 +223,7 @@ pub fn events(ids: &Ids) -> Vec<Event> {
         s.out.extend(c.out);
     }
     s.at(last_child_end + 0.3);
-    s.end_step(&m3, 0.09, 31_200);
+    s.end_step(&m3, 0.09, 31_200, &[]);
 
     // A question, answered from the dock.
     let m4 = s.step(0.3, 0.3);
@@ -240,7 +241,7 @@ pub fn events(ids: &Ids) -> Vec<Event> {
     s.ev("form.replied", json!({ "id": form }));
     s.ev("session.tool.success", json!({ "assistantMessageID": m4, "id": call, "metadata": { "answers": [[options[0]]] } }));
     s.wait(0.2);
-    s.end_step(&m4, 0.05, 33_800);
+    s.end_step(&m4, 0.05, 33_800, &[]);
 
     // The last edit, the full test run, and the summary; the run ends.
     let m5 = s.step(0.3, 0.3);
@@ -248,7 +249,7 @@ pub fn events(ids: &Ids) -> Vec<Event> {
     s.tool(&m5, "shell", json!({ "command": "bun test", "description": "Run all tests" }), 3.4, json!({ "output": "bun test v1.3.2\n\n 48 pass\n 0 fail\nRan 48 tests across 17 files. [1.31s]", "exit": 0 }));
     s.stream("text", &m5, 0, SUMMARY);
     s.wait(0.3);
-    s.ev("session.step.ended", json!({ "assistantMessageID": m5, "finish": "stop", "cost": 0.14, "tokens": { "input": 8, "output": 980, "reasoning": 210, "cache": { "read": 41_600, "write": 1800 } } }));
+    s.ev("session.step.ended", json!({ "assistantMessageID": m5, "finish": "stop", "files": ["src/settings/store.ts"], "cost": 0.14, "tokens": { "input": 8, "output": 980, "reasoning": 210, "cache": { "read": 41_600, "write": 1800 } } }));
     s.ev("session.execution.succeeded", json!({}));
     s.out.sort_by(|a, b| a.0.total_cmp(&b.0));
     s.out

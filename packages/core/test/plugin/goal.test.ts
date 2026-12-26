@@ -91,10 +91,10 @@ describe("goal plugin", () => {
         { metadata: { source: "goal", goalID: expect.any(String) } },
         { metadata: { source: "goal", goalID: expect.any(String) } },
       ])
-      // Only the kickoff has a description, so timelines show it and hide the continuation.
+      // Every round says in the timeline what it is for.
       expect(notices.map((message) => message.type === "synthetic" && message.description)).toEqual([
         "Goal: Make the test suite pass",
-        undefined,
+        "Goal, round 2: Fix the date parser.",
       ])
       expect(notices[0]?.type === "synthetic" && notices[0].text).toContain(
         "<untrusted_objective>\nMake the test suite pass\n</untrusted_objective>",

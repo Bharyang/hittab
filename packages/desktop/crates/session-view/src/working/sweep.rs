@@ -78,11 +78,11 @@ pub fn band<S: TimelineHost>(s: &S, w: f32) -> Band {
 
 #[inline(never)]
 fn band_of_in(k: &rune_knobs::Knobs, words: &str) -> Band {
-    let waiting = words == hittab_i18n::t!("session.timeline.status.waitingShell");
+    let waiting = words == hittab_i18n::t!("rune.live.command");
     band_for(k, width(words), if waiting { WAITING_SPEED } else { k.get(&WORKING_SPEED) })
 }
 
-/// The status line's sweep over `words`: "Waiting for shell" runs faster than the knob's speed.
+/// The status line's sweep over `words`: "Running a command" runs faster than the knob's speed.
 /// Every reading of a label's rhythm (the sweep drawn, the pass a new label finishes, when that
 /// pass ends) goes through here, so they agree.
 #[inline]
@@ -90,7 +90,7 @@ pub(super) fn band_of<S: TimelineHost>(s: &S, words: &str) -> Band {
     band_of_in(s.knobs(), words)
 }
 
-/// "Waiting for shell"'s sweep speed, in points a second.
+/// "Running a command"'s sweep speed, in points a second.
 const WAITING_SPEED: f32 = 190.0;
 /// Nominal sample rate for the text shimmer sweep (matches Soft Radar and `AnimRate::DEFAULT_ICON_FPS`).
 const SHEEN_FPS: f32 = rune::AnimRate::DEFAULT_ICON_FPS;

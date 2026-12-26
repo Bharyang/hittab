@@ -362,6 +362,10 @@ import type {
   ExperimentalSpaceUnsubscribeOutput,
   ExperimentalSpaceResetOutput,
   ExperimentalLocationScratchOutput,
+  ExperimentalTelegramGetOutput,
+  ExperimentalTelegramChangedOutput,
+  ExperimentalTelegramLinkOutput,
+  ExperimentalTelegramUnlinkOutput,
   ShellListInput,
   ShellListOutput,
   ShellCreateInput,
@@ -2331,6 +2335,38 @@ const EndpointExperimentalSpaceReset = (raw: RawClient["server.experimental"]) =
 const EndpointExperimentalLocationScratch = (raw: RawClient["server.experimental"]) => () =>
   preserveEffect<ExperimentalLocationScratchOutput>()(raw["location.scratch"]({}).pipe(Effect.mapError(mapClientError)))
 
+const EndpointExperimentalTelegramGet = (raw: RawClient["server.experimental"]) => () =>
+  preserveEffect<ExperimentalTelegramGetOutput>()(
+    raw["telegram.get"]({}).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const EndpointExperimentalTelegramChanged = (raw: RawClient["server.experimental"]) => () =>
+  preserveEffect<ExperimentalTelegramChangedOutput>()(
+    raw["telegram.changed"]({}).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const EndpointExperimentalTelegramLink = (raw: RawClient["server.experimental"]) => () =>
+  preserveEffect<ExperimentalTelegramLinkOutput>()(
+    raw["telegram.link"]({}).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
+const EndpointExperimentalTelegramUnlink = (raw: RawClient["server.experimental"]) => () =>
+  preserveEffect<ExperimentalTelegramUnlinkOutput>()(
+    raw["telegram.unlink"]({}).pipe(
+      Effect.mapError(mapClientError),
+      Effect.map((value) => value.data),
+    ),
+  )
+
 const adaptGroupExperimental = (raw: RawClient["server.experimental"]) => ({
   persistentPty: {
     read: EndpointExperimentalPersistentPtyRead(raw),
@@ -2405,6 +2441,12 @@ const adaptGroupExperimental = (raw: RawClient["server.experimental"]) => ({
     reset: EndpointExperimentalSpaceReset(raw),
   },
   location: { scratch: EndpointExperimentalLocationScratch(raw) },
+  telegram: {
+    get: EndpointExperimentalTelegramGet(raw),
+    changed: EndpointExperimentalTelegramChanged(raw),
+    link: EndpointExperimentalTelegramLink(raw),
+    unlink: EndpointExperimentalTelegramUnlink(raw),
+  },
 })
 
 const EndpointShellList = (raw: RawClient["server.shell"]) => (input?: ShellListInput) =>

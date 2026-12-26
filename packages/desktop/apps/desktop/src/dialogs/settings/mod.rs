@@ -262,6 +262,12 @@ impl SettingsHost for App {
         crate::account::founders::view(self, p)
     }
 
+    fn qr_code(&self, text: &str, size: f32) -> rune::El {
+        hittab_plugin_runtime::qr::encode(text).map_or_else(rune::el, |code| {
+            rune::icon(crate::plugin_host::icons::resolve("", &code.icon), size).color(rune::Color::BLACK)
+        })
+    }
+
     fn founders_opened(&mut self) {
         crate::account::read_welcome(self);
     }

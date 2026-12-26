@@ -58,8 +58,11 @@ pub fn shell<S: TimelineHost>(s: &S, p: &Pal, cx: Ctx, c: &Call) -> El {
     let subtitle = (!inline || (writing && !d.open())).then(|| {
         if writing { hittab_i18n::t!("ui.tool.shell.writingCommand").to_owned() } else { one_line(command) }
     });
+    // Open, the console shows the command, so the line can say what it is for. Folded, the command
+    // starts right after "Shell" ([`CommandFold::wrap_words`] measures it).
+    let purpose = sum.input.description().map(str::trim).filter(|x| d.open() && !x.is_empty());
     let t = Trigger {
-        title: hittab_i18n::t!("ui.tool.shell").into(), compact: true, subtitle, code: !writing,
+        title: purpose.map_or_else(|| hittab_i18n::t!("ui.tool.shell").to_owned(), one_line).into(), compact: true, subtitle, code: !writing,
         console_command: !command.is_empty() && inline, tag: outcome(c), ..Default::default()
     };
     if out_len > log::INLINE {
