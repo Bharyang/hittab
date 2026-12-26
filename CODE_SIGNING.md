@@ -2,7 +2,7 @@
 
 ## Today
 
-- **Mac:** signed with the Apple Developer ID of **Ashwini Corp Pvt Ltd** (team `39P7H43437`) and checked by Apple, from the
+- **Mac:** signed with an Apple Developer ID and checked by Apple, from the
   Mac downloads of version 1.0.6 on.
 - **Windows:** **not signed yet**. We applied to [SignPath Foundation](https://signpath.org), which signs open source
   projects for free, and are waiting for their answer.

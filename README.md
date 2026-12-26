@@ -39,7 +39,7 @@ The Mac app is signed. The Windows app isn't yet, so Windows warns you the first
 See the [code signing policy](./CODE_SIGNING.md) and the [privacy policy](./PRIVACY.md).
 
 **On a Mac:** open the `.dmg`, drag HitTab into Applications and open it. The first time, your Mac asks if you want to open
-an app from the internet. Choose **Open**. The Mac app is signed by Ashwini Corp Pvt Ltd and checked by Apple.
+an app from the internet. Choose **Open**. The Mac app is signed and checked by Apple.
 
 **On Windows:** choose **More info**, then **Run anyway**. PCs with Smart App Control turned on block unsigned apps; please
 wait for the signed version there.
