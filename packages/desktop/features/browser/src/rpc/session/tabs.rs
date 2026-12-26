@@ -65,6 +65,9 @@ impl SessionAttachment {
                 let _ = app.browser_mut().host.send_typed_cdp(host_id, "Profiler.disable", serde_json::json!({}), None);
             }
             self.heap_chunks.remove(&host_id);
+            if let Some(rec) = self.recording.take_if(|r| r.host_id == host_id) {
+                rec.abort(app);
+            }
             if self.trace_recording.as_ref().is_some_and(|r| r.host_id == host_id)
                 && let Some(rec) = self.trace_recording.take()
                 && rec.auto_stopped.is_none()

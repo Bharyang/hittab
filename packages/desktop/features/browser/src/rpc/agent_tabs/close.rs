@@ -57,6 +57,7 @@ fn tab_has_media_grant(host: &BrowserHost, t: &BrowserTab) -> bool {
 
 pub(super) fn tab_has_active_rpc_work(att: &SessionAttachment, tab_id: u64) -> bool {
     att.active_commands.iter().any(|c| c.target_host_tab() == tab_id)
+        || att.recording.as_ref().and_then(|r| r.live_tab()) == Some(tab_id)
         || att
             .trace_recording
             .as_ref()

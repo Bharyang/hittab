@@ -496,6 +496,22 @@ export const Operations = [
     saved,
   ),
   operation(
+    "record.start",
+    "Start filming this tab as an animated GIF, then carry on working in it. Records up to durationMs (30 seconds by default) or until record.stop. One tab at a time. Shows only the page: no pointer, no sound, no other window.",
+    {
+      ...tab,
+      durationMs: optional(Schema.Int.check(Schema.isBetween({ minimum: 1_000, maximum: 60_000 }))),
+      maxWidth: optional(Schema.Int.check(Schema.isBetween({ minimum: 320, maximum: 1_280 }))),
+    },
+    recording,
+  ),
+  operation(
+    "record.stop",
+    "Finish this tab's recording and save the GIF on the server. Also call it after a recording ended by itself. Returns a server-local path; incomplete is true when the recording ended early because the file was full.",
+    tab,
+    Schema.Struct({ ...page, ...files, durationMs: Schema.Finite, incomplete: Schema.Boolean }),
+  ),
+  operation(
     "dialog",
     "Inspect, accept, or dismiss an alert/confirm/prompt in this tab. No dialog is reported as null.",
     { ...tab, action: Schema.Literals(["get", "accept", "dismiss"]), promptText: optional(short) },

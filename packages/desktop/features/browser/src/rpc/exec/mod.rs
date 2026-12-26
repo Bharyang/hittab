@@ -4,6 +4,7 @@
 
 pub(super) mod capture;
 mod fullpage;
+mod gif;
 pub(super) mod dialog;
 mod dispatch;
 pub(super) mod files;
@@ -13,6 +14,7 @@ mod point;
 pub(super) mod profile;
 mod profile_analyze;
 pub(super) mod read;
+pub(super) mod record;
 mod reuse;
 mod same_doc;
 pub(super) mod settle;
@@ -36,6 +38,7 @@ use self::input::InputState;
 use self::nav::WaitLoadState;
 use self::profile::ProfileState;
 use self::read::{EvalState, FrameCmdState, WaitState};
+use self::record::RecordState;
 use self::snapshot::{
     FramesState, ResolvedRef, SnapshotState, cancel_cdp_pending, cmd_tab_id, op_fail,
     require_str_arg, resolve_agent_tab, resolve_cmd_ref, resolve_guarded_tab,
@@ -61,6 +64,7 @@ enum ExecPhase {
     Dialog(DialogState),
     Upload(UploadState),
     Profile(ProfileState),
+    Record(RecordState),
 }
 
 impl ExecPhase {
@@ -79,6 +83,7 @@ impl ExecPhase {
             Self::Dialog(s) => s.host_id,
             Self::Upload(s) => s.host_id,
             Self::Profile(s) => s.host_id,
+            Self::Record(s) => s.host_id,
         }
     }
 
@@ -135,6 +140,8 @@ impl ExecPhase {
             Self::Dialog(st) => app.browser_mut().host.cancel_cdp(st.cdp_req),
             Self::Upload(st) => st.cancel_cleanup(app),
             Self::Profile(st) => st.cancel_cleanup(att, app),
+            // The film ends by itself, and a later `record.stop` still finds it.
+            Self::Record(_) => {}
         }
     }
 }
@@ -392,7 +399,7 @@ pub(super) fn send_rpc_cdp_in_frame(
 }
 
 /// Actions authorised against every source on the tab, whatever ref they name (`chromium.ts:2122`).
-pub(super) const CAPTURES: &[&str] = &["screenshot", "lighthouse", "trace.start", "cpu.start", "heap.snapshot"];
+pub(super) const CAPTURES: &[&str] = &["screenshot", "lighthouse", "record.start", "trace.start", "cpu.start", "heap.snapshot"];
 
 /// The refs an action names (`chromium.ts:2140-2145`): `drag`'s two, `fill_form`'s fields', or `ref`.
 pub(super) fn action_refs(cmd: &Command) -> Option<Vec<String>> {

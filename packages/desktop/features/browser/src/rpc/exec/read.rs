@@ -151,8 +151,8 @@ pub(super) fn compute_target(
             }
             let key = if fids.len() == 1 { format!("file:{}", fids[0]) } else { format!("files:{}:{}", fids[0], fids[1]) };
             TargetMeta { resources, key }
-        } else if matches!(ty, "trace.stop" | "cpu.stop") {
-            super::profile::stop_target(att, app, host_id, ty == "trace.stop")?
+        } else if matches!(ty, "record.stop" | "trace.stop" | "cpu.stop") {
+            super::profile::stop_target(att, app, host_id, ty)?
         } else if ty == "network.get" {
             let req_id = str_arg(cmd, "id").unwrap_or("");
             let res_url = att

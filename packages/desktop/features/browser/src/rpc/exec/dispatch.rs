@@ -11,7 +11,7 @@ use super::read::FrameCmdState;
 use super::wake::{WakePolicy, WakePoll};
 use super::{
     ActiveCommand, ExecPhase, StepOutcome, capture, dialog, engine_failure_outcome, files, input,
-    nav, op_fail, profile, read, recover_engine, runs_without_engine, snapshot,
+    nav, op_fail, profile, read, record, recover_engine, runs_without_engine, snapshot,
     verify_authorized_state, wake,
 };
 use super::super::super::host::BrowserRpcHost;
@@ -222,6 +222,7 @@ fn dispatch_verified_command(
         .or_else(|| input::try_start(att, app, cmd))
         .or_else(|| files::try_start(att, app, cmd))
         .or_else(|| profile::try_start(att, app, cmd, now))
+        .or_else(|| record::try_start(att, app, cmd, now))
         .unwrap_or_else(|| {
             let name = cmd.action_type().unwrap_or("unknown");
             StepOutcome::Done(Outcome::fail(
@@ -392,6 +393,7 @@ pub(in super::super) fn poll_commands(
                 }
                 ExecPhase::Upload(st) => files::step_upload(att, app, st),
                 ExecPhase::Profile(st) => profile::step_profile(att, app, st, now),
+                ExecPhase::Record(st) => record::step_stop(att, app, st),
             }
         };
 

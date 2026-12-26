@@ -16,6 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::Value;
 
 use super::exec::ActiveCommand;
+use super::exec::record::Recording;
 use super::frames::TabFrameState;
 use super::super::host::BrowserRpcHost;
 
@@ -89,7 +90,7 @@ pub(super) struct CpuRecording {
     pub auto_stopped: Option<Result<(String, f64), String>>,
 }
 
-fn push_recording_url(resources: &mut Vec<String>, overflow: &mut bool, url: &str) {
+pub(super) fn push_recording_url(resources: &mut Vec<String>, overflow: &mut bool, url: &str) {
     let trimmed = url.trim();
     if trimmed.is_empty() || resources.iter().any(|u| u == trimmed) {
         return;
@@ -130,6 +131,7 @@ pub(super) struct SessionAttachment {
     pub last_activity: Instant,
     pub idle: std::cell::Cell<super::idle_prune::IdleResidency>,
     pub download_wire_ids: HashMap<(u64, String), String>,
+    pub recording: Option<Recording>,
     pub trace_recording: Option<TraceRecording>,
     pub cpu_started: FxHashMap<u64, CpuRecording>,
     pub heap_chunks: FxHashMap<u64, (String, bool)>,
@@ -178,6 +180,7 @@ impl SessionAttachment {
             last_activity: Instant::now(),
             idle: std::cell::Cell::new(super::idle_prune::IdleResidency::Active),
             download_wire_ids: HashMap::new(),
+            recording: None,
             trace_recording: None,
             cpu_started: FxHashMap::default(),
             heap_chunks: FxHashMap::default(),
@@ -233,6 +236,9 @@ impl SessionAttachment {
                     app, &server, &sid, self.frames.get(&item.host_id), &item, Some("disposed"), None,
                 );
             }
+        }
+        if let Some(rec) = self.recording.take() {
+            rec.abort(app);
         }
         if let Some(rec) = self.trace_recording.take()
             && rec.auto_stopped.is_none()
@@ -321,6 +327,10 @@ impl SessionAttachment {
         self.frames.clear();
         self.refs.clear();
         self.bootstrap_frame_reqs.clear();
+        if self.recording.as_ref().is_some_and(|r| r.live_tab().is_some()) {
+            self.recording = None;
+            mutated = true;
+        }
         if self.trace_recording.as_ref().is_some_and(|r| r.auto_stopped.is_none()) {
             self.trace_recording = None;
             mutated = true;
@@ -374,6 +384,11 @@ impl SessionAttachment {
     /// recording on `host_id` so `trace.stop`/`cpu.stop` authorize against every visited URL
     /// (`packages/gui-plugins/src/browser/profiling.ts:295`).
     pub fn record_recording_url(&mut self, host_id: u64, url: &str) {
+        if let Some(rec) = self.recording.as_mut()
+            && rec.live_tab() == Some(host_id)
+        {
+            push_recording_url(&mut rec.resources, &mut rec.resources_overflow, url);
+        }
         if let Some(rec) = self.trace_recording.as_mut()
             && rec.host_id == host_id
             && rec.auto_stopped.is_none()

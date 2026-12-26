@@ -37,7 +37,7 @@ jobs:
         working-directory: packages/desktop
         run: |
           rustup toolchain install
-          cargo build --locked -p hittab-desktop
+          cargo build --locked --keep-going -p hittab-desktop
       - name: Photograph the scenes
         working-directory: packages/desktop
         run: |

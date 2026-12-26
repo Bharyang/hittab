@@ -175,15 +175,20 @@ fn parse_artifact_cmd(
     Ok((host_id, tab, file_id, limit))
 }
 
-/// Computes the server-authorization target (`resources` + unique recording `key`) for `trace.stop`
-/// and `cpu.stop` (`chromium.ts:2108-2109`, `profiling-machine.ts:413-418`).
+/// Computes the server-authorization target (`resources` + unique recording `key`) for `record.stop`,
+/// `trace.stop` and `cpu.stop` (`chromium.ts:2108-2109`, `profiling-machine.ts:413-418`).
 pub(super) fn stop_target(
     att: &SessionAttachment,
     app: &dyn BrowserRpcHost,
     host_id: u64,
-    is_trace: bool,
+    action: &str,
 ) -> Result<TargetMeta, Outcome> {
-    let (key, mut resources, overflow, stopped) = if is_trace {
+    let (key, mut resources, overflow, stopped) = if action == "record.stop" {
+        let Some(r) = att.recording.as_ref().filter(|r| r.host_id == host_id) else {
+            return Ok(TargetMeta { resources: Vec::new(), key: String::new() });
+        };
+        (r.key.clone(), r.resources.clone(), r.resources_overflow, r.live_tab().is_none())
+    } else if action == "trace.stop" {
         let Some(r) = att.trace_recording.as_ref().filter(|r| r.host_id == host_id) else {
             return Ok(TargetMeta { resources: Vec::new(), key: String::new() });
         };

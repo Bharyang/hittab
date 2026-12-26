@@ -303,6 +303,7 @@ pub(in super::super) fn drop_tab_from_preserved(
 /// idle capture eviction (shared by [`prune_captures_to_budget`] and `stamp::step4_quiet`).
 pub(in super::super) fn is_idle_evictable(att: &SessionAttachment) -> bool {
     att.active_commands.is_empty()
+        && att.recording.is_none()
         && att.trace_recording.is_none()
         && att.cpu_started.is_empty()
         && att.heap_chunks.is_empty()

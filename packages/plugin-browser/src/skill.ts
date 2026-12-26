@@ -54,6 +54,7 @@ export const info = Skill.Info.make({
     "- `tabs.open` and `navigate` take a web address in `url` or a workspace file in `path`, never both. The `file:` or `workspace:` address that `tabs.list` shows for a file's tab names that file too. The page's isolated `oc-preview:` origin opens nothing. You can also click a relative link in the page.",
     "- A web page you open with `tabs.open({ url })` shows itself: the browser opens if it is closed and the new tab is selected. Pass `focus: false` only when the user asked for the tab to stay in the background. `tabs.focus({ tabID })` shows a tab you already have.",
     "- `screenshot` works on a hidden tab, including `fullPage: true`. On macOS restore the HitTab window if it is minimized or hidden. The result includes the image and a server-local file path.",
+    "- `record.start`, the steps to show, then `record.stop` films a tab as an animated GIF. Use it when the user asks for a recording, or to show a change that a still picture can't, such as a menu opening. Pause a moment after each step with `wait({ tabID, delayMs: 700 })` so people can follow. To show it, copy the file from the returned path into the workspace and open that copy with `tabs.open({ path })`; you can't see it yourself, so check the page with a snapshot or screenshot.",
     "",
     "## Recipes",
     "",

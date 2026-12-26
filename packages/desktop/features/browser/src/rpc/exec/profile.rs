@@ -98,7 +98,7 @@ const CPU_STOP_TIMEOUT_MS: u64 = 10_000;
 
 const TRACE_FLUSH_TIMEOUT_MSG: &str = "Chromium did not finish flushing the trace within 10 seconds. No complete export is confirmed. Check browser.files.list({tabID}); do not start another recording until the current trace has finished.";
 const CPU_STOP_TIMEOUT_MSG: &str = "Chromium did not stop the CPU profile within 10 seconds. No profile export is confirmed. Check browser.files.list({tabID}) before starting another profile.";
-const NAVIGATED_DURING_STOP_MSG: &str = "The page or its frames navigated while stopping the recording. Retry so permissions can re-check all visited URLs.";
+pub(super) const NAVIGATED_DURING_STOP_MSG: &str = "The page or its frames navigated while stopping the recording. Retry so permissions can re-check all visited URLs.";
 
 /// Routes navigation URLs, trace data, and heap snapshot chunks from tab CDP events into active
 /// recording buffers (`profiling.ts:221-223, 295`).
@@ -316,7 +316,7 @@ pub(super) fn try_start(
 /// Recording requires BOTH `frame_authority` (engine extensions-active profiling refusal) AND
 /// `trace_isolation` (dedicated capability bit for committed-main-frame renderer PID filtering
 /// and the engine-wide single-trace lock; prevents unfiltered traces on `156.0.26-4`).
-fn resolve_profile_tab(
+pub(super) fn resolve_profile_tab(
     att: &SessionAttachment,
     app: &dyn BrowserRpcHost,
     cmd: &Command,
@@ -340,12 +340,12 @@ fn pending_profile(host_id: u64, stage: ProfileStage) -> Result<StepOutcome, Out
     Ok(StepOutcome::Pending(ExecPhase::Profile(ProfileState { host_id, stage })))
 }
 
-fn recording_started_outcome(att: &SessionAttachment, app: &dyn BrowserRpcHost, host_id: u64) -> Option<Outcome> {
+pub(super) fn recording_started_outcome(att: &SessionAttachment, app: &dyn BrowserRpcHost, host_id: u64) -> Option<Outcome> {
     let tab = att.wire_tab(app, host_id)?;
     Some(Outcome::ok(json!({ "tab": tab, "recording": true }), Vec::new()))
 }
 
-fn recording_capture_outcome(
+pub(super) fn recording_capture_outcome(
     att: &SessionAttachment,
     app: &dyn BrowserRpcHost,
     host_id: u64,

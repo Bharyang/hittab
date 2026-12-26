@@ -304,6 +304,7 @@ impl RpcHoldManager {
             && sessions.values().all(|att| {
                 att.hold_touched.is_empty()
                     && att.active_commands.is_empty()
+                    && att.recording.as_ref().is_none_or(|r| r.live_tab().is_none())
                     && att.trace_recording.as_ref().is_none_or(|r| r.auto_stopped.is_some())
                     && att.cpu_started.values().all(|r| r.auto_stopped.is_some())
                     && att.heap_chunks.is_empty()
@@ -324,6 +325,7 @@ impl RpcHoldManager {
             for cmd in &att.active_commands {
                 ongoing_tabs.insert(cmd.target_host_tab());
             }
+            ongoing_tabs.extend(att.recording.as_ref().and_then(|r| r.live_tab()));
             if let Some(rec) = &att.trace_recording
                 && rec.auto_stopped.is_none()
             {

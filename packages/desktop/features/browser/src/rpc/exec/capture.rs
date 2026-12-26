@@ -710,7 +710,7 @@ fn triangle_taps(src: u32, dst: u32) -> Vec<(usize, Vec<f32>)> {
     taps
 }
 
-fn resize_triangle<const C: usize>(src: &[u8], src_w: u32, src_h: u32, dst_w: u32, dst_h: u32) -> Vec<u8> {
+pub(super) fn resize_triangle<const C: usize>(src: &[u8], src_w: u32, src_h: u32, dst_w: u32, dst_h: u32) -> Vec<u8> {
     let x_taps = triangle_taps(src_w, dst_w);
     let y_taps = triangle_taps(src_h, dst_h);
     let sw = src_w as usize;

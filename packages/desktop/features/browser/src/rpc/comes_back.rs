@@ -69,6 +69,7 @@ fn has_active_work(att: &SessionAttachment) -> bool {
     !att.active_commands.is_empty()
         || !att.fetch_aborts.is_empty()
         || !att.pending_close_tabs.is_empty()
+        || att.recording.is_some()
         || att.trace_recording.is_some()
         || !att.cpu_started.is_empty()
         || !att.heap_chunks.is_empty()

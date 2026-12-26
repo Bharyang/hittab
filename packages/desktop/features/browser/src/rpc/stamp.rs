@@ -117,6 +117,7 @@ pub(super) fn session_summary(st: &BrowserRpcState, rpc_ver: u64) -> SessionSumm
             || att.pending_previews.has_queued()
             || !att.hold_touched.is_empty()
             || !att.heap_chunks.is_empty()
+            || att.recording.as_ref().is_some_and(|r| r.live_tab().is_some())
             || att.trace_recording.as_ref().is_some_and(|r| r.auto_stopped.is_none())
             || att.cpu_started.values().any(|r| r.auto_stopped.is_none())
         {

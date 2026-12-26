@@ -204,6 +204,7 @@ pub fn has_active_rpc_work(app: &dyn BrowserRpcHost) -> bool {
             || !att.pending_close_tabs.is_empty()
             || att.pending_previews.has_queued()
             || att.has_pending_outbound()
+            || att.recording.as_ref().is_some_and(|r| r.live_tab().is_some())
             || att.trace_recording.as_ref().is_some_and(|r| r.auto_stopped.is_none())
             || att.cpu_started.values().any(|r| r.auto_stopped.is_none())
             || !att.heap_chunks.is_empty()

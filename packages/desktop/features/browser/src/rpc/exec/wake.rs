@@ -51,6 +51,7 @@ pub(super) fn classify_command(cmd: &Command) -> WakePolicy {
         | "files.list"
         | "files.get"
         | "dialog"
+        | "record.stop"
         | "trace.stop"
         | "trace.analyze"
         | "cpu.stop"
@@ -84,6 +85,7 @@ pub(super) fn classify_command(cmd: &Command) -> WakePolicy {
         | "scroll"
         | "wait"
         | "screenshot"
+        | "record.start"
         | "trace.start"
         | "cpu.start"
         | "heap.snapshot" => WakePolicy::WakeBeforeDispatch,
@@ -390,6 +392,7 @@ pub(super) fn reload_or_wake(app: &mut dyn BrowserRpcHost, host_id: u64, ignore_
 
 fn has_active_tab_rpc(att: &SessionAttachment, tab_id: u64) -> bool {
     att.active_commands.iter().any(|c| c.target_host_tab() == tab_id)
+        || att.recording.as_ref().and_then(|r| r.live_tab()) == Some(tab_id)
         || att
             .trace_recording
             .as_ref()

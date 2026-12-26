@@ -597,6 +597,7 @@ pub fn poll(app: &mut dyn BrowserRpcHost, tx: &mut Tx) -> bool {
                     ui_changed |= prev_changed;
                     att_mutated |= prev_changed;
                 }
+                if let Some(w) = exec::record::poll(att, app, now) { min_wake(&mut earliest_wake, w); }
                 if (att.trace_recording.is_some() || !att.cpu_started.is_empty())
                     && let Some(w) = exec::profile::poll_auto_stops(att, app, now)
                 {
