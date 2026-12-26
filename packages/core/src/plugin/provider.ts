@@ -1,3 +1,4 @@
+import { AcpAgentPlugin } from "./provider/acp-agent/index.js"
 import { AmazonBedrockPlugin } from "./provider/amazon-bedrock.js"
 import {
   CerebrasPlugin,
@@ -40,6 +41,7 @@ import { XAIPlugin } from "./provider/xai.js"
 import type { PluginInternal } from "./internal.js"
 
 export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
+  AcpAgentPlugin,
   AmazonBedrockPlugin,
   AzurePlugin,
   BifrostPlugin,

@@ -733,6 +733,13 @@ pub fn tool_title(name: &str) -> &str {
         "patch" | "apply_patch" => t!("ui.tool.patch"),
         "question" => t!("ui.tool.questions"),
         "skill" => t!("ui.tool.skill"),
+        // What another company's agent did with its own tools (`plugin/provider/acp-agent`).
+        "agent_read" => t!("ui.tool.read"),
+        "agent_edit" | "agent_delete" | "agent_move" => t!("ui.messagePart.title.edit"),
+        "agent_execute" => t!("ui.tool.shell"),
+        "agent_search" => t!("ui.tool.grep"),
+        "agent_fetch" => t!("ui.tool.webfetch"),
+        _ if name.starts_with("agent_") => t!("rune.tool.step"),
         _ => name,
     }
 }

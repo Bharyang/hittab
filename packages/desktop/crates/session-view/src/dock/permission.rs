@@ -390,6 +390,7 @@ fn question(action: &str, count: usize) -> String {
         "edit" if count > 1 => t!("rune.permission.edits"),
         "edit" => t!("rune.permission.edit"),
         "external_directory" => t!("rune.permission.directory"),
+        "external_agent" => t!("rune.permission.agent"),
         "webfetch" => t!("rune.permission.fetch"),
         "websearch" => t!("rune.permission.search"),
         "glob" => t!("rune.permission.glob"),

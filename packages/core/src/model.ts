@@ -406,19 +406,18 @@ export const node = makeLocationNode({
 
 // Signed out, only free HitTab models are enabled. Clients default to the first available model, so keep
 // these free models ahead of each new free launch instead of letting release order pick the default.
-const PREFERRED_FREE = [
-  "big-pickle",
-  "deepseek-v4.1-flash-free",
-  "muse-spark-1.3-contributor-free",
-]
+const PREFERRED_FREE = ["big-pickle", "deepseek-v4.1-flash-free", "muse-spark-1.3-contributor-free"]
 
-function preferFree(models: Info[]) {
+function preferFree(available: Info[]) {
+  // Another company's agent is only used when it is picked, however new it is.
+  const others = available.filter((model) => model.providerID === Provider.ID.acpAgent)
+  const models = available.filter((model) => model.providerID !== Provider.ID.acpAgent)
   const freeOnly = models.every(
     (model) => model.providerID === Provider.ID.hittab && !model.cost.some((cost) => cost.input > 0),
   )
-  if (!freeOnly) return models
+  if (!freeOnly) return [...models, ...others]
   const picks = PREFERRED_FREE.flatMap((id) => models.find((model) => model.id === id) ?? [])
-  return [...picks, ...models.filter((model) => !picks.includes(model))]
+  return [...picks, ...models.filter((model) => !picks.includes(model)), ...others]
 }
 
 export function supportsText(model: Pick<Info, "capabilities">) {

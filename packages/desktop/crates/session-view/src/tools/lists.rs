@@ -420,7 +420,12 @@ fn generic_trigger(name: &str, sum: &hittab_kit::model::ToolSummary) -> Trigger 
         .custom()
         .map(|ci| ci.generic_args.iter().map(ToString::to_string).collect())
         .unwrap_or_default();
-    Trigger { title: hittab_i18n::t!("ui.basicTool.called", tool = name).into(), subtitle, args, ..Default::default() }
+    let title = if name.starts_with("agent_") {
+        crate::turns::tool_title(name).to_owned().into()
+    } else {
+        hittab_i18n::t!("ui.basicTool.called", tool = name).into()
+    };
+    Trigger { title, subtitle, args, ..Default::default() }
 }
 
 /// Any other tool, an MCP server's: "Called `tool`", the first of its description, query, URL,

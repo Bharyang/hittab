@@ -660,6 +660,34 @@ describe("Provider and Model", () => {
     }),
   )
 
+  it.effect("never defaults to another company's agent, and keeps the free models in order beside one", () =>
+    Effect.gen(function* () {
+      const providers = yield* Provider.Service
+      const models = yield* Model.Service
+      yield* providers.transform((editor) => {
+        editor.update(Provider.ID.acpAgent, (provider) => {
+          provider.activation = "enabled"
+        })
+        editor.models.update(Provider.ID.acpAgent, Model.ID.make("codex"), (model) => {
+          model.time.released = 9_000
+        })
+        editor.update(Provider.ID.hittab, (provider) => {
+          provider.activation = "enabled"
+        })
+        ;["new-free", "big-pickle"].forEach((id, index) =>
+          editor.models.update(Provider.ID.hittab, Model.ID.make(id), (model) => {
+            model.time.released = 1_000 - index
+          }),
+        )
+      })
+      expect((yield* models.available()).map((model) => model.id as string)).toEqual([
+        "big-pickle",
+        "new-free",
+        "codex",
+      ])
+    }),
+  )
+
   it.effect("defaults to big-pickle when only free HitTab models are available", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
