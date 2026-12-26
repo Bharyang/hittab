@@ -39,10 +39,34 @@ createServer((request, response) => {
   setTimeout(() => response.writeHead(200, { "content-type": "text/html" }).end(page), Math.max(0, started + SLOW - Date.now()))
 }).listen(5999, "127.0.0.1")
 
+// Changes files after a prompt, then works on a goal in two rounds, slowly enough to be photographed.
+const words = (message) => (typeof message?.content === "string" ? message.content : JSON.stringify(message?.content ?? ""))
+let reviews = 0
+function changing(messages) {
+  const last = messages.at(-1)
+  const all = messages.map(words).join("\n")
+  const write = (say, code, key) => ({ text: say, tool: "execute", input: { code: `${code}\nreturn "changed ${key}"` } })
+  if (words(last).includes("You are now the reviewer"))
+    return reviews++ === 0
+      ? { text: '{"verdict":"continue","reason":"The second note is missing.","next_step":"Write the second note."}' }
+      : (log("GOAL MET"), { text: '{"verdict":"done","reason":"Both notes are there."}' })
+  if (all.includes("A goal is now active")) {
+    if (all.includes("changed second")) return { text: "Both notes are written." }
+    if (all.includes("Write the second note")) return write("The first note is there, so now I'm writing the second one.", `await tools.write({ path: "second.txt", content: "two\\n" })`, "second")
+    if (all.includes("changed first")) return { text: "The first note is written." }
+    return write("I'll write the two notes one by one, starting with the first.", `await tools.write({ path: "first.txt", content: "one\\n" })`, "first")
+  }
+  if (all.includes("changed greeting")) return (log("CHANGES DONE"), { text: "The greeting now says hello in two languages, and there is a new page for it." })
+  return write("I'll make the greeting bilingual and add a page that shows it.", `await tools.edit({ path: "greeting.txt", oldString: "Hello", newString: "Hello\\nNamaste" })
+await tools.write({ path: "page.html", content: "<h1>Hello</h1>\\n<p>Namaste</p>\\n" })`, "greeting")
+}
+
 function answer(body) {
   const tools = (body.tools ?? []).map((tool) => tool.function?.name)
   const results = (body.messages ?? []).filter((message) => message.role === "tool")
   if (results.length > 0) log("result", results.length, JSON.stringify(results.at(-1).content).slice(0, 1500))
+  if (body.model === "changes" && tools.includes("execute")) return changing(body.messages)
+  if (body.model === "changes" && words(body.messages.at(-1)).includes("You are now the reviewer")) return changing(body.messages)
   if (tools.includes("execute")) {
     const code = browsing[results.length]
     return code ? { tool: "execute", input: { code } } : { text: "BROWSER CHECK DONE" }
@@ -58,6 +82,7 @@ createServer(async (request, response) => {
   if (request.method !== "POST") return response.writeHead(200, { "content-type": "application/json" }).end(`{"object":"list","data":[{"id":"stand-in","object":"model"}]}`)
   const body = JSON.parse(text)
   const next = answer(body)
+  if (body.model === "changes" && next.tool) await new Promise((resolve) => setTimeout(resolve, 6000))
   log("asked", request.url, `tools=${(body.tools ?? []).map((tool) => tool.function?.name).join(",").slice(0, 300)}`, "->", next.tool ?? next.text)
   const id = `call_${Date.now()}`
   const call = next.tool && { id, type: "function", function: { name: next.tool, arguments: JSON.stringify(next.input) } }
@@ -70,7 +95,7 @@ createServer(async (request, response) => {
     )
   response.writeHead(200, { "content-type": "text/event-stream" })
   const send = (choices, more = {}) => response.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", choices, ...more })}\n\n`)
-  send([{ index: 0, delta: { role: "assistant", ...(call ? { tool_calls: [{ index: 0, ...call }] } : { content: next.text }) }, finish_reason: null }])
+  send([{ index: 0, delta: { role: "assistant", ...(call ? { tool_calls: [{ index: 0, ...call }], ...(next.text ? { content: next.text } : {}) } : { content: next.text }) }, finish_reason: null }])
   send([{ index: 0, delta: {}, finish_reason }])
   send([], { usage })
   response.end("data: [DONE]\n\n")
