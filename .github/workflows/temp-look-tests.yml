@@ -1,0 +1,23 @@
+name: temp-look-tests
+on:
+  push:
+    branches: [look]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { dir: core, files: "test/session-diff.test.ts test/plugin/goal.test.ts test/plugin/goal-watchdog.test.ts test/session-system-prompt.test.ts test/telegram-format.test.ts test/telegram-live.test.ts" }
+          - { dir: server, files: "test/telegram.test.ts" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/setup-bun
+        with: { bun-version: 1.4.4 }
+      - working-directory: packages/${{ matrix.dir }}
+        run: bun test ${{ matrix.files }}

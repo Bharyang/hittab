@@ -496,7 +496,7 @@ mod imp {
             "backgroundActivity".into(),
             st.background_activity.name().into(),
         );
-        s.insert("showTurnDiffs".into(), st.turn_diffs.into());
+        s.insert("showChangedFiles".into(), st.turn_diffs.into());
         s.insert("wrapCodeBlocks".into(), st.wrap_code_blocks.into());
         s.insert(
             "scrollToBottomOnSubmit".into(),

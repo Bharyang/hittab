@@ -11,5 +11,11 @@
   "clear": "Clear",
   "dismiss": "Dismiss",
   "clearCommand": "Clear goal",
-  "clearDescription": "Dismiss or clear the current chat's goal"
+  "clearDescription": "Dismiss or clear the current chat's goal",
+  "edit": "Edit",
+  "editTitle": "Edit goal",
+  "editPlaceholder": "What should HitTab keep working on until it's done?",
+  "editNote": "HitTab carries on with the new words. What it already did stays.",
+  "save": "Save",
+  "cancel": "Cancel"
 }

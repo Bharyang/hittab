@@ -28,6 +28,7 @@ pub mod sidebar_nav;
 pub mod theme_gallery;
 pub mod theme_picker;
 
+pub mod telegram;
 pub mod timeline;
 pub mod worktrees;
 
@@ -98,6 +99,7 @@ pub struct State {
     pub own_tools: own_tools::State,
     /// Plugins installed from GitHub, and the services being connected.
     pub addons: addons::State,
+    pub telegram: telegram::State,
 }
 
 impl State {
@@ -177,6 +179,7 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
             roles::load(host);
         }
         Page::Behavior => behavior::load(host),
+        Page::Telegram => telegram::load(host),
         Page::Extensions => {
             own_tools::load(host);
             addons::load(host);
@@ -727,6 +730,7 @@ fn unavailable_page_meta(s: &dyn SettingsHost, page: &Page) -> Option<(&'static 
         Page::Roles => ("settings-roles-page", t!("settings.roles.title"), t!("settings.roles.description")),
         Page::Behavior => ("settings-behavior-page", t!("rune.settings.behavior.title"), t!("rune.settings.behavior.description")),
         Page::Extensions => ("settings-extensions-page", t!("settings.tab.extensions"), t!("settings.extensions.description")),
+        Page::Telegram => ("settings-telegram-page", t!("rune.telegram.title"), t!("rune.telegram.description")),
         Page::Worktrees => ("settings-workspaces-page", t!("settings.tab.workspaces"), t!("settings.workspaces.description")),
         _ => ("settings-projects-page", t!("settings.projects.title"), t!("settings.projects.description")),
     })
@@ -750,6 +754,7 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
         Page::General => general::view(s, p),
         Page::Appearance => appearance::view(s, p),
         Page::Notifications => notifications::view(s, p),
+        Page::Telegram => telegram::view(s, p),
         Page::Shortcuts => shortcuts::view(s, p),
         Page::Servers => servers::view(s, p),
         Page::Experimental => experimental::view(s, p),

@@ -120,6 +120,8 @@ pub struct CollapsedCallSummary {
 }
 
 impl CollapsedCallSummary {
+    /// Single-line title, as [`super::ToolSummary::title`] gives a call made directly.
+    pub fn title(&self) -> String { super::input::tool_title_from_scan(&self.tool, &self.input_summary) }
     /// Raw JSON object of this inner call's `metadata`, decompressing on demand if cold.
     #[inline]
     pub fn metadata(&self) -> Option<Cow<'_, str>> {

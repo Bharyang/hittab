@@ -60,6 +60,7 @@ export const Plugin = define({
     const rpc = yield* ctx.rpc
       .register(Goal.Definition, {
         get: (input) => read(input.sessionID).pipe(Effect.map((goal) => goal ?? null)),
+        edit: (input) => reword(Session.ID.make(input.sessionID), input.objective.trim()),
       })
       .pipe(Effect.orDie)
 
@@ -70,6 +71,43 @@ export const Plugin = define({
         .emit("changed", { sessionID, goal: goal ?? null })
         .pipe(Effect.catchCause((cause) => Effect.logWarning("failed to publish a goal change", { sessionID, cause })))
     })
+
+    const reword: (sessionID: Session.ID, objective: string) => Effect.Effect<{ readonly problem?: string }> = Effect.fn(
+      "GoalPlugin.reword",
+    )(
+      function* (sessionID: Session.ID, objective: string) {
+        const goal = yield* read(sessionID)
+        if (!goal) return { problem: "No goal is set." }
+        if (!objective) return { problem: "Write what the goal is." }
+        if (objective.length > MAX_OBJECTIVE)
+          return { problem: `A goal is limited to ${MAX_OBJECTIVE} characters (got ${objective.length}).` }
+        if (objective === goal.objective) return {}
+        const { reason: _, stalls: __, ...kept } = goal
+        const next: State = { ...kept, objective, updatedAt: yield* updatedAt(goal) }
+        // Resuming a paused goal tells the model its new words.
+        if (goal.status === "paused") {
+          yield* write(sessionID, next)
+          return {}
+        }
+        const active: State = { ...next, status: "active", rounds: 1, boot: boot() }
+        yield* ctx.session.synthetic({
+          sessionID,
+          text: continuation(active, ["The user changed the goal to the objective above. It replaces the earlier one."]),
+          metadata: { source: "goal", goalID: active.id },
+          description: `Goal changed: ${truncate(objective, 120)}`,
+        })
+        yield* write(sessionID, active)
+        return {}
+      },
+      (effect, sessionID) =>
+        locks.withLock(sessionID)(effect).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("failed to change the goal", { sessionID, cause }).pipe(
+              Effect.as({ problem: "The goal couldn't be changed. Try again." }),
+            ),
+          ),
+        ),
+    )
 
     // Admission may wake the runner or commit a staged revert. Both must see the state after the command.
     const snapshot = (sessionID: Session.ID) => locks.withLock(sessionID)(read(sessionID))
@@ -254,11 +292,12 @@ export const Plugin = define({
         updatedAt: yield* updatedAt(goal),
       }
       if (!(yield* replace(sessionID, goal, next))) return
-      // No description: timelines hide the continuation, and the pinned goal shows that the loop is still running.
       yield* ctx.session.synthetic({
         sessionID,
         text: continuation(next, [verdict.reason, verdict.next_step && `Next step: ${verdict.next_step}`]),
         metadata: { source: "goal", goalID: next.id },
+        // People follow a long goal by what each round still has to do.
+        description: `Goal, round ${next.rounds + 1}: ${truncate(verdict.next_step || verdict.reason, 200)}`,
       })
     })
 

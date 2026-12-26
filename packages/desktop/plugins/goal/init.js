@@ -2,7 +2,8 @@
 // pill above its composer with its own glyph, Following goal, Goal paused or Goal reached, and a
 // popover with the objective, the last reason and the actions that apply. The server's goal
 // plugin owns the goal and serves it over its RPC (`hittab.goal`): `get` reads it, `changed`
-// keeps it current, and the actions run `/goal pause|resume|clear` as the session's command.
+// keeps it current, the actions run `/goal pause|resume|clear` as the session's command, and
+// Edit rewords it with `edit`.
 
 const plugin = require("@hittab/plugin");
 
@@ -26,6 +27,9 @@ module.exports = plugin.defineWindow((ctx) => {
     const Servers = ctx.GetService("Servers");
     const Toast = ctx.GetService("Toast");
     const Popover = ctx.GetService("Popover");
+    const Dialog = ctx.GetService("Dialog");
+    // The words in the Edit dialog.
+    const objective = ctx.CreateEditor("");
     // Fired on every real change: it redraws the window and keys the menu's memo.
     const changed = ctx.CreateSignal();
     // Write-through cache kept fresh by `Server.Connected` (sorted ahead of
@@ -45,6 +49,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 Servers,
                 Toast,
                 Popover,
+                Dialog,
+                objective,
                 changed,
                 machine: getMachine(),
                 shared,
@@ -97,6 +103,16 @@ module.exports = plugin.defineWindow((ctx) => {
         renderMenu(view, props) {
             return getMenuMod().render(view, props, getController());
         },
+    });
+
+    ctx.AddDialog({
+        id: "edit",
+        title: I18n.T("editTitle"),
+        render: (view) =>
+            view.Memo("goal-edit", `${objective.Version()}:${I18n.Locale().id}`, () =>
+                getMenuMod().renderEdit(objective, getController())
+            ),
+        onDismiss: () => getController().closeEdit(),
     });
 
     ctx.AddCommand({

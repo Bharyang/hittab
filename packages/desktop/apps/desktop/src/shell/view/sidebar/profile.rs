@@ -134,7 +134,7 @@ fn menu(s: &App) -> Menu {
         .above()
         .gap(6.0)
         .min_width(216.0)
-        .rows_before_scroll(13.0)
+        .rows_before_scroll(14.0)
         .item(Item::new("settings", t!("sidebar.settings")).icon(&ic::SETTINGS_GEAR).keycaps(crate::keymap::Bind::Settings.keycaps()))
         .submenu_icon("appearance", t!("settings.general.section.appearance"), Page::Appearance.icon(), schemes)
         .item(Item::new("language", t!("settings.general.row.language.title")).icon(Page::General.icon()))
@@ -143,6 +143,7 @@ fn menu(s: &App) -> Menu {
         .separator()
         .item(account.icon(&ic::GLOBE))
         .items(usage_ring::team(s).map(|team| Item::new("team", t!("rune.profile.team.see", company = team.company)).icon(&ic::OUTLINE_EYE)))
+        .item(Item::new("telegram", t!("rune.telegram.connect")).icon(Page::Telegram.icon()))
         .item(Item::new("setup", t!("rune.setup.title")).icon(&ic::CIRCLE_CHECK))
         .item(Item::new("connect", t!("command.provider.connect")).icon(Page::Providers.icon()))
         .item(Item::new("founders", t!("rune.founders.title")).icon(Page::Founders.icon()))
@@ -172,6 +173,10 @@ fn pick(s: &mut App, id: &str, tx: &mut Tx) {
             if let Some(url) = usage_ring::team(s).map(|team| team.url.to_string()) {
                 crate::open_in::open_external(tx, &url);
             }
+        }
+        "telegram" => {
+            s.open_settings_page(Page::Telegram, tx);
+            crate::settings::pages::telegram::connect(s, tx);
         }
         "setup" => crate::setup::open(s, tx),
         "founders" => s.open_settings_page(Page::Founders, tx),

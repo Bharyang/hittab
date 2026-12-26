@@ -160,6 +160,22 @@ controller.create = function (deps) {
                 const attempt = effect.attempt;
                 const key = effect.key;
                 const session = effect.session;
+                if (effect.action === "edit") {
+                    const path = `/api/rpc/hittab.goal/edit?location%5Bdirectory%5D=${Server.EncodeUri(effect.directory)}`;
+                    guard(
+                        attempt,
+                        machine.COMMAND_TIMEOUT,
+                        () => Server.RequestAsync("POST", path, { input: { sessionID: session, objective: effect.objective } }),
+                        (res) => {
+                            const json = res.json !== null && typeof res.json === "object" ? res.json : {};
+                            const output = json.output || (json.data && json.data.output) || {};
+                            const problem = typeof output.problem === "string" ? output.problem : null;
+                            return { type: "command.settled", key, attempt, error: res.ok ? problem : res.error || "" };
+                        },
+                        { type: "command.timed-out", key, attempt }
+                    );
+                    continue;
+                }
                 const body = { name: "goal", text: effect.action };
                 guard(
                     attempt,
@@ -289,6 +305,40 @@ controller.create = function (deps) {
         return { label: I18n.T(view.label), icon: view.icon, tone: view.tone };
     }
 
+    // The goal the Edit dialog changes, and its words. They stay with it if the person opens another chat.
+    let editing = null;
+
+    function openEdit(key, session) {
+        const goal = machine.goal(state, key);
+        const target = state.target;
+        if (goal == null || target == null || target.key !== key) {
+            return;
+        }
+        editing = { key, session, directory: target.directory };
+        deps.objective.SetText(goal.objective);
+        Popover.Close();
+        deps.Dialog.Open("edit");
+        deps.objective.Focus();
+    }
+
+    function saveEdit() {
+        const objective = deps.objective.Text().trim();
+        if (editing == null || objective === "" || machine.busy(state, editing.key)) {
+            return;
+        }
+        const { key, session, directory } = editing;
+        const goal = machine.goal(state, key);
+        closeEdit();
+        if (goal == null || goal.objective !== objective) {
+            dispatch({ type: "command", key, session, directory, action: "edit", objective });
+        }
+    }
+
+    function closeEdit() {
+        editing = null;
+        deps.Dialog.Close();
+    }
+
     function isClearHidden() {
         if (!shared.hasGoal) {
             return true;
@@ -341,6 +391,9 @@ controller.create = function (deps) {
         onServerConnected,
         onGoalChanged,
         show,
+        openEdit,
+        saveEdit,
+        closeEdit,
         isClearHidden,
         isClearEnabled,
         runClear,

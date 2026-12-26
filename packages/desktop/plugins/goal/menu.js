@@ -51,6 +51,15 @@ menu.render = function (view, props, deps) {
         } else if (goal.status === "paused") {
             actions.push(button("resume", "resume"));
         }
+        actions.push(
+            ui.button({
+                key: "goal-edit",
+                text: I18n.T("edit"),
+                size: "small",
+                disabled: busy,
+                onPress: () => deps.openEdit(skey, sid),
+            })
+        );
         // A reached goal has nothing left to stop, so clearing it only dismisses the pill.
         if (goal.status === "complete") {
             actions.push(button("clear", "dismiss"));
@@ -91,6 +100,40 @@ menu.render = function (view, props, deps) {
             ui.row({ key: "goal-actions", w: "full", gap: 8, wrap: true, pt: 4 }, actions),
         ]);
     });
+};
+
+// The words of the goal, to change. Enter starts a new line, and Mod+Enter saves.
+menu.renderEdit = function (objective, deps) {
+    const I18n = deps.I18n;
+    return ui.col({ key: "goal-edit-dialog", w: "full" }, [
+        ui.row({ w: "full", pad: 16, align: "center" }, [
+            ui.text(I18n.T("editTitle"), { size: 13, weight: "medium", lineHeight: 16, tracking: -0.04, color: "text-chrome" }),
+        ]),
+        ui.col({ w: "full", px: 16, gap: 8 }, [
+            ui.field({
+                key: "goal-objective-field",
+                editor: objective,
+                placeholder: I18n.T("editPlaceholder"),
+                label: I18n.T("editTitle"),
+                size: "large",
+                multiline: true,
+                w: "full",
+                dir: "auto",
+                onSubmit: () => deps.saveEdit(),
+            }),
+            ui.text(I18n.T("editNote"), { size: 12, lineHeight: 18, wrap: true, color: "text-muted" }),
+        ]),
+        ui.row({ w: "full", pad: 16, gap: 8, justify: "end" }, [
+            ui.button({ key: "goal-edit-cancel", text: I18n.T("cancel"), onPress: () => deps.closeEdit() }),
+            ui.button({
+                key: "goal-edit-save",
+                text: I18n.T("save"),
+                variant: "primary",
+                disabled: objective.Text().trim() === "",
+                onPress: () => deps.saveEdit(),
+            }),
+        ]),
+    ]);
 };
 
 module.exports = menu;

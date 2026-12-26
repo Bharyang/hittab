@@ -222,6 +222,26 @@ describe("Session.diff", () => {
           yield* idle("succeeded")
           expect(yield* diff()).toEqual([["first.txt", "modified", 1, 1]])
 
+          // A goal has no prompt: its notices open the turn, and all its rounds count.
+          const notice = (text: string) =>
+            sessions
+              .synthetic({ sessionID: created.id, text, resume: false })
+              .pipe(Effect.andThen(SessionInbox.promote(database.db, bus, created.id, "steer")))
+          yield* notice("Goal: edit both")
+          yield* step(write("first.txt", "first by goal\n"), "recorded")
+          yield* notice("Goal, round 2")
+          yield* step(write("second.txt", "second by goal\n"), "recorded")
+          yield* idle("succeeded")
+          const rounds = [
+            ["first.txt", "modified", 1, 1],
+            ["second.txt", "modified", 1, 1],
+          ]
+          expect(yield* diff()).toEqual(rounds)
+          const opened = (yield* sessions.messages({ sessionID: created.id, order: "desc" })).find(
+            (message) => message.type === "synthetic" && message.text === "Goal: edit both",
+          )
+          expect(yield* diff({ from: opened?.id })).toEqual(rounds)
+
           // Only a step still running in the active session compares against the working copy.
           yield* prompt("Delete the manual file")
           yield* step(() => fs.rm(path.join(directory, "manual.txt")), "running")

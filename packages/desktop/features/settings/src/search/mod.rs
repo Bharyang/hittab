@@ -223,6 +223,7 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
         };
         let keywords = match page {
             Page::Shortcuts => "keybind keyboard hotkey",
+            Page::Telegram => "phone mobile remote bot qr scan messages",
             Page::About => "version license credits",
             Page::Founders => "support donate sponsor pledge logo",
             Page::Experimental => "experiments preview beta",

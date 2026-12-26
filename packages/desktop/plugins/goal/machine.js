@@ -339,7 +339,12 @@ function transition(state, event) {
         }
         const attempt = next(state);
         state.commands[event.key] = { attempt, action: event.action };
-        return [{ type: "command", attempt, key: event.key, session: event.session, action: event.action }];
+        const effect = { type: "command", attempt, key: event.key, session: event.session, action: event.action };
+        if (event.action === "edit") {
+            effect.directory = event.directory;
+            effect.objective = event.objective;
+        }
+        return [effect];
     }
     // A command settled, with the server's message when it failed, or timed out.
     const c = state.commands[event.key];

@@ -72,7 +72,7 @@ pub fn groups(s: &dyn SettingsHost) -> Vec<Vec<Page>> {
 
 /// Like [`groups`], reusing a pre-fetched `plugin_pages` slice.
 pub(crate) fn groups_with(s: &dyn SettingsHost, plugin_pages: &[PluginPageMeta]) -> Vec<Vec<Page>> {
-    let client = vec![Page::General, Page::Appearance, Page::Notifications, Page::Shortcuts];
+    let client = vec![Page::General, Page::Appearance, Page::Notifications, Page::Telegram, Page::Shortcuts];
     let mut ai = vec![Page::Providers, Page::Models];
     if is_builtin_page_visible(s, &Page::Roles) {
         ai.push(Page::Roles);
@@ -113,6 +113,7 @@ fn is_builtin_page_visible(s: &dyn SettingsHost, page: &Page) -> bool {
         Page::General
         | Page::Appearance
         | Page::Notifications
+        | Page::Telegram
         | Page::Shortcuts
         | Page::Providers
         | Page::Models

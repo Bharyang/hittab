@@ -371,9 +371,8 @@ fn lane_state_inner(
     let thought_row = s.thought_row(t, detail.busy, state.status());
     let compacting = state.status() == Some(LiveActivity::Working) && live_compaction(t, s.session_revert(session));
     let working = state.status().is_some() && !thought_row && !compacting;
-    let heading = (working && state.status() == Some(LiveActivity::Thinking))
-        .then(|| s.working_state().steady.borrow().heading(session, LiveActivity::Thinking).map(str::to_owned))
-        .flatten();
+    let heading = state.status().filter(|_| working)
+        .and_then(|shown| s.working_state().steady.borrow().heading(session, shown).map(str::to_owned));
     let retry = (state.status() == Some(LiveActivity::Retrying))
         .then(|| s.open_retry_copy(t, s.session_revert(session)))
         .flatten();

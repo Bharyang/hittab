@@ -637,14 +637,60 @@ fn step_steady(s: &dyn WorkingOps, clock: f64, new_turn: bool, visible: bool) ->
         separate,
         thought_folded,
     };
-    let fx = steady::step(&mut steady, event, |shown| match (seen, shown) {
-        (Some((id, LiveActivity::Thinking)), LiveActivity::Thinking) => {
-            s.grouped_thought_heading(id, &detail)
+    let fx = steady::step(&mut steady, event, |shown, lasted| {
+        let (id, raw) = seen?;
+        if raw != shown {
+            return None;
         }
-        _ => None,
+        let thought = (shown == LiveActivity::Thinking).then(|| s.grouped_thought_heading(id, &detail)).flatten();
+        thought.or_else(|| live_note(s, id, shown, lasted))
     });
     w.steady_due.set(steady.due(timing));
     fx.changed
+}
+
+/// What stands beside the status line's words: what the step works on and, once it lasts, for how
+/// long. While the model thinks there is nothing to name, so a light remark stands there instead,
+/// another one each step and each time it lasts.
+fn live_note(s: &dyn WorkingOps, id: &str, activity: LiveActivity, lasted: f64) -> Option<String> {
+    let revert = s.session_revert(id);
+    let remark = |lines: &[&'static str]| {
+        let step = with_transcript(s, id, |t| {
+            crate::run_state::current_step(t, revert).map_or(0, |(_, a)| a.id.bytes().map(usize::from).sum::<usize>())
+        });
+        let turn = step.unwrap_or(0) + (lasted / 10.0) as usize;
+        Some(lines[turn % lines.len()].to_owned())
+    };
+    let time = (lasted >= 10.0).then(|| {
+        let secs = lasted as u64;
+        if secs < 60 { format!("{secs}s") } else { format!("{}m {}s", secs / 60, secs % 60) }
+    });
+    match activity {
+        LiveActivity::Thinking => remark(&[
+            hittab_i18n::t!("rune.live.thinking.1"),
+            hittab_i18n::t!("rune.live.thinking.2"),
+            hittab_i18n::t!("rune.live.thinking.3"),
+            hittab_i18n::t!("rune.live.thinking.4"),
+            hittab_i18n::t!("rune.live.thinking.5"),
+            hittab_i18n::t!("rune.live.thinking.6"),
+        ]),
+        LiveActivity::Working => remark(&[
+            hittab_i18n::t!("rune.live.working.1"),
+            hittab_i18n::t!("rune.live.working.2"),
+            hittab_i18n::t!("rune.live.working.3"),
+            hittab_i18n::t!("rune.live.working.4"),
+            hittab_i18n::t!("rune.live.working.5"),
+            hittab_i18n::t!("rune.live.working.6"),
+        ]),
+        LiveActivity::WaitingShell | LiveActivity::WaitingScript | LiveActivity::Doing(_) | LiveActivity::WaitingSubagents { .. } => {
+            let target = with_transcript(s, id, |t| crate::run_state::step_target(t, revert)).flatten();
+            match (target, time) {
+                (Some(target), Some(time)) => Some(format!("{target} · {time}")),
+                (target, time) => target.or(time),
+            }
+        }
+        LiveActivity::Preparing(_) | LiveActivity::WaitingUser(_) | LiveActivity::Retrying => None,
+    }
 }
 
 /// When the pass a new label interrupted ends, on the app clock, while one is finishing:

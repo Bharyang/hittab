@@ -23,6 +23,8 @@ pub enum Page {
     General,
     Appearance,
     Notifications,
+    /// Using this computer's HitTab from a phone.
+    Telegram,
     Shortcuts,
     Servers,
     Experimental,
@@ -49,6 +51,7 @@ impl Page {
             Page::General => "general",
             Page::Appearance => "appearance",
             Page::Notifications => "notifications",
+            Page::Telegram => "telegram",
             Page::Shortcuts => "shortcuts",
             Page::Servers => "servers",
             Page::Experimental => "experimental",
@@ -73,6 +76,7 @@ impl Page {
             "general" | "preferences" | "" => Page::General,
             "appearance" => Page::Appearance,
             "notifications" => Page::Notifications,
+            "telegram" => Page::Telegram,
             "shortcuts" | "keybinds" => Page::Shortcuts,
             "servers" | "server" => Page::Servers,
             "experimental" => Page::Experimental,
@@ -97,6 +101,7 @@ impl Page {
             Page::General => t!("settings.general.section.general"),
             Page::Appearance => t!("settings.general.section.appearance"),
             Page::Notifications => t!("settings.tab.notifications"),
+            Page::Telegram => t!("rune.telegram.title"),
             Page::Shortcuts => t!("settings.shortcuts.title"),
             Page::Servers => t!("settings.section.server"),
             Page::Experimental => t!("settings.tab.experimental"),
@@ -120,7 +125,7 @@ impl Page {
     pub fn per_server(&self) -> bool {
         matches!(
             self,
-            Page::Providers | Page::Models | Page::Roles | Page::Behavior | Page::Extensions | Page::Projects | Page::Worktrees | Page::Project(..)
+            Page::Providers | Page::Models | Page::Roles | Page::Behavior | Page::Extensions | Page::Projects | Page::Worktrees | Page::Telegram | Page::Project(..)
         )
     }
 
@@ -136,6 +141,7 @@ impl Page {
             Page::General => &ic::SLIDERS,
             Page::Appearance => &ic::APPEARANCE,
             Page::Notifications => &ic::NOTIFICATIONS,
+            Page::Telegram => &ic::SPEECH_BUBBLE,
             Page::Shortcuts => &ic::KEYBOARD,
             Page::Servers => &ic::SERVER,
             Page::Experimental => &ic::FLASK,

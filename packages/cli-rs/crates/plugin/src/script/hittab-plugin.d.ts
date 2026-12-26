@@ -4475,6 +4475,19 @@ declare module "hittab:plugin" {
 
   export type SpaceValue = string
 
+  export type TelegramInfo = {
+    status: "off"
+  } | {
+    status: "waiting"
+    url: string
+    expires: number | "Infinity" | "-Infinity" | "NaN"
+  } | {
+    status: "linked"
+    person: string
+    computer: string
+    problem?: string
+  }
+
   export type TokenUsageInfo = {
     input: number
     output: number
@@ -5619,6 +5632,13 @@ declare module "hittab:plugin" {
           title?: string | null
         }) => Promise<PersistentPtyInfo>
       }
+      project: {
+        clone: (input: {
+          remote: string
+        }) => Promise<{
+          directory: string
+        }>
+      }
       push: {
         device: {
           register: (input: {
@@ -5798,6 +5818,12 @@ declare module "hittab:plugin" {
             cursor: SpaceCursor
           }>
         }>
+      }
+      telegram: {
+        changed: (input?: {}) => Promise<TelegramInfo>
+        get: (input?: {}) => Promise<TelegramInfo>
+        link: (input?: {}) => Promise<TelegramInfo>
+        unlink: (input?: {}) => Promise<TelegramInfo>
       }
       usage: {
         card: (input?: {

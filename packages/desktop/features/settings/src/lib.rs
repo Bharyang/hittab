@@ -173,9 +173,10 @@ pub struct Settings {
     /// Keep screen active as the app kept it before the Pairing plugin: read once to move it into
     /// the plugin's store.
     pub keep_screen_active: bool,
-    /// Preferences › Timeline: what of a turn's work shows (`general.timelineDetail`), the
+    /// Preferences › Timeline: what of a turn's work shows (`chatDetail`), the
     /// column (`timelineWidth`), where background work shows (`backgroundActivity`) and
-    /// whether a finished turn lists its changed files (`showTurnDiffs`).
+    /// whether a finished turn lists its changed files (`showChangedFiles`; every profile once saved
+    /// `showTurnDiffs` as off without being asked, so that key is no longer read).
     pub timeline_detail: hittab_runtime::detail::Detail,
     pub timeline_width: TimelineWidth,
     pub background_activity: BackgroundActivity,
@@ -251,7 +252,7 @@ impl Default for Settings {
             timeline_detail: hittab_runtime::detail::Detail::default(),
             timeline_width: TimelineWidth::default(),
             background_activity: BackgroundActivity::default(),
-            turn_diffs: false,
+            turn_diffs: true,
             wrap_code_blocks: false,
             scroll_to_bottom_on_submit: true,
             file_links: FileLinks::default(),
@@ -327,10 +328,10 @@ impl Settings {
         m.insert("sounds".into(), self.sounds.to_json());
         m.insert("keybinds".into(), json!(self.keybinds));
         m.insert("keepScreenActive".into(), json!(self.keep_screen_active));
-        m.insert("timelineDetail".into(), self.timeline_detail.to_json());
+        m.insert("chatDetail".into(), self.timeline_detail.to_json());
         m.insert("timelineWidth".into(), json!(self.timeline_width.name()));
         m.insert("backgroundActivity".into(), json!(self.background_activity.name()));
-        m.insert("showTurnDiffs".into(), json!(self.turn_diffs));
+        m.insert("showChangedFiles".into(), json!(self.turn_diffs));
         m.insert("wrapCodeBlocks".into(), json!(self.wrap_code_blocks));
         m.insert("scrollToBottomOnSubmit".into(), json!(self.scroll_to_bottom_on_submit));
         m.insert("fileLinks".into(), json!(self.file_links.name()));
@@ -419,10 +420,10 @@ impl Settings {
             sounds: if v["sounds"].is_object() { Sounds::from_json(&v["sounds"]) } else { Sounds::default() },
             keybinds: parse_keybinds(&v["keybinds"]),
             keep_screen_active: v["keepScreenActive"].as_bool().unwrap_or(false),
-            timeline_detail: hittab_runtime::detail::Detail::from_json(&v["timelineDetail"]),
+            timeline_detail: saved_detail(v),
             timeline_width: TimelineWidth::parse(v["timelineWidth"].as_str()),
             background_activity: BackgroundActivity::parse(v["backgroundActivity"].as_str()),
-            turn_diffs: v["showTurnDiffs"].as_bool().unwrap_or(false),
+            turn_diffs: v["showChangedFiles"].as_bool().unwrap_or(d.turn_diffs),
             wrap_code_blocks: v["wrapCodeBlocks"].as_bool().unwrap_or(false),
             scroll_to_bottom_on_submit: v["scrollToBottomOnSubmit"].as_bool().unwrap_or(d.scroll_to_bottom_on_submit),
             file_links: FileLinks::parse(v["fileLinks"].as_str()),
@@ -775,3 +776,16 @@ pub fn poll(host: &mut dyn SettingsHost, now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
+/// How much of the work the chat shows. Compact was the default until 1.0.8 and every profile saved it unasked, so
+/// a profile from then that has it gets today's default.
+fn saved_detail(v: &Value) -> hittab_runtime::detail::Detail {
+    use hittab_runtime::detail::Detail;
+    if v["chatDetail"].is_object() {
+        return Detail::from_json(&v["chatDetail"]);
+    }
+    if !v["timelineDetail"].is_object() {
+        return Detail::default();
+    }
+    let before = Detail::from_json(&v["timelineDetail"]);
+    if before.preset() == Some(2) { Detail::default() } else { before }
+}

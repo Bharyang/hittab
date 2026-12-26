@@ -36,6 +36,7 @@ import { makeMachine, makeMachineLink } from "./machine"
 import { makePersistentPtyHandoff } from "./persistent-pty-handoff"
 import { makeMediaGet } from "./media"
 import { makePush } from "./push"
+import { makeTelegram } from "./telegram"
 import { makeSpace } from "./space"
 import { type Outbound, runPtySocket } from "./pty-socket"
 
@@ -73,6 +74,7 @@ export const PersistentPtyHandler = HttpApiBuilder.group(Api, "server.experiment
     const machineLink = yield* makeMachineLink
     const browserTunnel = yield* makeBrowserTunnel
     const push = yield* makePush
+    const telegram = yield* makeTelegram
 
     return handlers
       .handleRaw("media.get", (ctx) => mediaGet(ctx.params.hash, ctx.request))
@@ -94,6 +96,10 @@ export const PersistentPtyHandler = HttpApiBuilder.group(Api, "server.experiment
       .handleRaw("machine.file.read", (ctx) => machine.fileRead(ctx.query.path, ctx.request, ctx.query.ticket))
       .handle("machine.file.list", (ctx) => machine.fileList(ctx.query.path))
       .handle("push.get", () => push.get())
+      .handle("telegram.get", () => telegram.get())
+      .handle("telegram.changed", () => telegram.changed())
+      .handle("telegram.link", () => telegram.link())
+      .handle("telegram.unlink", () => telegram.unlink())
       .handle("push.device.register", (ctx) => push.register(ctx.params.deviceID, ctx.payload))
       .handle("push.device.remove", (ctx) => push.remove(ctx.params.deviceID))
       .handle("push.device.update", (ctx) => push.update(ctx.params.deviceID, ctx.payload))

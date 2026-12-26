@@ -235,6 +235,10 @@ pub trait SettingsHost: hittab_kernel::AppEnv + hittab_kernel::AppFeedback + hit
         rune::col()
     }
     fn founders_opened(&mut self) {}
+    /// `text` as a QR code of dark modules, `size` points wide.
+    fn qr_code(&self, _text: &str, _size: f32) -> El {
+        el()
+    }
     fn sync_catalogs(&mut self, _dir: Option<&str>) {}
     fn integrations(&self, _dir: Option<&str>) -> Option<&[std::sync::Arc<Integration>]> {
         None

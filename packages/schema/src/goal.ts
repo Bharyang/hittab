@@ -27,7 +27,7 @@ export const State = Schema.Struct({
 
 /**
  * The `/goal` plugin's RPC. Clients read a Session's goal with `get` and keep it current from `changed`, which the
- * plugin publishes in the Session's Location on every write. A Session's goal is its own: children and forks start
+ * plugin publishes in the Session's Location on every write, and reword it with `edit`. A Session's goal is its own: children and forks start
  * without one. The schemas are Standard Schemas too, so Promise clients can call it.
  */
 export const Definition = Rpc.define({
@@ -36,6 +36,11 @@ export const Definition = Rpc.define({
     get: {
       input: Schema.toStandardSchemaV1(Schema.Struct({ sessionID: Schema.String })),
       output: Schema.toStandardSchemaV1(Schema.NullOr(State)),
+    },
+    /** Rewords the goal and carries on with it. A paused goal stays paused. `problem` says why it couldn't. */
+    edit: {
+      input: Schema.toStandardSchemaV1(Schema.Struct({ sessionID: Schema.String, objective: Schema.String })),
+      output: Schema.toStandardSchemaV1(Schema.Struct({ problem: optional(Schema.String) })),
     },
   },
   events: {

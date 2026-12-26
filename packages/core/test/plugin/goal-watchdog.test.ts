@@ -50,7 +50,11 @@ const step = (stepSessionID: Session.ID) =>
 const run = Effect.fnUntraced(function* (seed?: Goal.State) {
   const stored = new Map<string, Schema.Json>(seed ? [[`session:${sessionID}`, seed]] : [])
   const changed: unknown[] = []
-  const handlers: { get?: (input: { sessionID: string }) => Effect.Effect<Goal.State | null> } = {}
+  const handlers: {
+    get?: (input: { sessionID: string }) => Effect.Effect<Goal.State | null>
+    edit?: (input: { sessionID: string; objective: string }) => Effect.Effect<{ readonly problem?: string }>
+  } = {}
+  const told: string[] = []
   const events = yield* Queue.unbounded<Watched>()
   const commands: CommandDefinition[] = []
   const info = (id: Session.ID) =>
@@ -66,7 +70,7 @@ const run = Effect.fnUntraced(function* (seed?: Goal.State) {
     hook: (() => Effect.void) as never,
     get: (input) => Effect.sync(() => info(input.sessionID)),
     update: () => Effect.void,
-    synthetic: () => Effect.void as never,
+    synthetic: ((input: { description?: string }) => Effect.sync(() => void told.push(input.description ?? ""))) as never,
   }
   yield* GoalPlugin.Plugin.effect(
     host({
@@ -85,10 +89,10 @@ const run = Effect.fnUntraced(function* (seed?: Goal.State) {
           throw new Error("unused rpc.client")
         },
         {
-          // SAFETY: the goal plugin registers one RPC, whose `get` handler and `changed` events these tests observe.
+          // SAFETY: the goal plugin registers one RPC, whose handlers and `changed` events these tests observe.
           register: ((_definition: unknown, registered: typeof handlers) =>
             Effect.sync(() => {
-              handlers.get = registered.get
+              Object.assign(handlers, registered)
               return {
                 dispose: Effect.void,
                 events: { emit: (_name: string, data: unknown) => Effect.sync(() => void changed.push(data)) },
@@ -111,6 +115,9 @@ const run = Effect.fnUntraced(function* (seed?: Goal.State) {
   return {
     goal: () => Option.getOrUndefined(Schema.decodeUnknownOption(Goal.State)(stored.get(`session:${sessionID}`))),
     changed,
+    told,
+    edit: (objective: string) =>
+      handlers.edit?.({ sessionID, objective }) ?? Effect.die("the goal RPC was not registered"),
     get: () => handlers.get?.({ sessionID }) ?? Effect.die("the goal RPC was not registered"),
     command: (text: string) =>
       Effect.forEach(commands, (definition) =>
@@ -234,6 +241,25 @@ describe("goal plugin waiting", () => {
         { sessionID, goal: { status: "paused", reason: "Paused by the user" } },
         { sessionID, goal: null },
       ])
+    }),
+  )
+
+  it.effect("rewords a goal, and tells the model unless it is paused", () =>
+    Effect.gen(function* () {
+      const plugin = yield* run()
+      expect(yield* plugin.edit("Anything")).toEqual({ problem: "No goal is set." })
+      yield* plugin.command("Ship the release")
+      expect(yield* plugin.edit("  ")).toEqual({ problem: "Write what the goal is." })
+
+      const before = plugin.told.length
+      expect(yield* plugin.edit(" Ship it on Friday ")).toEqual({})
+      expect(yield* plugin.get()).toMatchObject({ objective: "Ship it on Friday", status: "active", rounds: 1 })
+      expect(plugin.told.slice(before)).toEqual(["Goal changed: Ship it on Friday"])
+
+      yield* plugin.command("pause")
+      expect(yield* plugin.edit("Ship it on Monday")).toEqual({})
+      expect(yield* plugin.get()).toMatchObject({ objective: "Ship it on Monday", status: "paused" })
+      expect(plugin.told).toHaveLength(before + 1)
     }),
   )
 })

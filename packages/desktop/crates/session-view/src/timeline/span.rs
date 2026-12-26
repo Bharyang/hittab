@@ -673,10 +673,8 @@ pub(super) fn boundary(messages: &[Message], c: usize) -> bool {
 /// The run under way where message `c` starts (`execution`): its first prompt since the last run
 /// ended (clamped at `fork_at` so post-fork runs never inherit pre-fork changed files).
 pub(super) fn run_at(t: &Transcript, c: usize, fork_at: Option<usize>) -> Option<(String, BTreeSet<String>)> {
-    let first = run_start(t, c, fork_at)?;
-    let Message::User { id, .. } = t.messages.get(first)? else {
-        return None;
-    };
+    let first = run_opener(t, c, fork_at)?;
+    let id = t.messages.get(first)?.id().to_owned();
     let files = t.messages[first..c]
         .iter()
         .filter_map(|m| match m {
@@ -685,13 +683,30 @@ pub(super) fn run_at(t: &Transcript, c: usize, fork_at: Option<usize>) -> Option
         })
         .flatten()
         .collect();
-    Some((id.clone(), files))
+    Some((id, files))
 }
 
 /// Whether a run is open immediately before `c` (same predicate as [`run_at`] without scanning or
 /// allocating changed-file sets).
 pub(super) fn has_open_run(t: &Transcript, c: usize, fork_at: Option<usize>) -> bool {
-    run_start(t, c, fork_at).is_some_and(|first| matches!(t.messages.get(first), Some(Message::User { .. })))
+    run_opener(t, c, fork_at).is_some()
+}
+
+/// What opened the run under way at `c`: its first prompt, or the notice that started one nobody
+/// prompted, such as a goal or a finished background job.
+fn run_opener(t: &Transcript, c: usize, fork_at: Option<usize>) -> Option<usize> {
+    if let Some(first) = run_start(t, c, fork_at) {
+        return matches!(t.messages.get(first), Some(Message::User { .. })).then_some(first);
+    }
+    let floor = fork_at.filter(|&fk| fk <= c).unwrap_or(0);
+    let from = t.prev_idle_before(c).map_or(floor, |i| (i + 1).max(floor));
+    t.messages.get(from..c)?.iter().position(opens_run).map(|at| from + at)
+}
+
+/// Whether `m` can open a run without a prompt ([`run_opener`]).
+pub(super) fn opens_run(m: &Message) -> bool {
+    use hittab_kit::model::NoticeKind;
+    matches!(m, Message::Notice(n) if matches!(n.kind, NoticeKind::Text(_) | NoticeKind::Finished(_) | NoticeKind::Job { .. }))
 }
 
 /// Where the run under way at message `c` started: its first prompt since the last run ended,

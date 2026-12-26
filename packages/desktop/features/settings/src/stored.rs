@@ -30,7 +30,7 @@ static SHARED: [(&str, &str, &str); 25] = [
     ("timelineDetail", "general", "timelineDetail"),
     ("timelineWidth", "general", "timelineWidth"),
     ("backgroundActivity", "general", "backgroundActivity"),
-    ("showTurnDiffs", "general", "showTurnDiffs"),
+    ("showChangedFiles", "general", "showChangedFiles"),
     ("wrapCodeBlocks", "general", "wrapCodeBlocks"),
     ("newNavigation", "", "navigation"),
     ("reduceMotion", "appearance", "reduceMotion"),

@@ -227,6 +227,18 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
         s.settings.renderer = crate::settings::Renderer::Gpu;
     }),
     ("settings-notifications", |s| on(s, Page::Notifications)),
+    ("settings-telegram", |s| {
+        on(s, Page::Telegram);
+        super::pages::telegram::seed(s, super::pages::telegram::Info::Waiting { url: "https://t.me/example_bot?start=7Qm2cT9xLw4vBz8K".into() });
+    }),
+    ("settings-telegram-off", |s| {
+        on(s, Page::Telegram);
+        super::pages::telegram::seed(s, super::pages::telegram::Info::Off);
+    }),
+    ("settings-telegram-linked", |s| {
+        on(s, Page::Telegram);
+        super::pages::telegram::seed(s, super::pages::telegram::Info::Linked { person: "Sam Lee".into(), computer: "STUDIO-PC".into(), problem: None });
+    }),
     ("settings-shortcuts", |s| on(s, Page::Shortcuts)),
     ("settings-pairing", |s| on(s, Page::Plugin("pairing.pairing".into()))),
     ("settings-server", |s| on(s, Page::Servers)),

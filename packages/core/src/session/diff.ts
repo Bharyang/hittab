@@ -1,6 +1,6 @@
 export * as SessionDiff from "./diff.js"
 
-import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm"
 import { Context, Effect, Schema } from "effect"
 import { Location } from "@hittab/schema/location"
 import { Database } from "../database/database.js"
@@ -50,11 +50,11 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
   const sessionID = input.session.id
   // Selecting only seq lets the (session_id, type, seq) index answer these without reading message rows,
   // which can be megabytes each. Matching the requested IDs here with OR would scan the whole Session.
-  const boundaries = (type: "user" | "idle") =>
+  const boundaries = (...types: ("user" | "synthetic" | "idle")[]) =>
     db
       .select({ seq: SessionMessageTable.seq })
       .from(SessionMessageTable)
-      .where(and(eq(SessionMessageTable.session_id, sessionID), eq(SessionMessageTable.type, type)))
+      .where(and(eq(SessionMessageTable.session_id, sessionID), inArray(SessionMessageTable.type, types)))
       .orderBy(asc(SessionMessageTable.seq))
       .all()
       .pipe(
@@ -63,6 +63,8 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
       )
   const users = yield* boundaries("user")
   const markers = yield* boundaries("idle")
+  // A goal or a finished background job opens a turn without a prompt. Without markers its end can't be told.
+  const openers = markers.length === 0 ? users : yield* boundaries("user", "synthetic")
   const resolve = Effect.fnUntraced(function* (field: "from" | "to", id: SessionMessage.ID) {
     const row = yield* db
       .select({ id: SessionMessageTable.id, type: SessionMessageTable.type, seq: SessionMessageTable.seq })
@@ -71,7 +73,7 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
       .get()
       .pipe(Effect.orDie)
     if (!row) return yield* new MessageNotFoundError({ sessionID, messageID: id })
-    if (row.type !== "user")
+    if (row.type !== "user" && row.type !== "synthetic")
       return yield* new TurnRangeError({ sessionID, field, message: `Message ${id} is not a user message` })
     return row
   })
@@ -80,7 +82,14 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
     : yield* db
         .select({ id: SessionMessageTable.id, seq: SessionMessageTable.seq })
         .from(SessionMessageTable)
-        .where(and(eq(SessionMessageTable.session_id, sessionID), eq(SessionMessageTable.type, "user")))
+        .where(
+          and(
+            eq(SessionMessageTable.session_id, sessionID),
+            markers.length === 0
+              ? eq(SessionMessageTable.type, "user")
+              : inArray(SessionMessageTable.type, ["user", "synthetic"]),
+          ),
+        )
         .orderBy(desc(SessionMessageTable.seq))
         .limit(1)
         .get()
@@ -91,9 +100,9 @@ export const turn = Effect.fn("SessionDiff.turn")(function* (
     return yield* new TurnRangeError({ sessionID, field: "to", message: `Message ${last.id} precedes ${anchor.id}` })
   // Without any marker, history predates idle markers and a prompt's turn ends at the next prompt.
   const legacy = markers.length === 0
-  // The turn opens with the first prompt after the previous idle marker; the anchor itself is the latest candidate.
+  // The turn opens with the first prompt or notice after the previous idle marker; the anchor itself is the latest candidate.
   const opened = markers.findLast((seq) => seq < anchor.seq) ?? -1
-  const start = legacy ? anchor.seq : (users.find((seq) => seq > opened) ?? anchor.seq)
+  const start = legacy ? anchor.seq : (openers.find((seq) => seq > opened) ?? anchor.seq)
   const end = legacy ? users.find((seq) => seq > last.seq) : markers.find((seq) => seq > last.seq)
   const steps = yield* db
     .select({
