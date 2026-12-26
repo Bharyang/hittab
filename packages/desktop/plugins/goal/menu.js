@@ -115,7 +115,6 @@ menu.renderEdit = function (objective, deps) {
                 editor: objective,
                 placeholder: I18n.T("editPlaceholder"),
                 label: I18n.T("editTitle"),
-                size: "large",
                 multiline: true,
                 w: "full",
                 dir: "auto",
