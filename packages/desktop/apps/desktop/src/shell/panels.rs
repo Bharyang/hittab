@@ -768,14 +768,14 @@ impl Feature<App> for PanelsFeature {
             .bind_id(Bind::SideToggle.id())
             .when(|s| s.in_root_session() && !s.narrow()),
         );
-        builder.add_command(CommandEntry::<App>::from_key("publish", hittab_i18n::key!("rune.publish.title"), crate::commands::order::SIDE, crate::publish::open).when(|s| crate::publish::can_open(s)));
-        builder.add_command(CommandEntry::<App>::from_key("pulls", hittab_i18n::key!("rune.pulls.title"), crate::commands::order::SIDE, crate::pulls::open).when(|s| crate::publish::can_open(s)));
-        builder.add_command(CommandEntry::<App>::from_key("secrets", hittab_i18n::key!("rune.secrets.title"), crate::commands::order::SIDE, crate::secrets::open).slash("secret").when(|s| crate::publish::can_open(s)));
+        builder.add_command(CommandEntry::<App>::from_key("publish", hittab_i18n::key!("rune.publish.title"), crate::commands::order::PUBLISH, crate::publish::open).when(|s| crate::publish::can_open(s)));
+        builder.add_command(CommandEntry::<App>::from_key("pulls", hittab_i18n::key!("rune.pulls.title"), crate::commands::order::PULLS, crate::pulls::open).when(|s| crate::publish::can_open(s)));
+        builder.add_command(CommandEntry::<App>::from_key("secrets", hittab_i18n::key!("rune.secrets.title"), crate::commands::order::SECRETS, crate::secrets::open).slash("secret").when(|s| crate::publish::can_open(s)));
         builder.add_command(
             CommandEntry::<App>::from_key(
                 "run",
                 hittab_i18n::key!("rune.run.title"),
-                crate::commands::order::SIDE,
+                crate::commands::order::RUN,
                 crate::run::open,
             )
             .when(|s| crate::run::can_open(s)),
