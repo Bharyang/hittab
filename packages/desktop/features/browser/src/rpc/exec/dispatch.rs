@@ -329,7 +329,7 @@ pub(in super::super) fn poll_commands(
             Some(fail)
         } else if now >= cmd.deadline && !matches!(cmd.phase, ExecPhase::Wake(_) | ExecPhase::Wait(_) | ExecPhase::WaitLoad(_)) {
             cmd.cancel_cleanup_with(att, app, Some(tx), other_waking());
-            Some(op_fail("Browser command timed out locally."))
+            Some(Outcome::fail(failure_code::TIMED_OUT, "Browser command timed out locally."))
         } else {
             match &mut cmd.phase {
                 ExecPhase::Wake(st) => match wake::step_wake(att, app, st, now) {

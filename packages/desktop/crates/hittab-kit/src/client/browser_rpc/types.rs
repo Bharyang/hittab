@@ -65,6 +65,7 @@ pub mod failure_code {
     pub const CONDITION_UNMET: &str = "condition_unmet";
     pub const DOCUMENT_CHANGED: &str = "document_changed";
     pub const STALE_REF: &str = "stale_ref";
+    pub const TIMED_OUT: &str = "timed_out";
     pub const PREVIEW_UNAVAILABLE: &str = "preview_unavailable";
     pub const SIGN_IN_REQUIRED: &str = "sign_in_required";
     pub const NAVIGATION_FAILED: &str = "navigation_failed";

@@ -16,6 +16,8 @@ export const FailureCode = {
   documentChanged: "document_changed",
   /** An element ref names no element any more: it is stale, or its element left the page. */
   staleRef: "stale_ref",
+  /** The page did not answer in time: it is loading or busy. The operation may still have run. */
+  timedOut: "timed_out",
   /** A workspace file could not be validated by the owner of its disk. */
   previewUnavailable: "preview_unavailable",
   /** The site asks for a user name and password, which only the user can give, in the desktop's browser pane. */

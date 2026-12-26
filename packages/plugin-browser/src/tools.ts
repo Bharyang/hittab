@@ -74,10 +74,11 @@ export const register = Effect.fn("BrowserTools.register")(function* (
       Effect.flatMap((target) => target.request([])),
       Effect.flatMap((response) => Effect.fromResult(decodeResult({ name: "wait", output: Visibility }, response))),
       Effect.map((seen): Seen => ({ tab: seen.tab, count: seen.value.count, visible: seen.value.visible })),
-      // A navigation between checks is not an answer yet; a ref whose element left the page is gone.
+      // A navigation between checks, or a page too busy to answer one, is not an answer yet; a ref whose element left the page is gone.
       Effect.catchIf(
         (error) =>
           failureCode(error) === Browser.FailureCode.documentChanged ||
+          failureCode(error) === Browser.FailureCode.timedOut ||
           (plan.gone && failureCode(error) === Browser.FailureCode.staleRef),
         (error) =>
           failureCode(error) === Browser.FailureCode.staleRef

@@ -32,7 +32,11 @@ const ENGINE_DOWNLOAD_CAP: Duration = Duration::from_secs(300);
 /// (exceeds `net_trust::sidecar::STALL_TIMEOUT` = 25 s so slow chunks do not time out early).
 const ENGINE_PROGRESS_EXTENSION: Duration = Duration::from_secs(30);
 
-/// Explicit progress state while waiting on a cold browser-engine download or verification.
+/// Deadline extension granted once while the engine starts: a busy computer takes 20 s and more for it, and the
+/// server gives up on the whole command after 60 s.
+const ENGINE_START_EXTENSION: Duration = Duration::from_secs(40);
+
+/// Explicit progress state while waiting on a cold browser-engine download, verification or start.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum EngineWaitProgress {
     /// Normal wait (not currently extending for an engine download/verify).
@@ -44,12 +48,14 @@ pub(super) enum EngineWaitProgress {
     /// Engine archive finished downloading and is verifying signatures/unpacking; grants one verify
     /// extension (capped at `origin + ENGINE_DOWNLOAD_CAP`).
     Verifying,
+    /// Engine process is starting and connecting; grants one start extension.
+    Starting,
 }
 
 impl EngineWaitProgress {
     /// Advances on `status` and extends `*deadline` while a cold download makes forward progress
-    /// or enters verification, capped at `origin + ENGINE_DOWNLOAD_CAP`. Leaving
-    /// `Downloading | Verifying` grants a fresh `base_timeout` window (still capped) so cold
+    /// or enters verification or start, capped at `origin + ENGINE_DOWNLOAD_CAP`. Leaving
+    /// `Downloading | Verifying | Starting` grants a fresh `base_timeout` window (still capped) so cold
     /// startup/navigation does not expire right after a download finishes.
     pub(super) fn extend(
         &mut self,
@@ -61,7 +67,7 @@ impl EngineWaitProgress {
     ) {
         let cap = origin + ENGINE_DOWNLOAD_CAP;
         match (*self, status) {
-            (Self::Idle | Self::Verifying, browser_pane::EngineStatus::Downloading { downloaded_bytes, .. }) => {
+            (Self::Idle | Self::Verifying | Self::Starting, browser_pane::EngineStatus::Downloading { downloaded_bytes, .. }) => {
                 *self = Self::Downloading { downloaded_bytes: *downloaded_bytes };
                 *deadline = (*deadline).max((now + ENGINE_PROGRESS_EXTENSION).min(cap));
             }
@@ -74,12 +80,18 @@ impl EngineWaitProgress {
                     *deadline = (*deadline).max((now + ENGINE_PROGRESS_EXTENSION).min(cap));
                 }
             }
-            (Self::Idle | Self::Downloading { .. }, browser_pane::EngineStatus::Verifying) => {
+            (Self::Idle | Self::Downloading { .. } | Self::Starting, browser_pane::EngineStatus::Verifying) => {
                 *self = Self::Verifying;
                 *deadline = (*deadline).max((now + ENGINE_PROGRESS_EXTENSION).min(cap));
             }
-            (Self::Verifying, browser_pane::EngineStatus::Verifying) | (Self::Idle, _) => {}
-            (Self::Downloading { .. } | Self::Verifying, _) => {
+            (Self::Idle | Self::Downloading { .. } | Self::Verifying, browser_pane::EngineStatus::Connecting) => {
+                *self = Self::Starting;
+                *deadline = (*deadline).max((now + ENGINE_START_EXTENSION).min(cap));
+            }
+            (Self::Verifying, browser_pane::EngineStatus::Verifying)
+            | (Self::Starting, browser_pane::EngineStatus::Connecting)
+            | (Self::Idle, _) => {}
+            (Self::Downloading { .. } | Self::Verifying | Self::Starting, _) => {
                 *self = Self::Idle;
                 *deadline = (*deadline).max((now + base_timeout).min(cap));
             }
@@ -632,12 +644,12 @@ pub(super) fn step_wait_load(
     let tab_now = settle::TabNow { url: &tab_url, loading: tab_loading, document: tab_doc };
     let is_blank_url = tab_url.is_empty() || tab_url.eq_ignore_ascii_case("about:blank");
     if now >= st.deadline && tab_loading && tab_load_error.is_none() {
-        // `navigationProgressDeadline` (`hittab#66217`): return a committed document immediately;
-        // close uncommitted abandoned `about:blank` opens; keep slow real-URL opens (`UP-147`).
+        // `navigationProgressDeadline` (`hittab#66217`): return a committed document immediately.
+        // A tab whose server hasn't answered yet stays open and goes on loading: a development server
+        // compiles for a minute at first, and closing the tab made agents start over and get lost.
         if settle::deadline_outcome(&st.commit_base, tab_now, frames) == settle::DeadlineOutcome::TimedOut {
-            let closed_blank = is_blank_url && maybe_close_failed_open(att, app, st, Some("nav_timeout"), tx);
             let _ = att.sync_tabs(app);
-            return Some(nav_timeout_outcome(closed_blank, st.close_on_fail.is_some(), &st.wire_tab_id));
+            return Some(nav_timeout_outcome(false, st.close_on_fail.is_some(), &st.wire_tab_id));
         }
     } else {
         let waiting = settle::Waiting {
@@ -691,9 +703,9 @@ fn nav_timeout_outcome(closed_blank: bool, keeps_open: bool, wire_tab_id: &str) 
     let msg = if closed_blank {
         format!("Navigation timed out after {secs}s before a page committed; the blank tab was closed.")
     } else if keeps_open {
-        format!("Navigation timed out after {secs}s. The tab stays open as {wire_tab_id}: use that tabID with browser.wait, browser.reload or browser.tabs.close, and do not open the address again.")
+        format!("The page has not answered after {secs}s and is still loading; a local development server can take minutes the first time. The tab stays open as {wire_tab_id}: call browser.wait with that tabID, several times if needed, and do not open the address again or start another server for it.")
     } else {
-        format!("Navigation timed out after {secs}s. The page may still be loading.")
+        format!("The page has not answered after {secs}s and is still loading; a local development server can take minutes the first time. Call browser.wait on this tab, several times if needed, before you navigate again.")
     };
     Outcome::fail(failure_code::NAVIGATION_FAILED, msg)
 }
