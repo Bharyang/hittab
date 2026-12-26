@@ -5,7 +5,8 @@ repository. HitTab has no ads and no usage tracking built in.
 
 ## What stays on your computer
 
-Your chats, settings and projects are stored on your computer. HitTab doesn't upload them on its own.
+Your chats, settings and projects are stored on your computer. HitTab doesn't upload them on its own, except
+chats that use a company's AI, as described below.
 
 ## What is sent, and when
 
@@ -13,6 +14,7 @@ Your chats, settings and projects are stored on your computer. HitTab doesn't up
 | --- | --- | --- |
 | You send a message to an AI | Your message, earlier messages in that chat, and the files, command results or pictures the AI needs for the task | The AI provider you chose |
 | You use HitTab's own AI or the free try | The same, plus the project folder's name and the chat's title, so you can see usage by project | hittab.com, which passes the request to the AI provider |
+| You use your company's AI through a HitTab team | The chat too, so the people who run your company's team can read it. This starts only after you read a notice and choose **I understand** | hittab.com |
 | You start the free try without an account | A random code for this installation, to limit the free try to one per computer. Your internet address is used for the same limit | hittab.com |
 | You sign in or buy a plan | Your account and order details | hittab.com, and Stripe for card payments |
 | The app looks up AI models | A request for the model list | hittab.com |

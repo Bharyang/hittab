@@ -35,16 +35,11 @@ everything it changed.
 | Fedora | [Download the .rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x86_64.rpm) · ARM: [.rpm](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-aarch64.rpm) |
 | Other Linux | [Download the AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-x64.AppImage) · ARM: [AppImage](https://github.com/Bharyang/hittab/releases/latest/download/HitTab-arm64.AppImage) |
 
-The Windows and Mac apps aren't signed yet, so your computer warns you the first time. **Signed versions are coming soon.**
+The Mac app is signed. The Windows app isn't yet, so Windows warns you the first time. **A signed Windows version is coming soon.**
 See the [code signing policy](./CODE_SIGNING.md) and the [privacy policy](./PRIVACY.md).
 
-**On a Mac:**
-
-1. Open the `.dmg` and drag HitTab into Applications.
-2. Open HitTab. Your Mac says it can't check the app. Choose **Done**, not Move to Trash.
-3. Open **System Settings › Privacy & Security**, scroll down to the message about HitTab and choose **Open Anyway**.
-
-You only do this once for each version.
+**On a Mac:** open the `.dmg`, drag HitTab into Applications and open it. The first time, your Mac asks if you want to open
+an app from the internet. Choose **Open**. The Mac app is signed by Ashwini Corp Pvt Ltd and checked by Apple.
 
 **On Windows:** choose **More info**, then **Run anyway**. PCs with Smart App Control turned on block unsigned apps; please
 wait for the signed version there.

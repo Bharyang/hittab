@@ -2,11 +2,12 @@
 
 ## Today
 
-HitTab's Windows and Mac apps are **not signed yet**. We plan to apply to
-[SignPath Foundation](https://signpath.org), which signs open source projects for free. This page will say so when
-releases are signed, and by whom.
+- **Mac:** signed with the Apple Developer ID of **Ashwini Corp Pvt Ltd** (team `39P7H43437`) and checked by Apple, from the
+  Mac downloads of version 1.0.6 on.
+- **Windows:** **not signed yet**. We applied to [SignPath Foundation](https://signpath.org), which signs open source
+  projects for free, and are waiting for their answer.
 
-Until then, compare your download with `SHA256SUMS.txt` on the
+You can compare your download with `SHA256SUMS.txt` on the
 [release page](https://github.com/Bharyang/hittab/releases/latest). Only that page and hittab.com offer HitTab's
 installers.
 
