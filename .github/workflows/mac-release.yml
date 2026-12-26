@@ -2,7 +2,8 @@ name: mac-release
 
 # Builds the Mac desktop app with its bundled local server for Apple silicon and Intel, installs and starts each disk
 # image on a clean Mac, then keeps the images as run artifacts. A person tests them and adds them to the GitHub release.
-# The app is only signed ad hoc: without an Apple Developer ID, macOS asks people to allow it in System Settings.
+# With "signed", the app and the image get the Developer ID signature and Apple's notary checks them. Without it they are
+# signed ad hoc, and macOS asks people to allow the app in System Settings.
 
 on:
   workflow_dispatch:
@@ -15,6 +16,10 @@ on:
         description: "Use the app compiled by this run id, when only the server or the packaging changed"
         required: false
         type: string
+      signed:
+        description: "Sign with the Developer ID and have Apple check it"
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -135,9 +140,17 @@ jobs:
         with:
           name: server-${{ matrix.arch }}
           path: ${{ runner.temp }}/server
+      - name: Load the signing certificate
+        if: ${{ inputs.signed }}
+        env:
+          APPLE_SIGNING_CERTIFICATE: ${{ secrets.APPLE_SIGNING_CERTIFICATE }}
+        run: bash .github/release/import-certificate.sh
       - name: Build the disk image
         env:
-          HITTAB_DRY_RUN: "true" # signs ad hoc and skips Apple's notary, which need a Developer ID
+          HITTAB_DRY_RUN: ${{ !inputs.signed }} # signs ad hoc and skips Apple's notary
+          APPLE_NOTARY_KEY: ${{ inputs.signed && secrets.APPLE_NOTARY_KEY || '' }}
+          APPLE_NOTARY_KEY_ID: ${{ inputs.signed && secrets.APPLE_NOTARY_KEY_ID || '' }}
+          APPLE_NOTARY_ISSUER_ID: ${{ inputs.signed && secrets.APPLE_NOTARY_ISSUER_ID || '' }}
         run: |
           command -v zstd > /dev/null || brew install zstd
           mkdir -p "$RUNNER_TEMP/cli/package/bin" "$RUNNER_TEMP/out"
@@ -192,6 +205,13 @@ jobs:
           screencapture -x "$RUNNER_TEMP/shots/app.png" || true
           pkill -f "$app/Contents/MacOS/HitTab" || true
           sleep 3
+      - name: Check Apple accepts it
+        if: ${{ inputs.signed }}
+        run: |
+          xcrun stapler validate "$RUNNER_TEMP/out/HitTab-mac-$ARCH.dmg"
+          xcrun stapler validate /Applications/HitTab.app
+          codesign --verify --deep --strict --check-notarization -R=notarized --verbose=2 /Applications/HitTab.app
+          codesign -d --verbose=2 /Applications/HitTab.app 2>&1 | grep -E '^Authority=Developer ID Application: '
       # What people see for a copy their browser downloaded, which the install steps describe.
       - name: Open it as a downloaded copy
         continue-on-error: true
