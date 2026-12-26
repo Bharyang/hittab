@@ -33,7 +33,7 @@ pub struct Item {
     /// One of a radio group's rows (`Menu.RadioItem`): a `menuitemradio` checked when it's the value.
     pub(super) radio: bool,
     pub(super) danger: bool,
-    /// Drawn in the warning ink, its second line included (drawn menus only).
+    /// Drawn in the caution ink, its second line included (drawn menus only).
     pub(super) warning: bool,
     /// A second line under the title, saying what the choice does (drawn menus only).
     pub(super) about: Option<String>,
@@ -200,7 +200,7 @@ impl Item {
         self
     }
 
-    /// A choice to think twice about, in the warning ink (drawn menus only).
+    /// A choice to think twice about, in the caution ink (drawn menus only).
     pub fn warning(mut self, on: bool) -> Item {
         self.warning = on;
         self

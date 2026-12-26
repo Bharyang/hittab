@@ -127,6 +127,11 @@ pub struct Pal {
 }
 
 impl Pal {
+    /// The orange of a choice that lifts a safeguard (Full access), in every theme.
+    pub fn caution(&self) -> Color {
+        if self.dark { hex_or("#ff9040", self.warning) } else { hex_or("#c2410c", self.warning) }
+    }
+
     /// `box-shadow: 0 0 0 0.5px c`, the hairline of Desktop's elevations: just outside the box,
     /// at its fractional width, as Chromium draws a box-shadow. A `border` snaps to whole device
     /// pixels instead, as a CSS border does.

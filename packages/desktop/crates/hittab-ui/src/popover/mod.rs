@@ -318,7 +318,7 @@ pub struct Opt {
     pub slides: bool,
     /// A destructive action (Delete): its label in Desktop's critical ink.
     pub danger: bool,
-    /// A choice to think twice about: its words and check in the warning ink.
+    /// A choice to think twice about: its words and check in the caution ink.
     pub warning: bool,
     /// A second line under the label.
     pub about: Option<String>,
@@ -361,6 +361,8 @@ impl Opt {
 /// An option row's second line, and the row's height with one.
 pub const ABOUT: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
 pub const ABOUT_ROW_H: f32 = 46.0;
+const ABOUT_LINE_H: f32 = 16.0;
+const ABOUT_LINES_H: f32 = 2.0 * ABOUT_LINE_H + 2.0;
 
 /// An option row: the highlight follows the pointer at once (`hover`) and a press picks it. A
 /// disabled one does neither.
@@ -430,7 +432,7 @@ fn begin_option_row(p: &Pal, look: Look, o: &mut Opt) -> El {
 }
 
 fn finish_option_row(p: &Pal, look: Look, r: El, o: Opt) -> El {
-    let ink = if o.danger { p.danger } else if o.warning { p.warning } else { p.text };
+    let ink = if o.danger { p.danger } else if o.warning { p.caution() } else { p.text };
     let font = if o.medium { UI_MED } else { UI };
     let words = if let Some(at) = o.middle_split.filter(|&at| at > 0 && at < o.label.len() && o.label.is_char_boundary(at)) {
         // `session-identity-header.tsx:404-407` (`4d4a95a3239c`): `<bdi dir="ltr" class="flex min-w-0">` holding
@@ -458,14 +460,16 @@ fn finish_option_row(p: &Pal, look: Look, r: El, o: Opt) -> El {
             .children(o.after)
     };
     let words = match o.about {
-        Some(about) => rune::col().key("lines").grow(1.0).shrink().min_w(0.0).gap(2.0)
-            .child(words.grow(0.0))
-            .child(text(about).key("about").font(ABOUT).color(if o.warning { p.warning } else { p.muted }).shrink().truncate_fade()),
+        Some(about) => rune::col().key("lines").grow(1.0).shrink().min_w(0.0).h(ABOUT_LINES_H).gap(2.0)
+            .child(words.grow(0.0).h(ABOUT_LINE_H))
+            // In a row of its own: on the column itself, `shrink` would give up the line's height.
+            .child(row().key("about-line").w_full().h(ABOUT_LINE_H).center_y()
+                .child(text(about).key("about").font(ABOUT).color(if o.warning { p.caution() } else { p.muted }).shrink().truncate_fade())),
         None => words,
     };
     r.children(o.lead)
         .child(words)
-        .children(o.checked.then(|| icon(&ic::CHECK_SMALL, SLOT).key("check").color(if o.warning { p.warning } else { p.icon })))
+        .children(o.checked.then(|| icon(&ic::CHECK_SMALL, SLOT).key("check").color(if o.warning { p.caution() } else { p.icon })))
         .children(o.trailing)
 }
 

@@ -131,6 +131,9 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("header-panel-menu", |s| {
         crate::scenes::open_scene(s);
         s.finish_stream();
+        for id in ["review", "file", TERMINAL, "browser", DETAILS] {
+            crate::plugin_host::boot_builtin(s, id);
+        }
         open(s, &mut Tx::default());
     }),
 ]);

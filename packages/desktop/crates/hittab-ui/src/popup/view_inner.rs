@@ -238,7 +238,7 @@ fn build_item_opt(
         .about(i.about.clone())
         .disabled(!i.enabled)
         .medium(i.medium);
-    let ink = if i.danger { p.danger } else if i.warning { p.warning } else { p.text };
+    let ink = if i.danger { p.danger } else if i.warning { p.caution() } else { p.text };
     // Menu items draw Desktop's `<Icon>` at its default `size="normal"` (16 pt, `icon.tsx:59`).
     let o = match &i.glyph {
         Some(Glyph::Ink(g)) if card => o.lead(icon(g, 16.0).color(p.icon_muted)),

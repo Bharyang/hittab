@@ -225,7 +225,7 @@ pub(crate) fn trigger(s: &App, p: &Pal) -> Option<El> {
     let open_now = s.popup.open_at(ANCHOR);
     let label = label(s);
     // Full access stands out: nothing asks before it happens.
-    let ink = if current(s) == Some(Mode::Full) { p.warning } else { p.muted };
+    let ink = if current(s) == Some(Mode::Full) { p.caution() } else { p.muted };
     let narrow = !s.layout.narrow.sm();
     let mut b = row()
         .key(ANCHOR)
