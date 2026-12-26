@@ -86,7 +86,7 @@ jobs:
           pkill -f hittab-cli || true; sleep 5
           fi
           [ "$PARTS" = browser ] && exit 0
-          export HOME="$HOME/second"; mkdir -p "$HOME/Documents" "$HOME/.config/hittab"
+          export HOME="$HOME/second"; unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_STATE_HOME; mkdir -p "$HOME/Documents" "$HOME/.config/hittab"
           use acp-agent/goose agent "Make a small file" ""
           for at in $(seq 12); do sleep 10; shot "agent-4-$(printf %02d "$at")"; grep -q "OTHER AGENT DONE" shots/model.log && break; done
           sleep 5; shot agent-5-end
