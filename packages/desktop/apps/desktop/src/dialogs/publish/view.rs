@@ -2,11 +2,10 @@
 
 use hittab_i18n::t;
 use hittab_ui::widgets::{DialogKind, DialogSize, Fit, button, dialog_card, dialog_window, sized_modal};
-use rune::{Cx, El, TextStyle, Tx, col, icon, row, text};
+use rune::{Cx, El, TextStyle, Tx, col, row, text};
 use rune_kit::{ButtonVariant, TextInput};
-use rune_theme_opencode::icons as ic;
 
-use super::{PUBLISH, Project, State, Way, close, open, send, start_git, write};
+use super::{PUBLISH, Project, State, Way, close, send, start_git, write};
 use crate::App;
 use crate::palette::{Pal, kit};
 
@@ -22,23 +21,6 @@ fn press(p: &Pal, key: &str, label: &str, variant: ButtonVariant, busy: bool, on
 
 fn words(p: &Pal, body: impl Into<String>) -> El {
     text(body.into()).font(BODY).color(p.muted).wrap().w_full()
-}
-
-/// Opens the window, beside the chat's other tools.
-pub(crate) fn header_button(p: &Pal) -> El {
-    row()
-        .key("publish-trigger")
-        .role("button")
-        .label(t!("rune.publish.title").to_owned())
-        .has_popup(rune::HasPopup::Dialog)
-        .help(t!("rune.publish.title").to_owned())
-        .size(28.0, 28.0)
-        .center()
-        .radius(6.0)
-        .hover(p.hover)
-        .press(p.pressed)
-        .on_press(open)
-        .child(icon(&ic::BRANCH, 16.0).color(p.icon_muted))
 }
 
 /// The changed files, the message and the ways on.

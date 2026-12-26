@@ -102,6 +102,7 @@ pub enum SettingsRequest {
     LoadBehavior { key: ServerKey },
     OwnProviders { key: ServerKey, work: crate::pages::own_providers::Work },
     OwnTools { key: ServerKey, work: crate::pages::own_tools::Work },
+    Addons { key: ServerKey, work: crate::pages::addons::Work },
     SetBehavior {
         key: ServerKey,
         target: &'static str,
@@ -235,6 +236,7 @@ pub enum SettingsReply {
     },
     OwnProviders { key: ServerKey, done: crate::pages::own_providers::Done },
     OwnTools { key: ServerKey, done: crate::pages::own_tools::Done },
+    Addons { key: ServerKey, done: crate::pages::addons::Done },
     BehaviorLoaded {
         key: ServerKey,
         snapshot: Option<crate::pages::behavior::Snapshot>,
@@ -465,6 +467,7 @@ pub async fn execute_request(srv: &Server, request: SettingsRequest) -> Settings
         }
         SettingsRequest::OwnProviders { key, work } => SettingsReply::OwnProviders { key, done: crate::pages::own_providers::run(srv, work).await },
         SettingsRequest::OwnTools { key, work } => SettingsReply::OwnTools { key, done: crate::pages::own_tools::run(srv, work).await },
+        SettingsRequest::Addons { key, work } => SettingsReply::Addons { key, done: crate::pages::addons::run(srv, work).await },
         SettingsRequest::LoadBehavior { key } => {
             let snapshot = srv.get_json_with("/api/config", crate::pages::behavior::parse).await.ok().flatten();
             SettingsReply::BehaviorLoaded { key, snapshot }
@@ -697,6 +700,7 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
         }
         SettingsReply::OwnProviders { key, done } => crate::pages::own_providers::apply(host, key, done, tx),
         SettingsReply::OwnTools { key, done } => crate::pages::own_tools::apply(host, key, done, tx),
+        SettingsReply::Addons { key, done } => crate::pages::addons::apply(host, key, done, tx),
         SettingsReply::ServerShellsLoaded { key, list, current } => {
             tx.instant();
             let st = host.settings_pages_mut().servers.shells.entry(key).or_default();

@@ -32,6 +32,7 @@ import { Model } from "@hittab/schema/model"
 import { Money } from "@hittab/schema/money"
 import { Permission } from "@hittab/schema/permission"
 import { PermissionSaved } from "@hittab/schema/permission-saved"
+import { Addon } from "@hittab/schema/addon"
 import { Plugin } from "@hittab/schema/plugin"
 import { Project } from "@hittab/schema/project"
 import { Worktree } from "@hittab/schema/worktree"
@@ -98,6 +99,7 @@ const effectTypeReferences = [
   ...namespaceTypes("Permission", "@hittab/schema/permission", Permission),
   ...namespaceTypes("PermissionSaved", "@hittab/schema/permission-saved", PermissionSaved),
   ...namespaceTypes("Plugin", "@hittab/schema/plugin", Plugin),
+  ...namespaceTypes("Addon", "@hittab/schema/addon", Addon),
   ...namespaceTypes("Project", "@hittab/schema/project", Project),
   ...namespaceTypes("Worktree", "@hittab/schema/worktree", Worktree),
   ...namespaceTypes("PromptInput", "@hittab/schema/prompt-input", PromptInput),

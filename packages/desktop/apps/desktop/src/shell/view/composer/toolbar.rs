@@ -177,7 +177,7 @@ pub(super) fn items(s: &App, p: &Pal, scope: &str, queues: bool) -> Vec<El> {
         (session_view::style::hover_none(), session_view::style::touch_controls()),
         (s.narrow(), s.layout.narrow.sm()),
         crate::keymap::overrides::version(),
-        crate::speech::listening(s),
+        (crate::speech::listening(s), crate::approvals::stamp(s)),
         (
             queues,
             editing_ready,
@@ -229,7 +229,7 @@ pub(super) fn trailing(s: &App, p: &Pal, scope: &str) -> Vec<El> {
         (session_view::style::hover_none(), session_view::style::touch_controls()),
         (s.narrow(), s.layout.narrow.sm()),
         crate::keymap::overrides::version(),
-        crate::speech::listening(s),
+        (crate::speech::listening(s), crate::approvals::stamp(s)),
         (
             &meta.selected.model,
             &meta.selected.agent,
@@ -280,7 +280,7 @@ fn items_inner(
     let dictating = crate::dictation::is_active(s) || crate::dictation::has_error(s);
     let shell_w = shell_exit_w(s);
     let fold_with = |effort_w: Option<f32>| {
-        folds(scope, shell_w, m.agent_w, m.model_w, m.badge_w, effort_w, has_mic, dictating)
+        folds(scope, crate::approvals::width(s), shell_w, m.agent_w, m.model_w, m.badge_w, effort_w, has_mic, dictating)
     };
     let fold = fold_with(m.effort_w.filter(|_| !m.default_effort));
     let effort_shows =
@@ -292,6 +292,7 @@ fn items_inner(
     });
     let hidden = |el: El| crate::add_menu::shell_hidden(s, el);
     let mut out = vec![crate::add_menu::trigger(s, p)];
+    out.extend(crate::approvals::trigger(s, p).map(hidden));
     out.extend(agent.map(hidden));
     if meta.presets {
         out.push(hidden(hittab_pickers::presets::view::trigger(s, p, fold.chevrons).shrink().min_w(0.0)));
@@ -360,7 +361,7 @@ fn fold_for_mic(s: &App, scope: &str, dictating: bool, meta: &ToolbarModelMeta) 
     let m = meta.measured(s);
     let shell_w = shell_exit_w(s);
     let eff = m.effort_w.filter(|_| !m.default_effort);
-    folds(scope, shell_w, m.agent_w, m.model_w, m.badge_w, eff, true, dictating)
+    folds(scope, crate::approvals::width(s), shell_w, m.agent_w, m.model_w, m.badge_w, eff, true, dictating)
 }
 
 fn shell_exit_w(s: &App) -> Option<f32> {
@@ -375,6 +376,7 @@ fn shell_exit_w(s: &App) -> Option<f32> {
 #[allow(clippy::too_many_arguments)]
 fn folds(
     scope: &str,
+    approvals_w: f32,
     shell_w: Option<f32>,
     agent_w: Option<f32>,
     // The model's label's `[no_chevron, chevron]` widths (`model_label_w`).
@@ -401,6 +403,9 @@ fn folds(
         };
         if let Some(w) = shell_w {
             push(w);
+        }
+        if approvals_w > 0.0 {
+            push(approvals_w);
         }
         match (agent_w, t.agent) {
             (Some(w), Agent::Name) => push(chip(w, picker_chev)),

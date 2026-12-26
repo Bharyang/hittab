@@ -31,6 +31,11 @@ impl Client {
     endpoint!(" `GET /api/plugin/gui` (`gui`)", plugin_gui, plugin_gui_call, json, PluginGuiOutput, input: PluginGuiInput);
     endpoint!(" `POST /api/plugin/check` (`check`)", plugin_check, plugin_check_call, json, PluginCheckOutput, input: PluginCheckInput);
     endpoint!(" `POST /api/plugin/update` (`update`)", plugin_update, plugin_update_call, empty, (), input: PluginUpdateInput);
+    endpoint!(" `GET /api/experimental/addon` (`list`)", experimental_addon_list, experimental_addon_list_call, json, ExperimentalAddonListOutput, input: ExperimentalAddonListInput);
+    endpoint!(" `POST /api/experimental/addon/inspect` (`inspect`)", experimental_addon_inspect, experimental_addon_inspect_call, json, ExperimentalAddonInspectOutput, input: ExperimentalAddonInspectInput);
+    endpoint!(" `POST /api/experimental/addon/install` (`install`)", experimental_addon_install, experimental_addon_install_call, json, ExperimentalAddonInstallOutput, input: ExperimentalAddonInstallInput);
+    endpoint!(" `DELETE /api/experimental/addon/:addonID` (`remove`)", experimental_addon_remove, experimental_addon_remove_call, empty, (), input: ExperimentalAddonRemoveInput);
+    endpoint!(" `GET /api/experimental/snapshot/status` (`status`)", experimental_snapshot_status, experimental_snapshot_status_call, json, ExperimentalSnapshotStatusOutput, input: ExperimentalSnapshotStatusInput);
     endpoint!(" `GET /api/session` (`list`)", session_list, session_list_call, json, SessionListOutput, input: SessionListInput);
     endpoint!(" `POST /api/session` (`create`)", session_create, session_create_call, data, SessionCreateOutput, input: SessionCreateInput);
     endpoint!(" `GET /api/session/active` (`active`)", session_active, session_active_call, data, SessionActiveOutput);
@@ -134,6 +139,8 @@ impl Client {
     endpoint!(" `GET /api/session/:sessionID/permission` (`list`)", permission_list, permission_list_call, data, PermissionListOutput, input: PermissionListInput);
     endpoint!(" `GET /api/session/:sessionID/permission/:requestID` (`get`)", permission_get, permission_get_call, data, PermissionGetOutput, input: PermissionGetInput);
     endpoint!(" `POST /api/session/:sessionID/permission/:requestID/reply` (`reply`)", permission_reply, permission_reply_call, empty, (), input: PermissionReplyInput);
+    endpoint!(" `GET /api/experimental/permission/mode` (`mode.get`)", experimental_permission_mode_get, experimental_permission_mode_get_call, json, ExperimentalPermissionModeGetOutput, input: ExperimentalPermissionModeGetInput);
+    endpoint!(" `PUT /api/experimental/permission/mode` (`mode.set`)", experimental_permission_mode_set, experimental_permission_mode_set_call, json, ExperimentalPermissionModeSetOutput, input: ExperimentalPermissionModeSetInput);
     endpoint!(" `GET /api/fs/read/*` (`read`)", file_read, file_read_call, binary, bytes::Bytes, input: FileReadInput);
     endpoint!(" `GET /api/fs/list` (`list`)", file_list, file_list_call, json, FileListOutput, input: FileListInput);
     endpoint!(" `GET /api/fs/find` (`find`)", file_find, file_find_call, json, FileFindOutput, input: FileFindInput);

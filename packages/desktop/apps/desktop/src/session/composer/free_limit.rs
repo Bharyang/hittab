@@ -185,6 +185,8 @@ impl Feature<App> for FreeLimitFeature {
 
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&FREE_LIMIT);
+        builder.register_slot(&crate::approvals::APPROVALS);
+        builder.register_slot(&crate::undo_cover::UNDO_COVER);
         #[cfg(all(target_arch = "wasm32", rune_wasm_split))]
         {
             builder.add_setup("status_toasts.waker", split::setup_waker);

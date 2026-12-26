@@ -163,6 +163,8 @@ export interface Interface {
     }) => Effect.Effect<ReadonlySet<RelativePath>, OperationError>
   }
   readonly tree: {
+    /** Untracked files the last capture left out for their size. */
+    readonly oversized: (repository: Repository) => readonly RelativePath[]
     readonly capture: (input: CaptureInput) => Effect.Effect<TreeID, OperationError>
     readonly files: (input: {
       repository: Repository
@@ -749,6 +751,7 @@ const layer = Layer.effect(
     const pendingCaptures = new Map<string, Deferred.Deferred<TreeID, OperationError>>()
     // Untracked files skipped for size, by path, with the stamp they had when skipped.
     const oversizedFiles = new Map<string, Map<RelativePath, string>>()
+    const oversized = (repository: Repository) => [...(oversizedFiles.get(repository.gitDirectory)?.keys() ?? [])]
 
     /**
      * Changes are listed against the temporary index they are written to, never the
@@ -1450,7 +1453,7 @@ const layer = Layer.effect(
       sync: { fetchRemotes: fetch, fetchBranch, checkoutRemoteBranch: checkout, resetHard: reset },
       worktree: { create: worktreeCreate, remove: worktreeRemove, list: worktreeList },
       index: { ignored },
-      tree: { capture: captureTree, files: treeFiles, diff: treeDiff, restore },
+      tree: { oversized, capture: captureTree, files: treeFiles, diff: treeDiff, restore },
       objects: { pack: packObjects },
     })
   }),

@@ -51,6 +51,20 @@ export type PluginState = { status: "active" } | { status: "failed"; error: stri
 
 export type PluginGuiFile = { path: string; content: string }
 
+export type AddonID = string
+
+export type AddonCommit = string
+
+export type AddonSkill = { name: string; description?: string }
+
+export type AddonServer = { name: string; target: string; type: "local" | "remote" }
+
+export type SnapshotStatus = {
+  active: boolean
+  reason?: "disabled" | "large" | "broad" | "unsupported" | "failed"
+  left: Array<string>
+}
+
 export type SessionID = string
 
 export type SessionMessageID = string
@@ -381,6 +395,8 @@ export type PermissionSource = { type: "tool"; messageID: string; id: string }
 
 export type PermissionSavedID = string
 
+export type PermissionMode = "ask" | "careful" | "full"
+
 export type CommandInfo = { name: string; description?: string }
 
 export type RpcOutput = { output?: any }
@@ -600,6 +616,18 @@ export type PluginGuiBundle = {
   options: { [x: string]: JsonValue }
   files?: Array<PluginGuiFile>
   filesError?: string
+}
+
+export type AddonInfo = {
+  id: AddonID
+  name: string
+  description?: string
+  url: string
+  commit: AddonCommit
+  license?: string
+  skills: Array<AddonSkill>
+  servers: Array<AddonServer>
+  unused: Array<string>
 }
 
 export type AutomationTarget =
@@ -4088,6 +4116,38 @@ export type PluginUpdateInput = {
 
 export type PluginUpdateOutput = void
 
+export type ExperimentalAddonListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+
+export type ExperimentalAddonListOutput = { location: LocationPublicRef; data: Array<AddonInfo> }
+
+export type ExperimentalAddonInspectInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly source: string
+}
+
+export type ExperimentalAddonInspectOutput = { location: LocationPublicRef; data: AddonInfo }
+
+export type ExperimentalAddonInstallInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly source: string
+  readonly commit: string
+}
+
+export type ExperimentalAddonInstallOutput = { location: LocationPublicRef; data: AddonInfo }
+
+export type ExperimentalAddonRemoveInput = {
+  readonly addonID: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalAddonRemoveOutput = void
+
+export type ExperimentalSnapshotStatusInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalSnapshotStatusOutput = { location: LocationPublicRef; data: SnapshotStatus }
+
 export type SessionListInput = {
   readonly limit?: number | undefined
   readonly order?: "asc" | "desc" | undefined
@@ -5166,6 +5226,19 @@ export type PermissionReplyInput = {
 }
 
 export type PermissionReplyOutput = void
+
+export type ExperimentalPermissionModeGetInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalPermissionModeGetOutput = { location: LocationPublicRef; data: { mode: PermissionMode | null } }
+
+export type ExperimentalPermissionModeSetInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly mode: ("ask" | "careful" | "full") | null
+}
+
+export type ExperimentalPermissionModeSetOutput = { location: LocationPublicRef; data: { mode: PermissionMode | null } }
 
 export type FileReadInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined

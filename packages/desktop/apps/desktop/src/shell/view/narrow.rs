@@ -60,7 +60,7 @@ pub(crate) fn text_w_cache_bytes() -> usize {
 }
 
 /// `text`'s width in `style`, as layout will set it on one line.
-pub(super) fn text_w(text: &str, style: TextStyle) -> f32 {
+pub(crate) fn text_w(text: &str, style: TextStyle) -> f32 {
     if text.len() > TEXT_W_MAX_BYTES { return rune::text::measure(text, &[], style, None).0; }
     TEXT_W
         .try_with(|cache| {

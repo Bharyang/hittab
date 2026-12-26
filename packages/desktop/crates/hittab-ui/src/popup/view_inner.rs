@@ -234,9 +234,11 @@ fn build_item_opt(
         .active(is_active)
         .checked(i.checked)
         .danger(i.danger)
+        .warning(i.warning)
+        .about(i.about.clone())
         .disabled(!i.enabled)
         .medium(i.medium);
-    let ink = if i.danger { p.danger } else { p.text };
+    let ink = if i.danger { p.danger } else if i.warning { p.warning } else { p.text };
     // Menu items draw Desktop's `<Icon>` at its default `size="normal"` (16 pt, `icon.tsx:59`).
     let o = match &i.glyph {
         Some(Glyph::Ink(g)) if card => o.lead(icon(g, 16.0).color(p.icon_muted)),
@@ -517,7 +519,12 @@ pub(super) fn build_inner(p: &Pal, menu: &Menu, params: BuildParams, hooks: &Bui
                     project_badge,
                 );
                 let row = (hooks.item_row)(item_look, o, n);
-                list.row(if i.enabled { takes_focus(row) } else { row });
+                let row = if i.enabled { takes_focus(row) } else { row };
+                if i.about.is_some() {
+                    list.other(row, popover::ABOUT_ROW_H);
+                } else {
+                    list.row(row);
+                }
             }
             Entry::Separator => {
                 let (line, h) = build_separator(p, menu.card, n);

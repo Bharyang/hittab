@@ -1,5 +1,6 @@
 pub(super) mod plugins;
 
+pub(crate) use plugins::details_keys;
 use crate::popup::MenuButton as _;
 use std::cell::Cell;
 
@@ -248,7 +249,7 @@ pub(super) fn header_with_context(
     let info_hash = info.map(|i| header_info_hash(s, i));
     // Keep `ctx_snap.stamp` on the outer region so usage-only ticks still wake the inner
     // `session-header-ctx-{target}` region while unchanged frames reuse the whole header in O(1);
-    // `session-header-crumbs-{target}` and `details-trigger` cache independently inside.
+    // `session-header-crumbs-{target}` caches independently inside.
     let inputs = (
         (p.theme, p.generation, p.dark),
         hittab_i18n::locale().id(),
@@ -437,8 +438,7 @@ fn header_in_with_toggle(
         .children(status_el)
         .children(find_el.map(|bar| bar.shrink().min_w(0.0)))
         .children(slots)
-        .children(info.filter(|i| i.parent.is_none() && proj.is_some()).map(|_| crate::run::header_button(p)))
-        .children(info.filter(|i| i.parent.is_none() && proj.is_some()).map(|_| crate::publish::header_button(p)))
+        .children(info.filter(|_| scope.is_empty()).map(|_| crate::shell::menus::panel_menu::button(s, p)))
         // Pulled back over its gap, so with the side region open it takes no room at all: the
         // actions end 12 from the header's end, as Desktop's do.
         .children(s.fixture_run.stage.is_none().then(|| {

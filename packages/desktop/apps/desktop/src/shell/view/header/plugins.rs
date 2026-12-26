@@ -1,10 +1,10 @@
-//! Native Rust `session.header` triggers for the bundled `context` usage ring (order 10) and
-//! `details` button (order 20), waking their PsychoScript VMs on demand when clicked.
+//! Native Rust `session.header` trigger for the bundled `context` usage ring (order 10), waking its
+//! PsychoScript VM on demand when clicked, and what the panel menu needs of `details`.
 //!
 //! Parity references:
 //! - Context ring and compact menu trigger:
 //!   `packages/gui-plugins/src/context/indicator.tsx` (formerly `plugins/context/indicator.js`).
-//! - Session details button, project gate, and `details.toggle` shortcut tooltip:
+//! - Session details project gate and `details.toggle` shortcut:
 //!   `packages/gui-plugins/src/details` (formerly `plugins/details/init.js`).
 
 mod context;
@@ -14,13 +14,12 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use hittab_kit::model::{SessionInfo, Transcript};
-use hittab_plugin_runtime::icons as plugin_icons;
 use hittab_plugin_spec::SlotName;
-use rune::{El, Tx, icon, row};
+use rune::El;
 
 use crate::App;
 use crate::palette::Pal;
-use crate::plugin_host::{Life, Tier, commands, sources};
+use crate::plugin_host::{Life, Tier, sources};
 
 use super::scoped;
 use context::context_button;
@@ -28,8 +27,6 @@ pub(crate) use context::{ContextSnapshot, context_snapshot};
 
 /// Slot order of the bundled `context` usage ring trigger in `session.header`.
 const CONTEXT_ORDER: i64 = 10;
-/// Slot order of the bundled `details` button trigger in `session.header`.
-const DETAILS_ORDER: i64 = 20;
 /// Default shortcut bound by bundled `plugins/details/init.js` (`AddCommand("toggle")`).
 const DETAILS_DEFAULT_BIND: &str = "mod+shift+y";
 
@@ -203,7 +200,7 @@ pub(crate) fn version(s: &App) -> u64 {
         context_on,
         details_on,
         plugins.overlay.popover_open("context", "usage"),
-        plugins.overlay.popover_open("details", "main"),
+        crate::shell::menus::panel_menu::is_open(s),
         cat_stamp,
         crate::keymap::overrides::version(),
     )
@@ -214,8 +211,8 @@ pub(crate) fn version(s: &App) -> u64 {
     h.finish()
 }
 
-/// Builds all `session.header` action triggers for `info`, interleaving native `context` (order
-/// 10) and `details` (order 20) triggers with any third-party or overridden `session.header`
+/// Builds all `session.header` action triggers for `info`, interleaving the native `context`
+/// (order 10) trigger with any third-party or overridden `session.header`
 /// plugin slots in exact declared `order`.
 pub(super) fn header_actions(
     s: &App,
@@ -229,16 +226,12 @@ pub(super) fn header_actions(
     let ctx_el = native_enabled(s, "context")
         .then(|| context_button(s, p, info, t, compact, scope, precomputed))
         .flatten();
-    let det_el = native_enabled(s, "details")
-        .then(|| details_button(s, p, info, scope))
-        .flatten();
 
     let plugin_els =
         crate::plugin_host::slot_with_orders(s, p, "session.header", &info.id, true, compact);
-    // Stable sort: with no plugin slots this keeps `context` (10) before `details` (20).
-    let mut ordered: Vec<(i64, El)> = Vec::with_capacity(plugin_els.len() + 2);
+    // Stable sort: with no plugin slots this keeps `context` (10) first.
+    let mut ordered: Vec<(i64, El)> = Vec::with_capacity(plugin_els.len() + 1);
     ordered.extend(ctx_el.map(|el| (CONTEXT_ORDER, el)));
-    ordered.extend(det_el.map(|el| (DETAILS_ORDER, el)));
     ordered.extend(plugin_els);
     ordered.sort_by_key(|(order, _)| *order);
     ordered.into_iter().map(|(_, el)| el).collect()
@@ -263,69 +256,6 @@ pub(crate) fn with_colon_key<R>(a: &str, b: &str, f: impl FnOnce(&str) -> R) -> 
     f(&owned)
 }
 
-// ---------------------------------------------------------------------------------------------
-// Native `details` button trigger
-
-fn details_button(s: &App, p: &Pal, info: &SessionInfo, scope: &str) -> Option<El> {
-    // Match `Sessions.Get(sid)` and `ofProject(session)` (`plugins/details/init.js:160, 223`).
-    let info = s.session_untracked(info.id.as_str())?;
-    crate::plugin_host::services::session::session_project_id(s, info)?;
-
-    let open = rune::Tracked::untracked(&s.plugins).overlay.popover_open("details", "main");
-    let lang = hittab_i18n::locale().id();
-    let (details_bind_found, details_bind_hash) =
-        with_header_plugins(s, |e| (e.details_bind_found, e.details_bind_hash));
-    let inputs = (
-        (p.theme, p.generation, p.dark, p.forced),
-        lang,
-        open,
-        crate::keymap::overrides::version(),
-        details_bind_found,
-        details_bind_hash,
-        crate::plugin_host::contrib::epoch(),
-        crate::plugin_host::scope_epoch(crate::plugin_host::SurfaceScope::Header),
-        rune::Tracked::untracked(&s.plugins).half("details").map(|h| h.epoch.get()),
-    );
-    let key_owned;
-    let region_key = if scope.is_empty() {
-        "details-trigger"
-    } else {
-        key_owned = scoped(scope, "details-trigger");
-        key_owned.as_str()
-    };
-    Some(rune::region_with(region_key, inputs, || {
-        let title = plugin_message(s, "details", lang, "title", "Session details");
-        let tooltip = plugin_message(s, "details", lang, "tooltip", "Session details");
-        let keys = details_keycaps(s);
-
-        let mut btn = row()
-            .role("button")
-            .label(title.as_ref())
-            .has_popup(rune::HasPopup::Dialog)
-            .expanded(open)
-            .help(tooltip.into_owned())
-            .size(28.0, 28.0)
-            .center()
-            .radius(6.0)
-            .hover(p.hover)
-            .press(p.pressed)
-            .on_press(|s: &mut App, tx: &mut Tx| {
-                commands::run_command(s, "details.toggle", tx);
-            })
-            .child(
-                icon(plugin_icons::resolve("details", "window-analytics"), 16.0)
-                    .color(if open { p.icon } else { p.icon_muted }),
-            );
-        if !keys.is_empty() {
-            btn = btn.help_keys(keys.iter());
-        }
-        if open {
-            btn = btn.fill(p.pressed);
-        }
-        btn
-    }))
-}
-
 fn compute_details_keycaps(recorded_bind: Option<&str>) -> Vec<String> {
     const ID: &str = "details.toggle";
     if let Some(strokes) = crate::keymap::sequence::first(ID) {
@@ -346,8 +276,10 @@ fn compute_details_keycaps(recorded_bind: Option<&str>) -> Vec<String> {
     chord.map(crate::keymap::caps).unwrap_or_default()
 }
 
-/// Active shortcut keycaps for `details.toggle` (matching `Commands.Keybind("details.toggle")`),
-/// served from `HeaderPluginsEntry` so builds avoid parsing `Keybind`s; empty when unbound.
-fn details_keycaps(s: &App) -> Rc<[String]> {
-    with_header_plugins(s, |e| Rc::clone(&e.details_keycaps))
+/// The shortcut of the chat's details (`details.toggle`), empty when unbound; None where this chat
+/// has none to show.
+pub(crate) fn details_keys(s: &App) -> Option<Rc<[String]>> {
+    let info = s.session_untracked(s.active_session_id()?)?;
+    crate::plugin_host::services::session::session_project_id(s, info)?;
+    with_header_plugins(s, |e| e.details_on.then(|| Rc::clone(&e.details_keycaps)))
 }

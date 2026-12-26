@@ -168,17 +168,18 @@ fn sidebar_shows_draft_title(s: &App) -> bool {
         && s.nav_surface() == NavSurface::Sessions
 }
 
-fn composer_on_change_guards(s: &App) -> (u64, u64, u64, u64, u64, u64, u64) {
+fn composer_on_change_guards(s: &App) -> [u64; 8] {
     let slots = &s.kernel.slots;
-    (
+    [
         dock::dictation_stamp(s),
         crate::plugin_host::services::composer_state::ghost_version(s),
         slots.version(&crate::tab_hints::TAB_HINTS),
         slots.version(&crate::add_menu::ADD_MENU),
         slots.version(&crate::quote::QUOTE),
         slots.version(&crate::suggestions::SUGGEST),
+        slots.version(&crate::approvals::APPROVALS),
         rune::Tracked::version(s.composer_ext.attach.queue_tracked()),
-    )
+    ]
 }
 
 fn composer_attachment_pairs(app: &App) -> Vec<(String, String)> {

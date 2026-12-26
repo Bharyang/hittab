@@ -18,6 +18,8 @@ import { EventGroup, makeEventGroup } from "./groups/event.js"
 import type { Definition } from "@hittab/schema/event"
 import { AgentGroup } from "./groups/agent.js"
 import { PluginGroup } from "./groups/plugin.js"
+import { AddonGroup } from "./groups/addon.js"
+import { SnapshotGroup } from "./groups/snapshot.js"
 import { ServerGroup } from "./groups/server.js"
 import { DebugGroup } from "./groups/debug.js"
 import { makePtyGroup } from "./groups/pty.js"
@@ -40,6 +42,8 @@ import { ConfigGroup } from "./groups/config.js"
 type LocationGroups<LocationId extends HttpApiMiddleware.AnyId> =
   | HttpApiGroup.AddMiddleware<typeof AgentGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof PluginGroup, LocationId>
+  | HttpApiGroup.AddMiddleware<typeof AddonGroup, LocationId>
+  | HttpApiGroup.AddMiddleware<typeof SnapshotGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof ModelGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof ProviderGroup, LocationId>
   | HttpApiGroup.AddMiddleware<typeof IntegrationGroup, LocationId>
@@ -171,6 +175,8 @@ const makeApiFromGroup = <
     .add(makeLocationGroup(locationMiddleware))
     .add(AgentGroup.middleware(locationMiddleware))
     .add(PluginGroup.middleware(locationMiddleware))
+    .add(AddonGroup.middleware(locationMiddleware))
+    .add(SnapshotGroup.middleware(locationMiddleware))
     .add(makeSessionGroup(sessionLocationMiddleware, formLocationMiddleware))
     .add(MessageGroup)
     .add(ModelGroup.middleware(locationMiddleware))

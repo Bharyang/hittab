@@ -41,6 +41,39 @@ export const makePermissionGroup = <
         ),
     )
     .add(
+      HttpApiEndpoint.get("permission.mode.get", "/api/experimental/permission/mode", {
+        query: LocationQuery,
+        success: Location.response(Schema.Struct({ mode: Schema.NullOr(Permission.Mode) })),
+      })
+        .middleware(locationMiddleware)
+        .annotateMerge(locationQueryOpenApi)
+        .annotateMerge(
+          OpenApi.annotations({
+            identifier: "experimental.permission.mode.get",
+            summary: "Get a project's permission mode",
+            description:
+              "How the location's project approves actions, or null when only its rules decide. Experimental: may change without compatibility guarantees.",
+          }),
+        ),
+    )
+    .add(
+      HttpApiEndpoint.put("permission.mode.set", "/api/experimental/permission/mode", {
+        query: LocationQuery,
+        payload: Schema.Struct({ mode: Schema.NullOr(Permission.Mode) }),
+        success: Location.response(Schema.Struct({ mode: Schema.NullOr(Permission.Mode) })),
+      })
+        .middleware(locationMiddleware)
+        .annotateMerge(locationQueryOpenApi)
+        .annotateMerge(
+          OpenApi.annotations({
+            identifier: "experimental.permission.mode.set",
+            summary: "Set a project's permission mode",
+            description:
+              "Choose how the location's project approves actions. Null goes back to its rules. Experimental: may change without compatibility guarantees.",
+          }),
+        ),
+    )
+    .add(
       HttpApiEndpoint.get("permission.saved.list", "/api/permission/saved", {
         query: Schema.Struct({
           projectID: Project.ID.pipe(Schema.optional).annotateKey({

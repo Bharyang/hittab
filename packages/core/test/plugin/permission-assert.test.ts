@@ -32,6 +32,8 @@ const permission = Layer.succeed(
     get: () => Effect.succeed(undefined),
     forSession: () => Effect.succeed([]),
     list: () => Effect.succeed([]),
+    mode: () => Effect.succeed(undefined),
+    setMode: () => Effect.void,
     nested: () => Effect.void,
   }),
 )

@@ -211,6 +211,7 @@ fn select_tab(s: &mut dyn SettingsHost, tab: ExtensionsTab, tx: &mut Tx) {
     tx.instant();
     s.settings_pages_mut().tab = tab;
     super::own_tools::load(s);
+    super::addons::load(s);
 }
 
 fn retry_sources(s: &mut dyn SettingsHost, _tx: &mut Tx) {
@@ -238,11 +239,11 @@ fn extensions_page_frame(
     switcher: Option<El>,
     tabs_el: El,
     tab_id: &'static str,
-    link: El,
+    link: Option<El>,
     content: Vec<El>,
     extra: Option<El>,
 ) -> El {
-    let heading = row()
+    let heading = link.map(|link| row()
         .w_full()
         .min_h(24.0)
         .gap(8.0)
@@ -256,20 +257,20 @@ fn extensions_page_frame(
                 .shrink()
                 .min_w(0.0),
         )
-        .child(link);
+        .child(link));
     let panel = col()
         .key("settings-extensions-panel")
         .role("tabpanel")
         .labelled_by(format!("settings-extensions-tab-{tab_id}"))
         .w_full()
-        .child(col().w_full().pt(24.0).gap(16.0).child(heading).children(content))
+        .child(col().w_full().pt(24.0).gap(16.0).children(heading).children(content))
         .children(extra.map(|e| e.mt(32.0)));
     let body = col()
         .key("settings-extensions")
         .w_full()
         .child(tabs_el)
         .child(panel);
-    page_shell(p, "settings-extensions-page", header_with_actions(p, t!("settings.tab.extensions"), t!("settings.extensions.description"), switcher), body)
+    page_shell(p, "settings-extensions-page", header_with_actions(p, t!("rune.plugins.title"), t!("rune.plugins.about"), switcher), body)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -393,15 +394,17 @@ pub(crate) fn view_any<H: 'static>(host: &dyn Any, p: &Pal) -> El {
 fn view_inner(s: &dyn SettingsHost, ops: &dyn ExtensionsOps, p: &Pal) -> El {
     let tab = s.settings_pages().tab;
     let (link, mut content) = match tab {
-        ExtensionsTab::Mcps => (el(), mcps(s, ops, p)),
-        ExtensionsTab::Plugins => (plugins_header_actions(s, ops, p), plugins_body(s, ops, p)),
-        ExtensionsTab::Skills => (ops.skills_link(p), skills_body(s, ops, p)),
+        ExtensionsTab::Discover => (None, Vec::new()),
+        ExtensionsTab::Mcps => (Some(el()), mcps(s, ops, p)),
+        ExtensionsTab::Plugins => (Some(plugins_header_actions(s, ops, p)), plugins_body(s, ops, p)),
+        ExtensionsTab::Skills => (Some(ops.skills_link(p)), skills_body(s, ops, p)),
     };
     let extra = (tab == ExtensionsTab::Plugins).then(|| s.plugin_extensions_section(p)).flatten();
     if tab != ExtensionsTab::Skills {
-        content.push(ops.own_tools(p, tab).mt(16.0));
+        content.push(ops.own_tools(p, tab).mt(if tab == ExtensionsTab::Discover { 0.0 } else { 16.0 }));
     }
     let tab_id = match tab {
+        ExtensionsTab::Discover => "discover",
         ExtensionsTab::Mcps => "mcps",
         ExtensionsTab::Plugins => "plugins",
         ExtensionsTab::Skills => "skills",
@@ -466,12 +469,13 @@ fn tab_pill_face(p: &Pal, id: &'static str, label: &'static str, picked: bool) -
 
 #[inline(never)]
 fn tabs_bar(pills: Vec<El>) -> El {
-    row().key("settings-extensions-tabs").role("tablist").label_static(t!("settings.tab.extensions")).focus_group().w_full().max_w(280.0).gap(6.0).pb(8.0).children(pills)
+    row().key("settings-extensions-tabs").role("tablist").label_static(t!("settings.tab.extensions")).focus_group().w_full().max_w(360.0).gap(6.0).pb(8.0).children(pills)
 }
 
 /// Pill tabs (`tabs-v2` pill in `.settings-subtabs`).
 fn tabs(p: &Pal, ops: &dyn ExtensionsOps, on: ExtensionsTab) -> El {
     let pills = [
+        (ExtensionsTab::Discover, "discover", t!("rune.plugins.tab.discover")),
         (ExtensionsTab::Mcps, "mcps", t!("settings.extensions.tab.mcps")),
         (ExtensionsTab::Plugins, "plugins", t!("settings.extensions.tab.plugins")),
         (ExtensionsTab::Skills, "skills", t!("settings.extensions.tab.skills")),

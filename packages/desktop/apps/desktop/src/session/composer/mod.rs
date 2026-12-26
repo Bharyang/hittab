@@ -1,4 +1,5 @@
 pub mod add_selection;
+pub mod approvals;
 pub mod attachments;
 pub mod dictation;
 pub mod dropzone;

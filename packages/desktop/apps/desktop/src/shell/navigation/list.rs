@@ -4,6 +4,7 @@
 
 pub(crate) mod group_drag;
 mod section;
+pub(crate) mod tools;
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -57,6 +58,9 @@ pub fn poll_pages(s: &mut App, tx: &mut Tx) -> bool {
 }
 
 pub fn poll_jobs(s: &mut App, tx: &mut Tx) -> bool {
+    tools::poll(s);
+    crate::approvals::poll(s);
+    crate::undo_cover::poll(s);
     animate_moves(s, tx, |s, tx| s.poll_jobs(tx))
 }
 
@@ -277,6 +281,7 @@ pub fn view(s: &App, p: &Pal) -> El {
         hittab_i18n::locale().id(),
         auto_active,
         search_label,
+        tools::stamp(s),
     );
     let actions = rune::memo("nav-sessions-actions", actions_ver, || {
         let new_btn = action_btn(p, "nav-new", &ic::EDIT, t!("command.session.new"), false);
@@ -288,6 +293,7 @@ pub fn view(s: &App, p: &Pal) -> El {
             .child(new_btn.on_press(|s: &mut App, tx: &mut Tx| s.new_session(tx)))
             .child(search.on_press(App::open_session_search))
             .child(automations.on_press(|s: &mut App, tx: &mut Tx| crate::automations::toggle(s, tx)))
+            .children(tools::rows(s, p))
     });
 
     let shelf_idx = settings.running_tray().then_some(list_view.shelf_idx).flatten();

@@ -104,6 +104,59 @@ pub fn plugin_update(input: &PluginUpdateInput) -> Call<()> {
     call
 }
 
+/// `GET /api/experimental/addon` (`list`)
+pub fn experimental_addon_list(input: &ExperimentalAddonListInput) -> Call<ExperimentalAddonListOutput> {
+    let mut call = Call::new("GET", "/api/experimental/addon".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/addon/inspect` (`inspect`)
+pub fn experimental_addon_inspect(input: &ExperimentalAddonInspectInput) -> Call<ExperimentalAddonInspectOutput> {
+    let mut call =
+        Call::new("POST", "/api/experimental/addon/inspect".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("source", &input.source);
+    call
+}
+
+/// `POST /api/experimental/addon/install` (`install`)
+pub fn experimental_addon_install(input: &ExperimentalAddonInstallInput) -> Call<ExperimentalAddonInstallOutput> {
+    let mut call =
+        Call::new("POST", "/api/experimental/addon/install".to_owned(), Reply::Json, 200, &[400, 401, 404, 503]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("source", &input.source);
+    call.field("commit", &input.commit);
+    call
+}
+
+/// `DELETE /api/experimental/addon/:addonID` (`remove`)
+pub fn experimental_addon_remove(input: &ExperimentalAddonRemoveInput) -> Call<()> {
+    let mut call = Call::new("DELETE", String::new(), Reply::Empty, 204, &[400, 401, 404]);
+    call.path = format!("/api/experimental/addon/{}", call.param(&input.addon_id));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/snapshot/status` (`status`)
+pub fn experimental_snapshot_status(input: &ExperimentalSnapshotStatusInput) -> Call<ExperimentalSnapshotStatusOutput> {
+    let mut call = Call::new("GET", "/api/experimental/snapshot/status".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
 /// `GET /api/session` (`list`)
 pub fn session_list(input: &SessionListInput) -> Call<SessionListOutput> {
     let mut call = Call::new("GET", "/api/session".to_owned(), Reply::Json, 200, &[400, 401]);
@@ -1395,6 +1448,30 @@ pub fn permission_reply(input: &PermissionReplyInput) -> Call<()> {
     if let Some(value) = &input.message {
         call.field("message", value);
     }
+    call
+}
+
+/// `GET /api/experimental/permission/mode` (`mode.get`)
+pub fn experimental_permission_mode_get(
+    input: &ExperimentalPermissionModeGetInput,
+) -> Call<ExperimentalPermissionModeGetOutput> {
+    let mut call = Call::new("GET", "/api/experimental/permission/mode".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `PUT /api/experimental/permission/mode` (`mode.set`)
+pub fn experimental_permission_mode_set(
+    input: &ExperimentalPermissionModeSetInput,
+) -> Call<ExperimentalPermissionModeSetOutput> {
+    let mut call = Call::new("PUT", "/api/experimental/permission/mode".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("mode", &input.mode);
     call
 }
 
@@ -2719,6 +2796,35 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             })
             .cast())
         })()),
+        "experimental.addon.list" => Some((|| {
+            Ok(experimental_addon_list(&ExperimentalAddonListInput { location: field(input, "location")? }).cast())
+        })()),
+        "experimental.addon.inspect" => Some((|| {
+            Ok(experimental_addon_inspect(&ExperimentalAddonInspectInput {
+                location: field(input, "location")?,
+                source: field(input, "source")?,
+            })
+            .cast())
+        })()),
+        "experimental.addon.install" => Some((|| {
+            Ok(experimental_addon_install(&ExperimentalAddonInstallInput {
+                location: field(input, "location")?,
+                source: field(input, "source")?,
+                commit: field(input, "commit")?,
+            })
+            .cast())
+        })()),
+        "experimental.addon.remove" => Some((|| {
+            Ok(experimental_addon_remove(&ExperimentalAddonRemoveInput {
+                addon_id: field(input, "addonID")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.snapshot.status" => Some((|| {
+            Ok(experimental_snapshot_status(&ExperimentalSnapshotStatusInput { location: field(input, "location")? })
+                .cast())
+        })()),
         "session.list" => Some((|| {
             Ok(session_list(&SessionListInput {
                 limit: field(input, "limit")?,
@@ -3407,6 +3513,19 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 request_id: field(input, "requestID")?,
                 decision: field(input, "decision")?,
                 message: field(input, "message")?,
+            })
+            .cast())
+        })()),
+        "experimental.permission.mode.get" => Some((|| {
+            Ok(experimental_permission_mode_get(&ExperimentalPermissionModeGetInput {
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.permission.mode.set" => Some((|| {
+            Ok(experimental_permission_mode_set(&ExperimentalPermissionModeSetInput {
+                location: field(input, "location")?,
+                mode: field(input, "mode")?,
             })
             .cast())
         })()),

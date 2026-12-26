@@ -37,6 +37,21 @@ export const PermissionHandler = HttpApiBuilder.group(Api, "server.permission", 
         }),
       )
       .handle(
+        "permission.mode.get",
+        Effect.fnUntraced(function* () {
+          const permission = yield* Permission.Service
+          return yield* response(Effect.map(permission.mode(), (mode) => ({ mode: mode ?? null })))
+        }),
+      )
+      .handle(
+        "permission.mode.set",
+        Effect.fnUntraced(function* (ctx) {
+          const permission = yield* Permission.Service
+          yield* permission.setMode(ctx.payload.mode ?? undefined)
+          return yield* response(Effect.succeed({ mode: ctx.payload.mode }))
+        }),
+      )
+      .handle(
         "session.permission.create",
         Effect.fnUntraced(function* (ctx) {
           const permission = yield* Permission.Service

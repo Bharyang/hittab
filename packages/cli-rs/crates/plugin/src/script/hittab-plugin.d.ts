@@ -1031,6 +1031,33 @@ declare module "hittab:plugin" {
 
   export type AbsolutePath = string
 
+  export type AddonCommit = string
+
+  export type AddonID = string
+
+  export type AddonInfo = {
+    id: AddonID
+    name: string
+    description?: string
+    url: string
+    commit: AddonCommit
+    license?: string
+    skills: AddonSkill[]
+    servers: AddonServer[]
+    unused: string[]
+  }
+
+  export type AddonServer = {
+    name: string
+    target: string
+    type: "local" | "remote"
+  }
+
+  export type AddonSkill = {
+    name: string
+    description?: string
+  }
+
   export type AgentColor = string
 
   export type AgentID = string
@@ -2834,6 +2861,8 @@ declare module "hittab:plugin" {
 
   export type PermissionID = string
 
+  export type PermissionMode = "ask" | "careful" | "full"
+
   export type PermissionReplied = _Event1<"permission.replied", {
     sessionID: SessionID
     requestID: PermissionID
@@ -4382,6 +4411,12 @@ declare module "hittab:plugin" {
 
   export type SnapshotID = string
 
+  export type SnapshotStatus = {
+    active: boolean
+    reason?: "disabled" | "large" | "broad" | "unsupported" | "failed"
+    left: string[]
+  }
+
   export type SpaceChange = {
     space: SpaceName
     key: SpaceKey
@@ -5058,6 +5093,33 @@ declare module "hittab:plugin" {
       }) => Promise<void>
     }
     experimental: {
+      addon: {
+        inspect: (input: {
+          location?: { directory?: string }
+          source: string
+        }) => Promise<{
+          location: LocationPublicRef
+          data: AddonInfo
+        }>
+        install: (input: {
+          location?: { directory?: string }
+          source: string
+          commit: AddonCommit
+        }) => Promise<{
+          location: LocationPublicRef
+          data: AddonInfo
+        }>
+        list: (input?: {
+          location?: { directory?: string }
+        }) => Promise<{
+          location: LocationPublicRef
+          data: AddonInfo[]
+        }>
+        remove: (input: {
+          addonID: string
+          location?: { directory?: string }
+        }) => Promise<void>
+      }
       artifacts: {
         create: (input: {
           location?: { directory?: string }
@@ -5413,6 +5475,27 @@ declare module "hittab:plugin" {
           }>
         }
       }
+      permission: {
+        mode: {
+          get: (input?: {
+            location?: { directory?: string }
+          }) => Promise<{
+            location: LocationPublicRef
+            data: {
+              mode: PermissionMode | null
+            }
+          }>
+          set: (input: {
+            location?: { directory?: string }
+            mode: PermissionMode | null
+          }) => Promise<{
+            location: LocationPublicRef
+            data: {
+              mode: PermissionMode | null
+            }
+          }>
+        }
+      }
       persistentPty: {
         connectToken: (input: {
           ptyID: string
@@ -5583,6 +5666,14 @@ declare module "hittab:plugin" {
           location?: { directory?: string }
           path: string
         }) => Promise<string>
+      }
+      snapshot: {
+        status: (input?: {
+          location?: { directory?: string }
+        }) => Promise<{
+          location: LocationPublicRef
+          data: SnapshotStatus
+        }>
       }
       space: {
         reset: (input?: {}) => Promise<void>

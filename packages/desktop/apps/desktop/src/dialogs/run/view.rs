@@ -2,10 +2,10 @@
 
 use hittab_i18n::t;
 use hittab_ui::widgets::{DialogKind, DialogSize, Fit, button, dialog_card, dialog_window, sized_modal};
-use rune::{Cx, El, TextStyle, Tx, col, icon, row, text};
+use rune::{Cx, El, TextStyle, Tx, col, row, text};
 use rune_kit::ButtonVariant;
 
-use super::{RUN, State, Task, close, open, start};
+use super::{RUN, State, Task, close, start};
 use crate::App;
 use crate::palette::{Pal, kit};
 
@@ -16,28 +16,11 @@ const BODY: TextStyle = TextStyle::new(13.0, 440.0).lh(20.0);
 const TALLEST: f32 = 360.0;
 
 /// A triangle pointing right.
-static PLAY: rune::Icon = rune::Icon {
+pub(crate) static PLAY: rune::Icon = rune::Icon {
     name: "run-play-16",
     view: 16.0,
     body: r#"<path d="M5 3.5V12.5L12.5 8L5 3.5Z" fill="none" stroke="currentColor" stroke-linejoin="round"/>"#,
 };
-
-/// Opens the window, beside the chat's other tools.
-pub(crate) fn header_button(p: &Pal) -> El {
-    row()
-        .key("run-trigger")
-        .role("button")
-        .label(t!("rune.run.title").to_owned())
-        .has_popup(rune::HasPopup::Dialog)
-        .help(t!("rune.run.title").to_owned())
-        .size(28.0, 28.0)
-        .center()
-        .radius(6.0)
-        .hover(p.hover)
-        .press(p.pressed)
-        .on_press(open)
-        .child(icon(&PLAY, 16.0).color(p.icon_muted))
-}
 
 fn words(p: &Pal, body: impl Into<String>) -> El {
     text(body.into()).font(BODY).color(p.muted).wrap().w_full()

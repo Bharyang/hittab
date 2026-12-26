@@ -33,6 +33,10 @@ pub struct Item {
     /// One of a radio group's rows (`Menu.RadioItem`): a `menuitemradio` checked when it's the value.
     pub(super) radio: bool,
     pub(super) danger: bool,
+    /// Drawn in the warning ink, its second line included (drawn menus only).
+    pub(super) warning: bool,
+    /// A second line under the title, saying what the choice does (drawn menus only).
+    pub(super) about: Option<String>,
     /// The folder whose project avatar leads the row (drawn menus only).
     pub(super) project: Option<String>,
     pub(super) shortcut: Option<String>,
@@ -110,6 +114,8 @@ impl Item {
             checked: false,
             radio: false,
             danger: false,
+            warning: false,
+            about: None,
             project: None,
             shortcut: None,
             keycaps: Vec::new(),
@@ -193,6 +199,16 @@ impl Item {
         self.danger = on;
         self
     }
+
+    /// A choice to think twice about, in the warning ink (drawn menus only).
+    pub fn warning(mut self, on: bool) -> Item {
+        self.warning = on;
+        self
+    }
+
+    /// What the choice does, on a second line under the title (drawn menus only).
+    #[inline] pub fn about(self, about: impl Into<String>) -> Item { self.about_in(about.into()) }
+    #[inline(never)] fn about_in(mut self, about: String) -> Item { self.about = Some(about); self }
 
     /// The 16 pt project avatar for folder `dir` before the title, as a session row has it.
     #[inline] pub fn project(self, dir: impl Into<String>) -> Item { self.project_in(dir.into()) }
@@ -713,7 +729,8 @@ pub(super) fn hug_width(menu: &Menu) -> f32 {
             let hint = i.hint.as_deref().map_or(0.0, |t| 4.0 + w(&format!("· {t}"), ui));
             let note = i.note.as_deref().map_or(0.0, |t| 2.0 * item_look.gap + w(t, ui));
             let diff = i.diff.map_or(0.0, |(a, d)| item_look.gap + w("·", ui) + 8.0 + w(&format!("+{a}"), diff_count) + 8.0 + w(&format!("-{d}"), diff_count));
-            item_look.pad_l + lead + w(&i.title, font) + hint + note + diff + check + keycaps + item_look.pad_r
+            let words = (w(&i.title, font) + hint + note + diff).max(i.about.as_deref().map_or(0.0, |t| w(t, crate::popover::ABOUT)));
+            item_look.pad_l + lead + words + check + keycaps + item_look.pad_r
         }
         Entry::Group(t) => MENU.pad_l + w(t, GROUP) + MENU.pad_r,
         Entry::Sub(sub) => {

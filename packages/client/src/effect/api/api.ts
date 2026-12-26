@@ -3,6 +3,8 @@ import type { Effect, Stream } from "effect"
 import type { Location } from "@hittab/schema/location"
 import type { Agent } from "@hittab/schema/agent"
 import type { Plugin } from "@hittab/schema/plugin"
+import type { Addon } from "@hittab/schema/addon"
+import type { Snapshot } from "@hittab/schema/snapshot"
 import type { Session } from "@hittab/schema/session"
 import type { AbsolutePath } from "@hittab/schema/schema"
 import type { Project } from "@hittab/schema/project"
@@ -26,7 +28,6 @@ import type { Event } from "@hittab/schema/event"
 import type { EventLog } from "@hittab/schema/event-log"
 import type { Workspace } from "@hittab/schema/workspace"
 import type { Instruction } from "@hittab/schema/instruction"
-import type { Snapshot } from "@hittab/schema/snapshot"
 import type { Credential } from "@hittab/schema/credential"
 import type { Shell } from "@hittab/schema/shell"
 import type { Generate } from "@hittab/schema/generate"
@@ -135,6 +136,62 @@ export interface PluginApi<E = never> {
   readonly gui: PluginGuiOperation<E>
   readonly check: PluginCheckOperation<E>
   readonly update: PluginUpdateOperation<E>
+}
+
+export type ExperimentalAddonListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+export type ExperimentalAddonListOutput = {
+  readonly location: Location.PublicRef
+  readonly data: ReadonlyArray<Addon.Info>
+}
+export type ExperimentalAddonListOperation<E = never> = (
+  input?: ExperimentalAddonListInput,
+) => Effect.Effect<ExperimentalAddonListOutput, E>
+
+export type ExperimentalAddonInspectInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly source: string
+}
+export type ExperimentalAddonInspectOutput = { readonly location: Location.PublicRef; readonly data: Addon.Info }
+export type ExperimentalAddonInspectOperation<E = never> = (
+  input: ExperimentalAddonInspectInput,
+) => Effect.Effect<ExperimentalAddonInspectOutput, E>
+
+export type ExperimentalAddonInstallInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly source: string
+  readonly commit: Addon.Commit
+}
+export type ExperimentalAddonInstallOutput = { readonly location: Location.PublicRef; readonly data: Addon.Info }
+export type ExperimentalAddonInstallOperation<E = never> = (
+  input: ExperimentalAddonInstallInput,
+) => Effect.Effect<ExperimentalAddonInstallOutput, E>
+
+export type ExperimentalAddonRemoveInput = {
+  readonly addonID: Addon.ID
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalAddonRemoveOutput = void
+export type ExperimentalAddonRemoveOperation<E = never> = (
+  input: ExperimentalAddonRemoveInput,
+) => Effect.Effect<ExperimentalAddonRemoveOutput, E>
+
+export interface ExperimentalAddonApi<E = never> {
+  readonly list: ExperimentalAddonListOperation<E>
+  readonly inspect: ExperimentalAddonInspectOperation<E>
+  readonly install: ExperimentalAddonInstallOperation<E>
+  readonly remove: ExperimentalAddonRemoveOperation<E>
+}
+
+export type ExperimentalSnapshotStatusInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalSnapshotStatusOutput = { readonly location: Location.PublicRef; readonly data: Snapshot.Status }
+export type ExperimentalSnapshotStatusOperation<E = never> = (
+  input?: ExperimentalSnapshotStatusInput,
+) => Effect.Effect<ExperimentalSnapshotStatusOutput, E>
+
+export interface ExperimentalSnapshotApi<E = never> {
+  readonly status: ExperimentalSnapshotStatusOperation<E>
 }
 
 export type SessionListInput = {
@@ -2145,6 +2202,36 @@ export interface PermissionApi<E = never> {
   readonly reply: PermissionReplyOperation<E>
 }
 
+export type ExperimentalPermissionModeGetInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalPermissionModeGetOutput = {
+  readonly location: Location.PublicRef
+  readonly data: { readonly mode: Permission.Mode | null }
+}
+export type ExperimentalPermissionModeGetOperation<E = never> = (
+  input?: ExperimentalPermissionModeGetInput,
+) => Effect.Effect<ExperimentalPermissionModeGetOutput, E>
+
+export type ExperimentalPermissionModeSetInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly mode: Permission.Mode | null
+}
+export type ExperimentalPermissionModeSetOutput = {
+  readonly location: Location.PublicRef
+  readonly data: { readonly mode: Permission.Mode | null }
+}
+export type ExperimentalPermissionModeSetOperation<E = never> = (
+  input: ExperimentalPermissionModeSetInput,
+) => Effect.Effect<ExperimentalPermissionModeSetOutput, E>
+
+export interface ExperimentalPermissionApi<E = never> {
+  readonly mode: {
+    readonly get: ExperimentalPermissionModeGetOperation<E>
+    readonly set: ExperimentalPermissionModeSetOperation<E>
+  }
+}
+
 export type FileListInput = {
   readonly location?: { readonly directory?: string | undefined } | undefined
   readonly path?: string | undefined
@@ -3682,13 +3769,15 @@ export interface AppApi<E = never> {
   readonly location: LocationApi<E>
   readonly agent: AgentApi<E>
   readonly plugin: PluginApi<E>
-  readonly session: SessionApi<E>
   readonly experimental: ExperimentalApi<E> & {
+    readonly addon: ExperimentalAddonApi<E>
+    readonly snapshot: ExperimentalSnapshotApi<E>
     readonly session: ExperimentalSessionApi<E>
     readonly generate: ExperimentalGenerateApi<E>
     readonly voice: ExperimentalVoiceApi<E>
     readonly integration: ExperimentalIntegrationApi<E>
     readonly mcp: ExperimentalMcpApi<E>
+    readonly permission: ExperimentalPermissionApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly vcs: ExperimentalVcsApi<E>
     readonly migration: ExperimentalMigrationApi<E>
@@ -3696,6 +3785,7 @@ export interface AppApi<E = never> {
     readonly flag: ExperimentalFlagApi<E>
     readonly config: ExperimentalConfigApi<E>
   }
+  readonly session: SessionApi<E>
   readonly message: MessageApi<E>
   readonly model: ModelApi<E>
   readonly provider: ProviderApi<E>

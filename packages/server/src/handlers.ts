@@ -14,6 +14,8 @@ import { RpcHandler } from "./handlers/rpc"
 import { EventHandler } from "./handlers/event"
 import { AgentHandler } from "./handlers/agent"
 import { PluginHandler } from "./handlers/plugin"
+import { AddonHandler } from "./handlers/addon"
+import { SnapshotHandler } from "./handlers/snapshot"
 import { ServerHandler } from "./handlers/server"
 import { DebugHandler } from "./handlers/debug"
 import { PtyHandler } from "./handlers/pty"
@@ -42,6 +44,8 @@ export const handlers = Layer.mergeAll(
   LocationHandler,
   AgentHandler,
   PluginHandler,
+  AddonHandler,
+  SnapshotHandler,
   SessionHandler,
   MessageHandler,
   ModelHandler,

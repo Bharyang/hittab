@@ -9,6 +9,7 @@ import type { Tool } from "@hittab/schema/tool"
 import { Bus } from "./bus.js"
 import { Config } from "./config.js"
 import { Environment } from "./environment/index.js"
+import { KV } from "./kv.js"
 import { Location } from "./location.js"
 import { Machines } from "./machine/machines.js"
 import { ManagedPolicy } from "./managed-policy.js"
@@ -18,9 +19,11 @@ import { SessionEvent } from "./session/event.js"
 import { InteractionSettlement } from "./session/interaction-settlement.js"
 import { SessionSchema } from "./session/schema.js"
 import { SessionStore } from "./session/store.js"
+import { PermissionMode } from "./permission/mode.js"
 import { PermissionPolicy } from "./permission/policy.js"
 import { PermissionSaved } from "./permission/saved.js"
 import { PluginHooks } from "./plugin/hooks.js"
+import { Project } from "./project.js"
 
 export * as Policy from "./permission/policy.js"
 const PermissionEffect = Permission.Effect
@@ -39,6 +42,9 @@ export type Request = typeof Request.Type
 
 export const Reply = Permission.Reply
 export type Reply = typeof Reply.Type
+
+export const Mode = Permission.Mode
+export type Mode = typeof Mode.Type
 
 export interface AssertInput extends Omit<Request, "id" | "message"> {
   readonly id?: ID
@@ -175,6 +181,10 @@ export interface Interface {
   readonly get: (id: ID) => Effect.Effect<Request | undefined>
   readonly forSession: (sessionID: SessionSchema.ID) => Effect.Effect<ReadonlyArray<Request>>
   readonly list: () => Effect.Effect<ReadonlyArray<Request>>
+  /** How this Location's project approves actions. Undefined leaves it to the rules alone. */
+  readonly mode: () => Effect.Effect<Mode | undefined>
+  /** Changes it, and lets go of waiting requests that no longer need an answer. */
+  readonly setMode: (mode: Mode | undefined) => Effect.Effect<void>
   /**
    * Marks `call` as made by `parent`, such as a call inside a Code Mode program. It has an ID of its own but no row,
    * so until the scope closes, requests naming it as their source show on `parent`'s row.
@@ -187,6 +197,8 @@ export class Service extends Context.Service<Service, Interface>()("@hittab/Perm
 interface Pending {
   readonly request: Request
   readonly agent?: Agent.ID
+  /** Marked `required` only by the project's mode, so a change of mode can settle it. */
+  readonly byMode?: boolean
   readonly deferred: Deferred.Deferred<void, DeclinedError | CancelledError | CorrectedError>
 }
 
@@ -200,7 +212,10 @@ const layer = Layer.effect(
     const sessions = yield* SessionStore.Service
     const saved = yield* PermissionSaved.Service
     const hooks = yield* PluginHooks.Service
+    const kv = yield* KV.Service
     const options = yield* evaluateOptions
+    // Folders outside version control share one project, so each of those has a mode of its own.
+    const modeKey = `permission-mode:${location.project.id === Project.ID.global ? location.directory : location.project.id}`
     const pending = new Map<ID, Pending>()
     const parents = new Map<string, Tool.CallID>()
     let closed = false
@@ -251,6 +266,10 @@ const layer = Layer.effect(
       return parent ? { ...source, id: parent } : source
     }
 
+    const mode = Effect.fn("Permission.mode")(function* () {
+      return Option.getOrUndefined(Schema.decodeUnknownOption(Mode)(yield* kv.get(modeKey, { onInvalid: null })))
+    })
+
     const evaluateInput = Effect.fnUntraced(function* (input: AssertInput) {
       const statements = ManagedPolicy.statements(yield* config.entries())
       const base = yield* configured(input.sessionID, input.agent)
@@ -259,8 +278,14 @@ const layer = Layer.effect(
       const policy = ManagedPolicy.toolPolicy(statements, input, options)
       if (policy?.effect === "deny") return { effect: "deny" as const, message: policy.message, policy: base }
       const saveDenied = ManagedPolicy.saveDenied(statements, input, options)
-      const effective = saveDenied ? base : PermissionPolicy.fallback(base, yield* savedPolicy())
-      const effect = PermissionPolicy.evaluateAll(effective, input.action, input.resources, options)
+      const savedRules = saveDenied ? PermissionPolicy.fromRules() : yield* savedPolicy()
+      const effective = saveDenied ? base : PermissionPolicy.fallback(base, savedRules)
+      const unattended = yield* Unattended
+      // What runs with nobody there was approved when it was set up.
+      const approval = unattended === undefined ? yield* mode() : undefined
+      const ruled = PermissionPolicy.evaluateAll(effective, input.action, input.resources, options)
+      const effect =
+        ruled === "allow" && approval && PermissionMode.asks(approval, input, base, savedRules, options) ? "ask" : ruled
       const event = yield* hooks.trigger("permission", "evaluate", {
         sessionID: input.sessionID,
         agent: input.agent,
@@ -270,7 +295,6 @@ const layer = Layer.effect(
         source: row(input.source),
         effect,
       })
-      const unattended = yield* Unattended
       if (event.effect !== "deny" && policy?.effect === "ask") {
         if (unattended === undefined)
           return { effect: "ask" as const, message: event.message, policy: effective, required: true }
@@ -281,6 +305,10 @@ const layer = Layer.effect(
         }
       }
       const save = saveDenied ? undefined : input.save
+      if (event.effect === "ask" && approval === "full") return { effect: "allow" as const, policy: effective, save }
+      if (event.effect === "ask" && approval)
+        // Marked so that a client answering by itself leaves this one to the person.
+        return { effect: "ask" as const, message: event.message, policy: effective, save, required: true, byMode: true }
       if (event.effect !== "ask" || unattended === undefined)
         return { effect: event.effect, message: event.message, policy: effective, save }
       // When an evaluate hook downgraded `allow` to `ask`, unattended rules must explicitly allow the request
@@ -328,11 +356,11 @@ const layer = Layer.effect(
       }
     }
 
-    const create = (request: Request, agent?: Agent.ID) =>
+    const create = (request: Request, agent?: Agent.ID, byMode?: boolean) =>
       Effect.uninterruptible(
         Effect.gen(function* () {
           const deferred = yield* Deferred.make<void, DeclinedError | CancelledError | CorrectedError>()
-          const item = { request, agent, deferred }
+          const item = { request, agent, byMode, deferred }
           if (closed) {
             yield* Deferred.fail(deferred, new CancelledError())
             return item
@@ -350,7 +378,7 @@ const layer = Layer.effect(
       if (closed) return { id: input.id ?? ID.create(), effect: "deny" as const }
       const result = yield* evaluateInput(input)
       const value = request(input, result)
-      if (result.effect === "ask") yield* create(value, input.agent)
+      if (result.effect === "ask") yield* create(value, input.agent, result.byMode)
       return { id: value.id, effect: result.effect }
     })
 
@@ -362,7 +390,7 @@ const layer = Layer.effect(
           Effect.gen(function* () {
             if (result.effect === "deny") return yield* blocked(input, result)
             if (result.effect === "allow") return
-            const item = yield* create(request(input, result), input.agent).pipe(
+            const item = yield* create(request(input, result), input.agent, result.byMode).pipe(
               // Internal callers never supply a request ID, so a duplicate is a defect here, not caller input.
               Effect.catchTag("Permission.AlreadyExistsError", (error) => Effect.die(error)),
             )
@@ -390,6 +418,33 @@ const layer = Layer.effect(
     const allows = Effect.fn("Permission.allows")(function* (input: AssertInput) {
       return (yield* evaluateInput(input)).effect === "allow"
     })
+
+    /** Lets go of the waiting requests that would now be allowed. */
+    const settleAllowed = Effect.fnUntraced(function* (reply: Reply) {
+      for (const [id, item] of pending) {
+        if (item.request.metadata?.required === true && !item.byMode) continue
+        const result = yield* evaluateInput({ ...item.request, agent: item.agent }).pipe(
+          Effect.catchTag("Session.NotFoundError", () => Effect.undefined),
+        )
+        if (result?.effect !== "allow" || !pending.has(id)) continue
+        yield* bus.publish(Permission.Event.Replied, {
+          sessionID: item.request.sessionID,
+          requestID: item.request.id,
+          reply,
+        })
+        yield* Deferred.succeed(item.deferred, undefined)
+        pending.delete(id)
+      }
+    })
+
+    const setMode = Effect.fn("Permission.setMode")((next: Mode | undefined) =>
+      Effect.uninterruptible(
+        Effect.gen(function* () {
+          yield* next ? kv.set(modeKey, next) : kv.remove(modeKey)
+          yield* settleAllowed("once")
+        }),
+      ),
+    )
 
     const reply = Effect.fn("Permission.reply")((input: ReplyInput) =>
       Effect.uninterruptible(
@@ -437,20 +492,7 @@ const layer = Layer.effect(
           pending.delete(input.requestID)
           if (input.reply !== "always" || !existing.request.save?.length) return
 
-          for (const [id, item] of pending) {
-            if (item.request.metadata?.required === true) continue
-            const result = yield* evaluateInput({ ...item.request, agent: item.agent }).pipe(
-              Effect.catchTag("Session.NotFoundError", () => Effect.undefined),
-            )
-            if (result?.effect !== "allow") continue
-            yield* bus.publish(Permission.Event.Replied, {
-              sessionID: item.request.sessionID,
-              requestID: item.request.id,
-              reply: "always",
-            })
-            yield* Deferred.succeed(item.deferred, undefined)
-            pending.delete(id)
-          }
+          yield* settleAllowed("always")
         }),
       ),
     )
@@ -475,7 +517,20 @@ const layer = Layer.effect(
       Effect.forkScoped({ startImmediately: true }),
     )
 
-    return Service.of({ ask, assert, assertNotDenied, allows, reply, get, forSession, list, nested, close })
+    return Service.of({
+      ask,
+      assert,
+      assertNotDenied,
+      allows,
+      reply,
+      get,
+      forSession,
+      list,
+      mode,
+      setMode,
+      nested,
+      close,
+    })
   }),
 )
 
@@ -496,6 +551,7 @@ export const node = makeLocationNode({
     Bus.node,
     Config.node,
     Environment.node,
+    KV.node,
     Location.node,
     Machines.node,
     Agent.node,

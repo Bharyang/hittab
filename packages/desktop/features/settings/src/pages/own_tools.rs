@@ -364,6 +364,11 @@ pub(crate) async fn run(srv: &Server, work: Work) -> Done {
     Done::Changed(change(srv, kind, name, info).await)
 }
 
+/// Adds the MCP server at `url` to the server's config, called `name`.
+pub(super) async fn add_address(srv: &Server, name: &str, url: &str) -> Result<(), String> {
+    change(srv, Kind::Address, name.to_owned(), json!({ "type": "remote", "url": url })).await.map(|_| ())
+}
+
 async fn change(srv: &Server, kind: Kind, name: String, info: Value) -> Result<Vec<Tool>, String> {
     let keep = !info.is_null();
     let entry = json!({ name.as_str(): info });
@@ -495,6 +500,7 @@ fn tool_row<H: SettingsHost + 'static>(p: &Pal, tool: &Tool, stage: &Stage) -> E
 /// The section under a tab: what the person added, then the button or the form that adds one.
 pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal, tab: ExtensionsTab) -> El {
     let plugins = match tab {
+        ExtensionsTab::Discover => return super::addons::view(s, p),
         ExtensionsTab::Mcps => false,
         ExtensionsTab::Plugins => true,
         ExtensionsTab::Skills => return rune::el(),

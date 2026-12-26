@@ -34,5 +34,6 @@ pub mod menubar {
     #[inline]
     pub fn refresh() {}
 }
+pub mod panel_menu;
 pub mod popover;
 pub mod popup;

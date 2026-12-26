@@ -318,6 +318,10 @@ pub struct Opt {
     pub slides: bool,
     /// A destructive action (Delete): its label in Desktop's critical ink.
     pub danger: bool,
+    /// A choice to think twice about: its words and check in the warning ink.
+    pub warning: bool,
+    /// A second line under the label.
+    pub about: Option<String>,
     /// Shown but not offered: a faint label that neither lights nor picks.
     pub disabled: bool,
     /// The stretch of the label a search matched, in the accent (`search-list.css:170-173`).
@@ -336,12 +340,14 @@ impl Opt {
     }
 
     fn new_inner(key: String, label: String) -> Opt {
-        Opt { key, label, role: "menuitemradio", active: false, checked: false, lead: None, after: vec![], trailing: vec![], slides: false, danger: false, disabled: false, mark: None, medium: false, middle_split: None }
+        Opt { key, label, role: "menuitemradio", active: false, checked: false, lead: None, after: vec![], trailing: vec![], slides: false, danger: false, warning: false, about: None, disabled: false, mark: None, medium: false, middle_split: None }
     }
     pub fn mark(mut self, r: Option<Range<usize>>) -> Opt { self.mark = r; self }
     pub fn medium(mut self, on: bool) -> Opt { self.medium = on; self }
     pub fn middle_split(mut self, at: Option<usize>) -> Opt { self.middle_split = at; self }
     pub fn danger(mut self, on: bool) -> Opt { self.danger = on; self }
+    pub fn warning(mut self, on: bool) -> Opt { self.warning = on; self }
+    pub fn about(mut self, about: Option<String>) -> Opt { self.about = about; self }
     pub fn disabled(mut self, on: bool) -> Opt { self.disabled = on; self }
     pub fn role(mut self, r: &'static str) -> Opt { self.role = r; self }
     pub fn active(mut self, on: bool) -> Opt { self.active = on; self }
@@ -351,6 +357,10 @@ impl Opt {
     pub fn after(mut self, e: El) -> Opt { self.after.push(e); self }
     pub fn trailing(mut self, e: El) -> Opt { self.trailing.push(e); self }
 }
+
+/// An option row's second line, and the row's height with one.
+pub const ABOUT: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
+pub const ABOUT_ROW_H: f32 = 46.0;
 
 /// An option row: the highlight follows the pointer at once (`hover`) and a press picks it. A
 /// disabled one does neither.
@@ -405,8 +415,11 @@ fn begin_option_row(p: &Pal, look: Look, o: &mut Opt) -> El {
         .role(o.role)
         // Rows come and go with a filter in the keystroke, as Desktop's list does.
         .transition(Transition::none())
-        .label(o.label.clone())
-        .h(look.row_h_for_pointer())
+        .label(match &o.about {
+            Some(about) => format!("{}: {about}", o.label),
+            None => o.label.clone(),
+        })
+        .h(if o.about.is_some() { ABOUT_ROW_H } else { look.row_h_for_pointer() })
         .w_full()
         .pl(look.pad_l)
         .pr(look.pad_r)
@@ -417,7 +430,7 @@ fn begin_option_row(p: &Pal, look: Look, o: &mut Opt) -> El {
 }
 
 fn finish_option_row(p: &Pal, look: Look, r: El, o: Opt) -> El {
-    let ink = if o.danger { p.danger } else { p.text };
+    let ink = if o.danger { p.danger } else if o.warning { p.warning } else { p.text };
     let font = if o.medium { UI_MED } else { UI };
     let words = if let Some(at) = o.middle_split.filter(|&at| at > 0 && at < o.label.len() && o.label.is_char_boundary(at)) {
         // `session-identity-header.tsx:404-407` (`4d4a95a3239c`): `<bdi dir="ltr" class="flex min-w-0">` holding
@@ -444,9 +457,15 @@ fn finish_option_row(p: &Pal, look: Look, r: El, o: Opt) -> El {
             .child(label.key("label").font(font).color(ink).shrink().truncate_fade())
             .children(o.after)
     };
+    let words = match o.about {
+        Some(about) => rune::col().key("lines").grow(1.0).shrink().min_w(0.0).gap(2.0)
+            .child(words.grow(0.0))
+            .child(text(about).key("about").font(ABOUT).color(if o.warning { p.warning } else { p.muted }).shrink().truncate_fade()),
+        None => words,
+    };
     r.children(o.lead)
         .child(words)
-        .children(o.checked.then(|| icon(&ic::CHECK_SMALL, SLOT).key("check").color(p.icon)))
+        .children(o.checked.then(|| icon(&ic::CHECK_SMALL, SLOT).key("check").color(if o.warning { p.warning } else { p.icon })))
         .children(o.trailing)
 }
 

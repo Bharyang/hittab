@@ -377,6 +377,7 @@ fn menu_bytes(menu: &Menu) -> usize {
                     .saturating_add(it.shortcut.as_ref().map_or(0, String::capacity))
                     .saturating_add(it.hint.as_ref().map_or(0, String::capacity))
                     .saturating_add(it.note.as_ref().map_or(0, String::capacity))
+                    .saturating_add(it.about.as_ref().map_or(0, String::capacity))
                     .saturating_add(it.keycaps.capacity().saturating_mul(size_of::<String>()));
                 for k in &it.keycaps {
                     total = total.saturating_add(k.capacity());

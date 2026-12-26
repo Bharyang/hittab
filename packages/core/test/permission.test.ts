@@ -132,10 +132,7 @@ function waitForRequest(input: Partial<Permission.AssertInput> = {}) {
 
 test("Permission.site saves a web URL's site as written, and only the URL itself when its site isn't plain", () => {
   expect(Permission.site("https://hittab.com/docs/x?y#z")).toEqual(["https://hittab.com", "https://hittab.com/*"])
-  expect(Permission.site("HTTPS://HitTab.ai:8443")).toEqual([
-    "HTTPS://HitTab.ai:8443",
-    "HTTPS://HitTab.ai:8443/*",
-  ])
+  expect(Permission.site("HTTPS://HitTab.ai:8443")).toEqual(["HTTPS://HitTab.ai:8443", "HTTPS://HitTab.ai:8443/*"])
   // URL parsers end the site at a backslash, so this goes to evil.com.
   expect(Permission.site("https://evil.com\\@hittab.com/x")).toEqual(["https://evil.com", "https://evil.com/*"])
   for (const url of ["https://hittab.com@evil.com/x", "https://hittab.com\t.evil.com/", "ftp://hittab.com/x"])
@@ -285,6 +282,36 @@ describe("Permission.isActionDenied", () => {
 })
 
 describe("Permission", () => {
+  it.effect("a mode asks for what the rules allow, keeps their denials, and a change settles what waits", () =>
+    Effect.gen(function* () {
+      yield* setup([
+        { action: "*", resource: "*", effect: "allow" },
+        { action: "edit", resource: "secret/*", effect: "deny" },
+        { action: "read", resource: "*.env", effect: "ask" },
+      ])
+      const service = yield* Permission.Service
+      const allowed = (action: string, resource: string) => service.allows(assertion({ action, resources: [resource] }))
+      expect(yield* allowed("edit", "src/a.ts")).toBe(true)
+
+      yield* service.setMode("ask")
+      expect(yield* service.mode()).toBe("ask")
+      expect(yield* allowed("read", "src/a.ts")).toBe(true)
+      const waiting = yield* waitForRequest({ action: "edit", resources: ["src/a.ts"], save: ["*"] })
+      expect(waiting.request).toMatchObject({ save: ["*"], metadata: { required: true } })
+
+      yield* service.setMode("full")
+      yield* Fiber.join(waiting.fiber)
+      expect(yield* service.list()).toEqual([])
+      expect(yield* allowed("read", ".env")).toBe(true)
+      expect((yield* service.ask(assertion({ action: "edit", resources: ["secret/a"] }))).effect).toBe("deny")
+
+      yield* service.setMode(undefined)
+      expect(yield* service.mode()).toBeUndefined()
+      expect(yield* allowed("read", ".env")).toBe(false)
+      expect(yield* allowed("edit", "src/a.ts")).toBe(true)
+    }),
+  )
+
   it.effect("returns the evaluated effect and only queues prompts", () =>
     Effect.gen(function* () {
       yield* setup([{ action: "read", resource: "*", effect: "allow" }])

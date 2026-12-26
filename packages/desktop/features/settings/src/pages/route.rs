@@ -91,7 +91,7 @@ impl Page {
             Page::Models => t!("settings.models.title"),
             Page::Roles => t!("settings.roles.title"),
             Page::Behavior => t!("rune.settings.behavior.title"),
-            Page::Extensions => t!("settings.tab.extensions"),
+            Page::Extensions => t!("rune.plugins.title"),
             Page::Projects => t!("settings.tab.projects"),
             Page::Worktrees => t!("settings.tab.workspaces"),
             Page::General => t!("settings.general.section.general"),
@@ -149,6 +149,7 @@ impl Page {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExtensionsTab {
     #[default]
+    Discover,
     Mcps,
     Plugins,
     Skills,

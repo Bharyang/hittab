@@ -198,6 +198,29 @@ fn full_menu(s: &App, targets: &mut Vec<(ServerKey, String)>) -> Menu {
     if projects.is_empty() { menu } else { menu.separator().submenu("navv:open", t!("command.project.open"), projects) }
 }
 
+/// Opens the List options menu at the element `anchor`.
+pub(super) fn open(s: &mut App, anchor: &str, tx: &mut Tx) {
+    let mut targets = Vec::new();
+    full_menu(s, &mut targets);
+    // Show on row and Actions are toggles: flipping one leaves the menu open.
+    let rows = |s: &App| full_menu(s, &mut Vec::new());
+    let toggle = |s: &mut App, id: &str, tx: &mut Tx| {
+        tx.instant();
+        handle_pick(s, id, tx);
+    };
+    popup::open_drawn_live(s, rows, anchor.to_owned(), tx, toggle, move |s: &mut App, picked, tx| {
+        if let Some(id) = picked {
+            tx.instant();
+            let picked = id.strip_prefix("navv:open:").and_then(|n| n.parse::<usize>().ok());
+            if let Some((server, project)) = picked.and_then(|i| targets.get(i)) {
+                reopen(s, server, project, tx);
+            } else {
+                handle_pick(s, id, tx);
+            }
+        }
+    });
+}
+
 /// Sliders icon button opening the List options menu (`NavigationViewMenu`). On a section
 /// header the header doesn't light up too.
 pub fn button(s: &App, p: &Pal) -> El {
@@ -207,41 +230,21 @@ pub fn button(s: &App, p: &Pal) -> El {
 /// [`button`] for a header that shows it only while hovered (`group_opacity`): the header stays
 /// hovered under it, so the button doesn't vanish when the pointer reaches it.
 pub fn revealed_button(s: &App, p: &Pal) -> El {
-    let open = s.popup.open_at(ANCHOR);
+    let shown = s.popup.open_at(ANCHOR);
     el()
         .key(ANCHOR)
         .role("button")
         .label_static(t!("navigation.view.title"))
         .help(t!("navigation.view.title"))
-        .expanded(open)
+        .expanded(shown)
         .size(24.0, 24.0)
         .radius(4.0)
         .center()
         .focus_inset(p)
-        .fill(if open { p.pressed } else { Color::TRANSPARENT })
-        .hover(if open { p.pressed } else { p.hover })
+        .fill(if shown { p.pressed } else { Color::TRANSPARENT })
+        .hover(if shown { p.pressed } else { p.hover })
         .press(p.pressed)
-        .menu_button(ANCHOR, |s: &mut App, tx: &mut Tx| {
-            let mut targets = Vec::new();
-            full_menu(s, &mut targets);
-            // Show on row and Actions are toggles: flipping one leaves the menu open.
-            let rows = |s: &App| full_menu(s, &mut Vec::new());
-            let toggle = |s: &mut App, id: &str, tx: &mut Tx| {
-                tx.instant();
-                handle_pick(s, id, tx);
-            };
-            popup::open_drawn_live(s, rows, ANCHOR.to_owned(), tx, toggle, move |s: &mut App, picked, tx| {
-                if let Some(id) = picked {
-                    tx.instant();
-                    let picked = id.strip_prefix("navv:open:").and_then(|n| n.parse::<usize>().ok());
-                    if let Some((server, project)) = picked.and_then(|i| targets.get(i)) {
-                        reopen(s, server, project, tx);
-                    } else {
-                        handle_pick(s, id, tx);
-                    }
-                }
-            });
-        })
+        .menu_button(ANCHOR, |s: &mut App, tx: &mut Tx| open(s, ANCHOR, tx))
         // 15 pt: the sliders glyph then spans the same width as the rows' 14 pt activity ring.
-        .child(icon(&ic::SLIDERS, 15.0).color(if open { p.icon } else { p.icon_muted }))
+        .child(icon(&ic::SLIDERS, 15.0).color(if shown { p.icon } else { p.icon_muted }))
 }

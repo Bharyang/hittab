@@ -13,6 +13,7 @@
 // `all(target_arch = "wasm32", rune_wasm_split)`.
 #![deny(unsafe_code)]
 
+pub(crate) mod extra;
 mod pending;
 mod split;
 
@@ -40,17 +41,23 @@ use hittab_i18n::t;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
     Attach,
+    Goal,
+    Plan,
+    Schedule,
     Commands,
     Context,
     Shell,
 }
 
 impl Item {
-    pub const ALL: [Item; 4] = [Item::Attach, Item::Commands, Item::Context, Item::Shell];
+    pub const ALL: [Item; 7] = [Item::Attach, Item::Goal, Item::Plan, Item::Schedule, Item::Commands, Item::Context, Item::Shell];
 
     fn key(self) -> &'static str {
         match self {
             Item::Attach => "attach",
+            Item::Goal => "goal",
+            Item::Plan => "plan",
+            Item::Schedule => "schedule",
             Item::Commands => "commands",
             Item::Context => "context",
             Item::Shell => "shell",
@@ -60,6 +67,9 @@ impl Item {
     fn label(self) -> &'static str {
         match self {
             Item::Attach => t!("ui.promptInput.attachments"),
+            Item::Goal => t!("rune.add.goal"),
+            Item::Plan => t!("rune.add.plan"),
+            Item::Schedule => t!("rune.add.schedule"),
             Item::Commands => t!("ui.promptInput.commands"),
             Item::Context => t!("ui.promptInput.context"),
             Item::Shell => t!("ui.promptInput.shell"),
@@ -69,9 +79,32 @@ impl Item {
     fn keycaps(self) -> Vec<String> {
         match self {
             Item::Attach => crate::keymap::Bind::Attach.keycaps(),
+            Item::Goal | Item::Plan | Item::Schedule => Vec::new(),
             Item::Commands => vec!["/".into()],
             Item::Context => vec!["@".into()],
             Item::Shell => vec!["!".into()],
+        }
+    }
+
+    fn icon(self) -> &'static rune::Icon {
+        match self {
+            Item::Attach => &icons::FOLDER_ADD_LEFT,
+            Item::Goal => &icons::CIRCLE_CHECK,
+            Item::Plan => &icons::CHECKLIST,
+            Item::Schedule => &crate::automations::CLOCK,
+            Item::Commands => &icons::CODE_SLASH,
+            Item::Context => &icons::FILE_DOCUMENT,
+            Item::Shell => &icons::CONSOLE,
+        }
+    }
+
+    /// Said beside the name, for the ones a name alone doesn't explain.
+    fn about(self) -> &'static str {
+        match self {
+            Item::Goal => t!("rune.add.goal.about"),
+            Item::Plan => t!("rune.add.plan.about"),
+            Item::Schedule => t!("rune.add.schedule.about"),
+            Item::Attach | Item::Commands | Item::Context | Item::Shell => "",
         }
     }
 }
@@ -279,6 +312,9 @@ impl App {
         self.close_add_menu(Close::Picked, tx);
         match item {
             Item::Attach => self.pick_attachment(tx),
+            Item::Goal => extra::start_text(self, "/goal ", tx),
+            Item::Plan => extra::toggle_plan(self),
+            Item::Schedule => crate::automations::toggle(self, tx),
             Item::Commands => self.open_commands(tx),
             Item::Context => self.open_context(tx),
             Item::Shell => {
@@ -378,10 +414,10 @@ impl App {
             Key::Home | Key::End => self.move_add_active(None, ev.key == Key::End),
             Key::Enter => {
                 if let Some(pkey) = self.kernel.slots.get_mut(&ADD_MENU).active_plugin.take() {
-                    if crate::plugin_host::commands::composer_add_menu_items(self).iter().any(|(k, _, en, _)| *en && k == &pkey) {
+                    if extra::items(self).iter().any(|(k, _, en, _)| *en && k == &pkey) {
                         tx.instant();
                         self.close_add_menu(Close::Picked, tx);
-                        crate::plugin_host::run_menu_item(self, &pkey, "", tx);
+                        extra::run(self, &pkey, tx);
                     }
                 } else if let Some(item) = active {
                     self.choose_add(item, tx);
@@ -394,7 +430,7 @@ impl App {
 
     fn move_add_active(&mut self, step: Option<i64>, end: bool) {
         let items = Item::ALL;
-        let plugins: Vec<String> = crate::plugin_host::commands::composer_add_menu_items(self).into_iter().filter(|x| x.2).map(|x| x.0).collect();
+        let plugins: Vec<String> = extra::items(self).into_iter().filter(|x| x.2).map(|x| x.0).collect();
         let total = items.len() + plugins.len();
         if total == 0 { return; }
         let slot: &mut AddMenu = &mut *self.kernel.slots.get_mut(&ADD_MENU);
@@ -629,14 +665,15 @@ fn menu_impl(s: &App, p: &Pal) -> Option<[El; 2]> {
     if !s.kernel.slots.get(&ADD_MENU).open() {
         return None;
     }
-    let plugin_add = crate::plugin_host::commands::composer_add_menu_items(s);
+    let plugin_add = extra::items(s);
+    let planning = extra::planning(s);
     let active_plugin = s.kernel.slots.get(&ADD_MENU).active_plugin.as_deref().filter(|&pk| plugin_add.iter().any(|(k, _, en, _)| *en && k.as_str() == pk));
     // `menu-v2-content` (`menu.css:6-21`): layer 1, 2 pt inset, 6 pt corners, floating elevation.
     // `on_key` runs before `focus_key` so `web_focus` Enter does not hit the backdrop-guard `on_press`.
     let mut menu = col()
         .key("add-menu").role("menu").label_static(t!("ui.common.add"))
         .focusable(true).tab_index(-1).no_focus_ring()
-        .above("add", 6.0).min_w(180.0).padding(2.0).radius(6.0).fill(p.layer1).elevate(p.floating)
+        .above("add", 6.0).min_w(320.0).max_w(420.0).padding(2.0).radius(6.0).fill(p.layer1).elevate(p.floating)
         .transition(crate::popover::motion::transition(&s.diag.knobs, rune::Side::Top, rune::Align::Start))
         .instant_changes().on_key(App::add_key).on_press(|_: &mut App| {});
     if let Some(pk) = active_plugin {
@@ -651,13 +688,15 @@ fn menu_impl(s: &App, p: &Pal) -> Option<[El; 2]> {
         let active = active_plugin.is_none() && s.kernel.slots.get(&ADD_MENU).active() == Some(item);
         menu = menu.child(
             with_prefixed_key("add-", item.key(), |k| row().key(k)).role("menuitem").label(item.label())
-                .h(28.0).w_full().pl(12.0).pr(6.0).gap(8.0).center_y().radius(4.0)
+                .h(30.0).w_full().pl(10.0).pr(6.0).gap(8.0).center_y().radius(4.0)
                 .fill(if active { p.hover } else { Color::TRANSPARENT }).press(p.pressed)
                 .on_hover_change(move |s: &mut App, inside, tx: &mut Tx| {
                     if inside && s.kernel.slots.get(&ADD_MENU).open() { tx.instant(); s.add_menu(MenuEvent::Lit(item), tx); }
                 })
                 .on_press(move |s: &mut App, tx: &mut Tx| s.choose_add(item, tx))
-                .child(text(item.label()).font(UI).color(p.text)).child(spacer())
+                .child(icon(item.icon(), 16.0).color(if active { p.icon } else { p.icon_muted }))
+                .child(text(if item == Item::Plan && planning { t!("rune.add.planOff") } else { item.label() }).font(UI).color(p.text))
+                .child(text(item.about()).font(UI).color(p.faint).truncate().shrink().min_w(0.0)).child(spacer())
                 .child({
                     let tone = if active { hittab_ui::keycap::Tone::Selected } else { hittab_ui::keycap::Tone::Row };
                     hittab_ui::keycap::chord(p, item.keycaps(), hittab_ui::keycap::Size::Md, tone).key("shortcut")
@@ -666,10 +705,11 @@ fn menu_impl(s: &App, p: &Pal) -> Option<[El; 2]> {
     }
     if !plugin_add.is_empty() {
         menu = menu.child(rune::hairline(p.border_muted).key("add-plugin-sep").my(4.0).mx(-2.0));
+        menu = menu.child(row().key("add-plugin-title").h(24.0).pl(12.0).center_y().child(text(t!("rune.add.plugins")).font(crate::view::UI_SMALL).color(p.faint)));
         for (pkey, title, enabled, glyph) in plugin_add {
             let p_active = active_plugin == Some(pkey.as_str());
             let mut r = with_prefixed_key("add-plugin-", &pkey, |k| row().key(k)).role("menuitem").label(title.clone()).disabled(!enabled)
-                .h(28.0).w_full().pl(12.0).pr(6.0).gap(8.0).center_y().radius(4.0)
+                .h(30.0).w_full().pl(10.0).pr(6.0).gap(8.0).center_y().radius(4.0)
                 .fill(if p_active { p.hover } else { Color::TRANSPARENT });
             if enabled {
                 let (pkey_hover, pkey_run) = (pkey.clone(), pkey.clone());
@@ -683,7 +723,7 @@ fn menu_impl(s: &App, p: &Pal) -> Option<[El; 2]> {
                     .on_press(move |s: &mut App, tx: &mut Tx| {
                         tx.instant();
                         s.close_add_menu(Close::Picked, tx);
-                        crate::plugin_host::run_menu_item(s, &pkey_run, "", tx);
+                        extra::run(s, &pkey_run, tx);
                     });
             } else {
                 r = r.layer_opacity(0.5);

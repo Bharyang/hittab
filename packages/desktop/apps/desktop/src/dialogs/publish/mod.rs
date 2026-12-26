@@ -16,7 +16,7 @@ use crate::App;
 use crate::jobs::Apply;
 use crate::pickers::PickerHost as _;
 
-pub(crate) use view::{header_button, view};
+pub(crate) use view::view;
 
 pub(crate) const OVERLAY_ID: &str = "dialog.publish";
 /// The most of the changes the AI reads to write a message.

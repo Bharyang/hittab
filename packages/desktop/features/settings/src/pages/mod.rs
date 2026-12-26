@@ -14,6 +14,7 @@ pub mod models;
 pub mod notifications;
 pub mod own_providers;
 pub mod own_tools;
+pub mod addons;
 pub mod plugin_update;
 pub mod project;
 pub mod project_extensions;
@@ -95,6 +96,8 @@ pub struct State {
     pub own_providers: own_providers::State,
     /// MCP servers and plugins the person added, and the form that adds one.
     pub own_tools: own_tools::State,
+    /// Plugins installed from GitHub, and the services being connected.
+    pub addons: addons::State,
 }
 
 impl State {
@@ -112,6 +115,7 @@ impl State {
         self.accounts.blur();
         self.own_providers.stage.blur();
         self.own_tools.stage.blur();
+        self.addons.source.focused = false;
         self.find.query.focused = false;
         self.fonts.blur();
         self.theme_picker.blur();
@@ -175,6 +179,7 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
         Page::Behavior => behavior::load(host),
         Page::Extensions => {
             own_tools::load(host);
+            addons::load(host);
             extensions::load(host);
         }
         Page::Appearance => {

@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::App;
 use crate::jobs::Apply;
 
-pub(crate) use view::{header_button, view};
+pub(crate) use view::{PLAY, view};
 
 pub(crate) const OVERLAY_ID: &str = "dialog.run";
 /// The biggest `package.json` that is read.

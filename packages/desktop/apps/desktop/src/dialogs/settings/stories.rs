@@ -70,7 +70,7 @@ fn providers_with_accounts(s: &mut App) {
 fn mcp_with_credential(s: &mut App) -> String {
     use hittab_kit::integration::{Connection, Integration, McpServer, McpStatus, Method, MethodKind};
     use hittab_kit::servers::ServerKey;
-    on(s, Page::Extensions);
+    plugins(s, super::pages::ExtensionsTab::Mcps);
     let integration = Integration {
         id: "mcp_test".into(),
         name: "Test MCP".into(),
@@ -102,6 +102,26 @@ const OWN_TOOLS: &[u8] = br#"[{"type":"document","info":{"mcp":{"servers":{
     "docs":{"type":"remote","url":"https://mcp.acme.example/mcp"}
 }},"plugins":["acme-hittab-plugin"]}}]"#;
 
+const ADDON: &[u8] = br#"{"id":"acme--tools","name":"Acme Tools","description":"Draw charts and look up orders.","url":"https://github.com/acme/tools","commit":"0123456789abcdef0123456789abcdef01234567","license":"MIT","skills":[{"name":"charts"},{"name":"orders"}],"servers":[{"name":"acme","type":"local","target":"npx -y acme-mcp"}],"unused":["hooks"]}"#;
+
+/// The Plugins page on `tab`.
+fn plugins(s: &mut App, tab: super::pages::ExtensionsTab) {
+    on(s, Page::Extensions);
+    s.kernel.slots.get_mut(&super::SETTINGS_PAGES).tab = tab;
+}
+
+/// Canva connected, and Notion waiting for its sign-in.
+fn with_tools(s: &mut App) {
+    use hittab_kit::integration::{McpServer, McpStatus};
+    let server = |name: &str, status| McpServer { name: name.into(), status, integration: Some(format!("mcp_{name}")) };
+    hittab_feature_mcp::McpHost::mcp_mut(s).insert_list(
+        &hittab_kit::servers::ServerKey::sidecar(),
+        String::new(),
+        vec![server("canva", McpStatus::Connected), server("notion", McpStatus::NeedsAuth(String::new()))],
+        &mut rune::Tx::default(),
+    );
+}
+
 /// The open session behind Settings, on `page`.
 fn on(s: &mut App, page: Page) {
     crate::open_scene(s);
@@ -127,12 +147,27 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
         on(s, Page::Providers);
         super::pages::own_providers::add(s, &mut rune::Tx::default());
     }),
+    ("settings-plugins", |s| {
+        with_tools(s);
+        plugins(s, super::pages::ExtensionsTab::Discover);
+    }),
+    ("settings-plugins-found", |s| {
+        plugins(s, super::pages::ExtensionsTab::Discover);
+        super::pages::addons::seed(s, ADDON);
+    }),
+    // The sidebar's Plugins with two tools under it, and the composer's + menu open.
+    ("composer-add-menu", |s| {
+        crate::open_scene(s);
+        s.finish_stream();
+        with_tools(s);
+        s.open_add_menu(&mut rune::Tx::default());
+    }),
     ("settings-own-tools", |s| {
-        on(s, Page::Extensions);
+        plugins(s, super::pages::ExtensionsTab::Mcps);
         super::pages::own_tools::seed(s, OWN_TOOLS);
     }),
     ("settings-own-tools-form", |s| {
-        on(s, Page::Extensions);
+        plugins(s, super::pages::ExtensionsTab::Mcps);
         super::pages::own_tools::add(s, super::pages::own_tools::Kind::Command, &mut rune::Tx::default());
     }),
     // Providers with the Console signed in (Zen, Go and a workspace share its account) and

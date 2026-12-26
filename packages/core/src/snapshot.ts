@@ -10,11 +10,12 @@ import { Git } from "./git.js"
 import { Global } from "@hittab/util/global"
 import { Location } from "./location.js"
 import { AbsolutePath, RelativePath } from "./schema.js"
-import { ID } from "@hittab/schema/snapshot"
+import { ID, Status } from "@hittab/schema/snapshot"
 import { Hash } from "@hittab/util/hash"
 import { State } from "./state.js"
+import { SnapshotFolder } from "./snapshot/folder.js"
 
-export { ID }
+export { ID, Status }
 
 export class Error extends Schema.TaggedError<Error>()("Snapshot.Error", {
   operation: Schema.Literals(["capture", "files", "diff", "restore"]),
@@ -49,6 +50,9 @@ export interface Interface extends State.Transformable<Editor> {
    */
   readonly capture: () => Effect.Effect<ID | undefined>
 
+  /** Whether undo works here, and what it leaves out. Captures, so that the answer is about the files as they are. */
+  readonly status: () => Effect.Effect<Status>
+
   /**
    * List project-relative paths changed between two captured trees without
    * loading file contents or generating patches.
@@ -74,6 +78,7 @@ const noop: Interface = {
   transform: () => Effect.succeed({ dispose: Effect.void }),
   reload: () => Effect.void,
   capture: () => Effect.undefined,
+  status: () => Effect.succeed({ active: false, reason: "unsupported", left: [] }),
   files: () => Effect.succeed([]),
   diff: () => Effect.succeed([]),
   restore: () => Effect.void,
@@ -128,7 +133,16 @@ const layer = Layer.effect(
       return RelativePath.make(path.relative(worktree, directory).replaceAll("\\", "/") || ".")
     })
 
-    const enabled = () => location.vcs?.type === "git" && state.get().enabled
+    // A folder without version control keeps its own copies, which need no Git on the computer.
+    const plain = location.vcs === undefined
+    const enabled = () => (plain || location.vcs?.type === "git") && state.get().enabled
+    // Also reached from a repository, for sessions from before it was one.
+    const folder = SnapshotFolder.open(
+      path.join(global.data, "snapshot-folder", Hash.fast(location.project.directory)),
+      location.project.directory,
+    )
+    const inFolder = <A>(operation: Error["operation"], run: () => Promise<A>) =>
+      Effect.tryPromise({ try: run, catch: (cause) => failure(operation, cause) })
 
     // A home folder or the filesystem root, opened as a Git worktree (a dotfiles repository), would be copied into the
     // store on every turn, the store's own files included. Such a folder isn't snapshotted.
@@ -161,20 +175,43 @@ const layer = Layer.effect(
       )
     })
 
+    const take = Effect.fnUntraced(function* () {
+      if (plain) return yield* inFolder("capture", folder.capture)
+      const repo = yield* repository
+      const tree = yield* git.tree.capture({
+        repository: repo.snapshotRepository,
+        scopes: [yield* scope(repo.worktree)],
+        ignores: repo.source,
+        maximumUntrackedFileBytes: 2 * 1024 * 1024,
+      })
+      yield* packWhenDue(repo.snapshotRepository)
+      return ID.make(tree)
+    })
+
     const capture = Effect.fn("Snapshot.capture")(function* () {
       if (!enabled() || (yield* tooBroad)) return undefined
-      return yield* Effect.gen(function* () {
-        const repo = yield* repository
-        const tree = yield* git.tree.capture({
-          repository: repo.snapshotRepository,
-          scopes: [yield* scope(repo.worktree)],
-          ignores: repo.source,
-          maximumUntrackedFileBytes: 2 * 1024 * 1024,
-        })
-        yield* packWhenDue(repo.snapshotRepository)
-        return ID.make(tree)
-      }).pipe(
+      return yield* take().pipe(
         Effect.catch((cause) => Effect.logWarning("failed to capture snapshot", { cause }).pipe(Effect.as(undefined))),
+      )
+    })
+
+    const status = Effect.fn("Snapshot.status")(function* () {
+      const off = (reason: Status["reason"]): Status => ({ active: false, reason, left: [] })
+      if (!plain && location.vcs?.type !== "git") return off("unsupported")
+      if (!state.get().enabled) return off("disabled")
+      if (yield* tooBroad) return off("broad")
+      return yield* take().pipe(
+        Effect.andThen(
+          plain
+            ? Effect.sync(folder.large)
+            : repository.pipe(Effect.map((repo) => git.tree.oversized(repo.snapshotRepository))),
+        ),
+        Effect.map((left): Status => ({ active: true, left: left.slice(0, 50) })),
+        Effect.catch((error) =>
+          Effect.succeed(
+            off(error instanceof Error && error.cause instanceof SnapshotFolder.TooManyFilesError ? "large" : "failed"),
+          ),
+        ),
       )
     })
 
@@ -200,6 +237,7 @@ const layer = Layer.effect(
     })
 
     const files = Effect.fn("Snapshot.files")(function* (input: CompareInput) {
+      if (SnapshotFolder.owns(input.from)) return yield* inFolder("files", () => folder.files(input.from, input.to))
       const compared = yield* comparison("files", input)
       const changed = yield* git.tree
         .files({ repository: compared.repository, from: compared.from, to: compared.to })
@@ -211,6 +249,7 @@ const layer = Layer.effect(
 
     const diff = Effect.fn("Snapshot.diff")(function* (input: DiffInput) {
       if (input.paths?.length === 0) return []
+      if (SnapshotFolder.owns(input.from)) return yield* inFolder("diff", () => folder.diff(input))
       const compared = yield* comparison("diff", input)
       // Only an explicit selection becomes a pathspec; ignored paths are dropped from the result instead.
       const diffs = yield* git.tree
@@ -241,13 +280,17 @@ const layer = Layer.effect(
 
     const restore = Effect.fn("Snapshot.restore")(function* (input: RestoreInput) {
       if (!enabled()) return yield* new Error({ operation: "restore", message: "Snapshots are disabled" })
+      const copied = new Map([...input.files].filter(([, id]) => SnapshotFolder.owns(id)))
+      if (copied.size) yield* inFolder("restore", () => folder.restore(copied))
+      const files = new Map([...input.files].filter(([, id]) => !SnapshotFolder.owns(id)))
+      if (!files.size) return
       const repo = yield* repository.pipe(Effect.mapError((cause) => failure("restore", cause)))
       yield* git.tree
-        .restore({ repository: repo.snapshotRepository, files: yield* plan(repo.worktree, input) })
+        .restore({ repository: repo.snapshotRepository, files: yield* plan(repo.worktree, { files }) })
         .pipe(Effect.mapError((cause) => failure("restore", cause)))
     })
 
-    return Service.of({ transform: state.transform, reload: state.reload, capture, files, diff, restore })
+    return Service.of({ transform: state.transform, reload: state.reload, capture, status, files, diff, restore })
   }).pipe(Effect.withSpan("Snapshot.boot")),
 )
 

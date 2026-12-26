@@ -596,6 +596,122 @@ pub struct PluginUpdateInput {
     pub targets: Vec<String>,
 }
 
+/// Input of `Client::experimental_addon_list`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalAddonListInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+string_type!(AddonID, "`Addon.ID`");
+
+string_type!(AddonCommit, "`Addon.Commit`");
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AddonSkill {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+literal_enum! {
+AddonServerType {
+    Local => "local",
+    Remote => "remote",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AddonServer {
+    pub name: String,
+    pub target: String,
+    pub r#type: AddonServerType,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AddonInfo {
+    pub id: AddonID,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub url: String,
+    pub commit: AddonCommit,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    pub skills: Vec<AddonSkill>,
+    pub servers: Vec<AddonServer>,
+    pub unused: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalAddonListOutput {
+    pub location: LocationPublicRef,
+    pub data: Vec<AddonInfo>,
+}
+
+/// Input of `Client::experimental_addon_inspect`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalAddonInspectInput {
+    pub location: Option<LocationQueryInput>,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalAddonInspectOutput {
+    pub location: LocationPublicRef,
+    pub data: AddonInfo,
+}
+
+/// Input of `Client::experimental_addon_install`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalAddonInstallInput {
+    pub location: Option<LocationQueryInput>,
+    pub source: String,
+    pub commit: AddonCommit,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalAddonInstallOutput {
+    pub location: LocationPublicRef,
+    pub data: AddonInfo,
+}
+
+/// Input of `Client::experimental_addon_remove`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalAddonRemoveInput {
+    pub addon_id: AddonID,
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Input of `Client::experimental_snapshot_status`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSnapshotStatusInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+SnapshotStatusReason {
+    Disabled => "disabled",
+    Large => "large",
+    Broad => "broad",
+    Unsupported => "unsupported",
+    Failed => "failed",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SnapshotStatus {
+    pub active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<SnapshotStatusReason>,
+    pub left: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalSnapshotStatusOutput {
+    pub location: LocationPublicRef,
+    pub data: SnapshotStatus,
+}
+
 literal_enum! {
 SessionListInputOrder {
     Asc => "asc",
@@ -8514,6 +8630,46 @@ pub struct PermissionReplyInput {
     pub request_id: PermissionID,
     pub decision: PermissionReply,
     pub message: Option<String>,
+}
+
+/// Input of `Client::experimental_permission_mode_get`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalPermissionModeGetInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+/// `Permission.Mode`
+PermissionMode {
+    Ask => "ask",
+    Careful => "careful",
+    Full => "full",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalPermissionModeGetOutputData {
+    #[serde(default)]
+    pub mode: Option<PermissionMode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalPermissionModeGetOutput {
+    pub location: LocationPublicRef,
+    pub data: ExperimentalPermissionModeGetOutputData,
+}
+
+/// Input of `Client::experimental_permission_mode_set`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalPermissionModeSetInput {
+    pub location: Option<LocationQueryInput>,
+    pub mode: Option<PermissionMode>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalPermissionModeSetOutput {
+    pub location: LocationPublicRef,
+    pub data: ExperimentalPermissionModeGetOutputData,
 }
 
 /// Input of `Client::file_read`.

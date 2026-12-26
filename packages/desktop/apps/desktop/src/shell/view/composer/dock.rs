@@ -441,7 +441,7 @@ fn composer_body_hash(
             editing,
             shell_mode,
             add_menu_open,
-            held_height_bits,
+            (held_height_bits, crate::approvals::stamp(s)),
         ),
         (
             *s.kernel.slots.untracked(&crate::attachments::SHIFT_HELD),

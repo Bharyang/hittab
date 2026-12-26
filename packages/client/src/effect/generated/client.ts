@@ -24,6 +24,16 @@ import type {
   PluginCheckOutput,
   PluginUpdateInput,
   PluginUpdateOutput,
+  ExperimentalAddonListInput,
+  ExperimentalAddonListOutput,
+  ExperimentalAddonInspectInput,
+  ExperimentalAddonInspectOutput,
+  ExperimentalAddonInstallInput,
+  ExperimentalAddonInstallOutput,
+  ExperimentalAddonRemoveInput,
+  ExperimentalAddonRemoveOutput,
+  ExperimentalSnapshotStatusInput,
+  ExperimentalSnapshotStatusOutput,
   SessionListInput,
   SessionListOutput,
   SessionCreateInput,
@@ -215,6 +225,10 @@ import type {
   PermissionGetOutput,
   PermissionReplyInput,
   PermissionReplyOutput,
+  ExperimentalPermissionModeGetInput,
+  ExperimentalPermissionModeGetOutput,
+  ExperimentalPermissionModeSetInput,
+  ExperimentalPermissionModeSetOutput,
   FileListInput,
   FileListOutput,
   FileFindInput,
@@ -516,6 +530,50 @@ const adaptGroupPlugin = (raw: RawClient["server.plugin"]) => ({
   gui: EndpointPluginGui(raw),
   check: EndpointPluginCheck(raw),
   update: EndpointPluginUpdate(raw),
+})
+
+const EndpointExperimentalAddonList = (raw: RawClient["server.addon"]) => (input?: ExperimentalAddonListInput) =>
+  preserveEffect<ExperimentalAddonListOutput>()(
+    raw["addon.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalAddonInspect = (raw: RawClient["server.addon"]) => (input: ExperimentalAddonInspectInput) =>
+  preserveEffect<ExperimentalAddonInspectOutput>()(
+    raw["addon.inspect"]({ query: { location: input["location"] }, payload: { source: input["source"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
+const EndpointExperimentalAddonInstall = (raw: RawClient["server.addon"]) => (input: ExperimentalAddonInstallInput) =>
+  preserveEffect<ExperimentalAddonInstallOutput>()(
+    raw["addon.install"]({
+      query: { location: input["location"] },
+      payload: { source: input["source"], commit: input["commit"] },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalAddonRemove = (raw: RawClient["server.addon"]) => (input: ExperimentalAddonRemoveInput) =>
+  preserveEffect<ExperimentalAddonRemoveOutput>()(
+    raw["addon.remove"]({ params: { addonID: input["addonID"] }, query: { location: input["location"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
+const adaptGroupExperimentalAddon = (raw: RawClient["server.addon"]) => ({
+  list: EndpointExperimentalAddonList(raw),
+  inspect: EndpointExperimentalAddonInspect(raw),
+  install: EndpointExperimentalAddonInstall(raw),
+  remove: EndpointExperimentalAddonRemove(raw),
+})
+
+const EndpointExperimentalSnapshotStatus =
+  (raw: RawClient["server.snapshot"]) => (input?: ExperimentalSnapshotStatusInput) =>
+    preserveEffect<ExperimentalSnapshotStatusOutput>()(
+      raw["snapshot.status"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const adaptGroupExperimentalSnapshot = (raw: RawClient["server.snapshot"]) => ({
+  status: EndpointExperimentalSnapshotStatus(raw),
 })
 
 const EndpointSessionList = (raw: RawClient["server.session"]) => (input?: SessionListInput) =>
@@ -1579,6 +1637,24 @@ const adaptGroupPermission = (raw: RawClient["server.permission"]) => ({
   reply: EndpointPermissionReply(raw),
 })
 
+const EndpointExperimentalPermissionModeGet =
+  (raw: RawClient["server.permission"]) => (input?: ExperimentalPermissionModeGetInput) =>
+    preserveEffect<ExperimentalPermissionModeGetOutput>()(
+      raw["permission.mode.get"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+    )
+
+const EndpointExperimentalPermissionModeSet =
+  (raw: RawClient["server.permission"]) => (input: ExperimentalPermissionModeSetInput) =>
+    preserveEffect<ExperimentalPermissionModeSetOutput>()(
+      raw["permission.mode.set"]({ query: { location: input["location"] }, payload: { mode: input["mode"] } }).pipe(
+        Effect.mapError(mapClientError),
+      ),
+    )
+
+const adaptGroupExperimentalPermission = (raw: RawClient["server.permission"]) => ({
+  mode: { get: EndpointExperimentalPermissionModeGet(raw), set: EndpointExperimentalPermissionModeSet(raw) },
+})
+
 const EndpointFileList = (raw: RawClient["server.fs"]) => (input?: FileListInput) =>
   preserveEffect<FileListOutput>()(
     raw["fs.list"]({ query: { location: input?.["location"], path: input?.["path"] } }).pipe(
@@ -2595,14 +2671,16 @@ const adaptClient = (raw: RawClient) => {
     location: adaptGroupLocation(raw["server.location"]),
     agent: adaptGroupAgent(raw["server.agent"]),
     plugin: adaptGroupPlugin(raw["server.plugin"]),
-    session: adaptGroupSession(raw["server.session"]),
     experimental: {
       ...adaptGroupExperimental(raw["server.experimental"]),
+      addon: adaptGroupExperimentalAddon(raw["server.addon"]),
+      snapshot: adaptGroupExperimentalSnapshot(raw["server.snapshot"]),
       session: adaptGroupExperimentalSession(raw["server.session"]),
       generate: adaptGroupExperimentalGenerate(raw["server.generate"]),
       voice: adaptGroupExperimentalVoice(raw["server.voice"]),
       integration: adaptGroupExperimentalIntegration(raw["server.integration"]),
       mcp: adaptGroupExperimentalMcp(raw["server.mcp"]),
+      permission: adaptGroupExperimentalPermission(raw["server.permission"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       vcs: adaptGroupExperimentalVcs(raw["server.vcs"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
@@ -2610,6 +2688,7 @@ const adaptClient = (raw: RawClient) => {
       flag: adaptGroupExperimentalFlag(raw["server.flag"]),
       config: adaptGroupExperimentalConfig(raw["server.config"]),
     },
+    session: adaptGroupSession(raw["server.session"]),
     message: adaptGroupMessage(raw["server.message"]),
     model: adaptGroupModel(raw["server.model"]),
     provider: adaptGroupProvider(raw["server.provider"]),

@@ -80,6 +80,13 @@ impl App {
     }
 
     pub fn toggle_auto_accept(&mut self, tx: &mut Tx) {
+        if !crate::approvals::toggle(self, tx) {
+            self.toggle_auto_accept_plain(tx);
+        }
+    }
+
+    /// Auto-accept alone, whatever the project's approvals are.
+    pub(crate) fn toggle_auto_accept_plain(&mut self, tx: &mut Tx) {
         hittab_feature_timeline_extras::auto_accept::toggle_auto_accept(self, tx);
     }
 

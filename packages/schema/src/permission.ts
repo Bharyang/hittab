@@ -56,6 +56,13 @@ export const Event = { Asked, Replied, Definitions: inventory(Asked, Replied) }
 export const Effect = Schema.Literals(["allow", "deny", "ask"]).annotate({ identifier: "Permission.Effect" })
 export type Effect = typeof Effect.Type
 
+/**
+ * How a project's actions are approved. `ask` asks before anything that changes files, runs commands or uses the
+ * internet, `careful` only before what could do harm, and `full` never. The rules' denials hold in each.
+ */
+export const Mode = Schema.Literals(["ask", "careful", "full"]).annotate({ identifier: "Permission.Mode" })
+export type Mode = typeof Mode.Type
+
 export interface Rule extends Schema.Schema.Type<typeof Rule> {}
 export const Rule = Schema.Struct({
   action: Schema.String,

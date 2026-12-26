@@ -42,6 +42,7 @@ import { SessionSearchBuild } from "@hittab/core/session/search-build"
 import { ModelsDev } from "@hittab/core/models-dev"
 import { SessionRestart } from "@hittab/core/session/execution/restart"
 import { Automation } from "@hittab/core/automation"
+import { Addon } from "@hittab/core/addon"
 import { PluginUpdate } from "@hittab/core/plugin/update"
 import { SdkPlugins } from "@hittab/core/plugin/sdk"
 import { WellKnown } from "@hittab/core/wellknown"
@@ -104,6 +105,7 @@ const applicationServiceNodes = [
   InstructionEntry.node,
   SdkPlugins.node,
   PluginUpdate.node,
+  Addon.node,
   PermissionSaved.node,
   PtyTicket.node,
   BrowserTunnelGateway.node,
@@ -248,6 +250,7 @@ function makeRoutes(
             Database.Service,
             Credential.Service,
             PermissionSaved.Service,
+            Addon.Service,
             PluginUpdate.Service,
             Project.Service,
             WellKnown.Service,
