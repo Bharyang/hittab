@@ -6,7 +6,7 @@
 //! | Caches (Office fonts, updates) | `~/Library/Caches/rune-hittab` | `%LOCALAPPDATA%\rune-hittab\Cache` |
 //! | Motion log, historical `perf/` logs | `~/Library/Logs/hittab-rune` (`hittab-rune.stable`, `.beta`, `.pr-<N>`, `.debug` on those channels) | `%LOCALAPPDATA%\rune-hittab\Logs` |
 //! | Update downloads and records | `~/Library/Caches/<team bundle id>/Updates` | `%LOCALAPPDATA%\rune-hittab\Cache\Updates` |
-//! | Browser engine: installed versions, browser profiles (shared with every app with a browser pane) | `~/Library/Application Support/com.hittab.app` | `%LOCALAPPDATA%\com.hittab.app` |
+//! | Browser engine: installed versions, browser profiles (shared with every app with a browser pane) | `~/Library/Application Support/com.hittab.app` (versions on macOS: `com.hittab.engines`) | `%LOCALAPPDATA%\com.hittab.app` |
 //!
 //! Linux follows XDG. The folder names differ from HitTab Desktop's (`com.hittab.desktop*`),
 //! so the two apps never share files. `RUNE_DIRS_ROOT=<root>` moves every folder this app writes

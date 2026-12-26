@@ -360,9 +360,30 @@ fn user_id() -> u32 {
     unsafe { libc::geteuid() }
 }
 
-#[cfg(feature = "engine")]
+#[cfg(all(feature = "engine", not(target_os = "macos")))]
 pub fn try_engines_root() -> Option<PathBuf> {
     Some(engine_dirs()?.state().join("browser-engine"))
+}
+
+/// Beside the engine's other folders, not in them: on macOS Chromium takes the outermost folder whose name ends in
+/// `.app` for its application bundle, so an engine below `com.hittab.app` stops at start (signal 5).
+#[cfg(all(feature = "engine", target_os = "macos"))]
+pub fn try_engines_root() -> Option<PathBuf> {
+    static MOVED: std::sync::Once = std::sync::Once::new();
+    let dirs = engine_dirs()?;
+    let root = dirs.state().with_file_name("com.hittab.engines").join("browser-engine");
+    // Up to 1.0.6 engines were installed in there: keep what is downloaded.
+    MOVED.call_once(|| {
+        let old = dirs.state().join("browser-engine");
+        if std::fs::symlink_metadata(&root).is_err()
+            && std::fs::symlink_metadata(&old).is_ok_and(|m| m.is_dir())
+            && root.parent().is_some_and(|parent| std::fs::create_dir_all(parent).is_ok())
+            && let Err(e) = std::fs::rename(&old, &root)
+        {
+            eprintln!("browser engine: could not move {} to {}: {e}", old.display(), root.display());
+        }
+    });
+    Some(root)
 }
 
 /// An installed engine: its version and its executable.

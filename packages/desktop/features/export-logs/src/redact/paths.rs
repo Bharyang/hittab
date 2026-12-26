@@ -611,6 +611,7 @@ fn is_allowlisted_home_subpath(subpath: &str) -> bool {
         "rune-hittab",
         "hittab-rune",
         "com.hittab.app",
+        "com.hittab.engines",
         "com.hittab.desktop",
         "com.hittab.rune",
     ];
