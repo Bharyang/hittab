@@ -248,6 +248,10 @@ impl PickerHost for App {
         }
     }
     fn picker_open_unpaid(&mut self, tx: &mut Tx) -> bool {
+        // HitTab's own models need no other company, so a signed-in person isn't asked to connect one.
+        if crate::account::email(self).is_some() {
+            return false;
+        }
         crate::connect::open_unpaid(self, tx);
         true
     }

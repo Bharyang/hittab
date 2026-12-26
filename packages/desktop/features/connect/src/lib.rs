@@ -314,6 +314,13 @@ pub trait ConnectHost: hittab_kernel::AppEnv + hittab_kernel::AppFeedback + hitt
         a == b
     }
 
+    /// Whether someone is signed in to HitTab, whose models need no key of their own.
+    fn signed_in_hittab(&self) -> bool {
+        false
+    }
+    /// Leaves the dialog for HitTab's own models.
+    fn use_hittab_models(&mut self, _tx: &mut Tx) {}
+
     /// Folder for a composer-launched sign-in (the active session's or draft's directory).
     fn active_directory(&self) -> String;
     /// Active composer directory for per-location `/api/agent` reads (`None` off a composer page,

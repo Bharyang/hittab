@@ -219,8 +219,9 @@ fn build_entry_form_layout(p: &Pal, label: String, field: El, error: Option<Stri
 }
 
 #[inline(never)]
-fn key_step_frame(p: &Pal, name: &str, form: El) -> El {
+fn key_step_frame(p: &Pal, name: &str, no_key: Option<El>, form: El) -> El {
     col().key("connect-key").px(8.0).gap(20.0)
+        .children(no_key)
         .child(step_text(p, hittab_i18n::t!("provider.connect.apiKey.description", provider = name)))
         .child(form)
 }
@@ -232,7 +233,16 @@ pub(super) fn key<H: ConnectHost + 'static>(s: &H, p: &Pal) -> El {
         s, p, hittab_i18n::t!("provider.connect.apiKey.label", provider = name),
         hittab_i18n::t!("provider.connect.apiKey.placeholder"), entry_error(c, false), conn::submitting(c), true, false, None,
     );
-    key_step_frame(p, &name, form)
+    let no_key = s.signed_in_hittab().then(|| {
+        let models = ui::button(hittab_i18n::t!("rune.connect.useHittab"), ButtonVariant::Contrast)
+            .on_press(|s: &mut H, tx: &mut Tx| s.use_hittab_models(tx))
+            .build(&kit(p))
+            .key("connect-use-hittab");
+        col().w_full().gap(8.0)
+            .child(text(hittab_i18n::t!("rune.connect.noKeyNeeded")).font(BODY).color(p.text).wrap().w_full())
+            .child(row().child(models))
+    });
+    key_step_frame(p, &name, no_key, form)
 }
 
 #[inline(never)]

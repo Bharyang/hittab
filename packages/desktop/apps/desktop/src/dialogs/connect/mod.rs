@@ -130,6 +130,16 @@ impl ConnectHost for App {
         true
     }
 
+    fn signed_in_hittab(&self) -> bool {
+        crate::account::email(self).is_some()
+    }
+
+    fn use_hittab_models(&mut self, tx: &mut Tx) {
+        hittab_feature_connect::close(self, tx);
+        crate::setup::close(self, tx);
+        self.open_model_picker_for_provider(crate::account::HITTAB, tx);
+    }
+
     fn add_own_provider(&mut self, tx: &mut Tx) {
         hittab_feature_connect::close(self, tx);
         hittab_feature_settings::open_settings_tx(self, hittab_feature_settings::pages::Page::Providers, tx);

@@ -110,6 +110,20 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
         super::open(s, Some("anthropic"), false, &mut rune::Tx::default());
     }),
     ("connect-models", single_models),
+    // A signed-in person who picks a company that asks for a key is shown HitTab's own AI first.
+    ("connect-key-signed-in", |s| {
+        use hittab_kit::integration::{Connection, Integration};
+        let account = Connection { credential: true, id: "cred-person".into(), label: "person@example.com".into(), method: "oauth".into(), status: None, identity: None };
+        hittab_feature_connect::seed_catalogs(
+            s,
+            vec![
+                Integration { id: "hittab".into(), name: "HitTab".into(), connections: vec![account], ..Default::default() },
+                Integration { id: "deepseek".into(), name: "DeepSeek".into(), methods: vec![api_key_method()], ..Default::default() },
+            ],
+            vec![],
+        );
+        super::preview_step(s, "deepseek", connect(State::Entering(sel(api_key_method()), Signin::Key(api_key_method()), None)));
+    }),
     ("connect-models-multi", multi_models),
     ("connect-models-long", long_models),
     ("connect-failed-long", |s| {
