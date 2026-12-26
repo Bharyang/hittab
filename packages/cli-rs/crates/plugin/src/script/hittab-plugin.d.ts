@@ -3277,6 +3277,11 @@ declare module "hittab:plugin" {
     output?: unknown
   }
 
+  export type SecretList = {
+    names: string[]
+    kept: "vault" | "memory"
+  }
+
   export type ServerInfo = {
     version: string
     pid: number
@@ -5655,6 +5660,23 @@ declare module "hittab:plugin" {
             until?: number
           }) => Promise<PushSettings>
         }
+      }
+      secret: {
+        list: (input?: {
+          location?: { directory?: string }
+        }) => Promise<{
+          location: LocationPublicRef
+          data: SecretList
+        }>
+        remove: (input: {
+          name: string
+          location?: { directory?: string }
+        }) => Promise<void>
+        set: (input: {
+          name: string
+          location?: { directory?: string }
+          value: string
+        }) => Promise<void>
       }
       session: {
         asset: (input: {

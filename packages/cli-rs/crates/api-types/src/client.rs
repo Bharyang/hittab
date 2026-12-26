@@ -2639,6 +2639,37 @@ pub fn experimental_vcs_pull_merge(input: &ExperimentalVcsPullMergeInput) -> Cal
     call
 }
 
+/// `GET /api/experimental/secret` (`list`)
+pub fn experimental_secret_list(input: &ExperimentalSecretListInput) -> Call<ExperimentalSecretListOutput> {
+    let mut call = Call::new("GET", "/api/experimental/secret".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `PUT /api/experimental/secret/:name` (`set`)
+pub fn experimental_secret_set(input: &ExperimentalSecretSetInput) -> Call<()> {
+    let mut call = Call::new("PUT", String::new(), Reply::Empty, 204, &[400, 401, 404]);
+    call.path = format!("/api/experimental/secret/{}", call.param(&input.name));
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("value", &input.value);
+    call
+}
+
+/// `DELETE /api/experimental/secret/:name` (`remove`)
+pub fn experimental_secret_remove(input: &ExperimentalSecretRemoveInput) -> Call<()> {
+    let mut call = Call::new("DELETE", String::new(), Reply::Empty, 204, &[400, 401, 404]);
+    call.path = format!("/api/experimental/secret/{}", call.param(&input.name));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
 /// `POST /api/debug/heap-dump` (`heapDump`)
 pub fn debug_heap_dump(input: &DebugHeapDumpInput) -> Call<DebugHeapDumpOutput> {
     let mut call = Call::new("POST", "/api/debug/heap-dump".to_owned(), Reply::Json, 200, &[400, 401, 500]);
@@ -4162,6 +4193,24 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 location: field(input, "location")?,
                 way: field(input, "way")?,
                 head: field(input, "head")?,
+            })
+            .cast())
+        })()),
+        "experimental.secret.list" => Some((|| {
+            Ok(experimental_secret_list(&ExperimentalSecretListInput { location: field(input, "location")? }).cast())
+        })()),
+        "experimental.secret.set" => Some((|| {
+            Ok(experimental_secret_set(&ExperimentalSecretSetInput {
+                name: field(input, "name")?,
+                location: field(input, "location")?,
+                value: field(input, "value")?,
+            })
+            .cast())
+        })()),
+        "experimental.secret.remove" => Some((|| {
+            Ok(experimental_secret_remove(&ExperimentalSecretRemoveInput {
+                name: field(input, "name")?,
+                location: field(input, "location")?,
             })
             .cast())
         })()),

@@ -38,6 +38,7 @@ import { Mime } from "../mime.js"
 import { Pdf } from "../pdf.js"
 import { Permission } from "../permission.js"
 import { PluginHooks } from "../plugin/hooks.js"
+import { Secret } from "../secret.js"
 import { QuestionTool } from "../tool/plugin/question.js"
 import { Tool } from "../tool.js"
 import { SessionAffinity } from "./affinity.js"
@@ -475,6 +476,8 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const hooks = yield* PluginHooks.Service
     const transport = yield* SessionModelTransport.Service
+    const secrets = Option.getOrUndefined(yield* Effect.serviceOption(Secret.Service))
+    const hide = secrets?.hide ?? (<A>(value: A) => Effect.succeed(value))
     const app = yield* App.Service
     const flags = Option.getOrUndefined(yield* Effect.serviceOption(Flag.Service))
     const mediaLimits = Option.getOrUndefined(yield* Effect.serviceOption(MediaLimit.Service))
@@ -631,6 +634,19 @@ export const layer = Layer.effect(
               },
               (interaction) => Effect.fail(interaction),
             ),
+            // Before the result is saved, so the chat never holds a secret either.
+            Effect.flatMap((result) => hide(result)),
+            Effect.catchTag("Tool.Error", (error) =>
+              hide({ message: error.message, metadata: error.metadata }).pipe(
+                Effect.flatMap((clean) =>
+                  Effect.fail(
+                    clean.message === error.message && clean.metadata === error.metadata
+                      ? error
+                      : new Tool.Error({ ...clean, error: error.error }),
+                  ),
+                ),
+              ),
+            ),
           ),
       }
     })
@@ -649,6 +665,9 @@ export const layer = Layer.effect(
       })
       const request = {
         ...base,
+        // Whatever put a secret into the chat, it stops here: this is the last step before the AI company.
+        system: yield* hide(base.system),
+        messages: yield* hide(base.messages),
         model:
           modelHook.baseURL !== undefined && modelHook.baseURL !== baseURL
             ? { ...base.model, api: base.model.api.with({ baseURL: modelHook.baseURL }) }
@@ -708,5 +727,5 @@ export const layer = Layer.effect(
 export const node = makeLocationNode({
   service: Service,
   layer,
-  deps: [PluginHooks.node, SessionModelTransport.node, App.node, Flag.node, MediaLimit.node],
+  deps: [PluginHooks.node, SessionModelTransport.node, Secret.node, App.node, Flag.node, MediaLimit.node],
 })

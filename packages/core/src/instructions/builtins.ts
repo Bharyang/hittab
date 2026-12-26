@@ -4,6 +4,7 @@ import { makeLocationNode } from "@hittab/util/effect/app-node"
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { Global } from "@hittab/util/global"
 import { Location } from "../location.js"
+import { Secret } from "../secret.js"
 import { Instructions } from "./index.js"
 
 /** A session's working directory as the model writes it, when one is set. */
@@ -26,6 +27,7 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const global = yield* Global.Service
     const location = yield* Location.Service
+    const secrets = yield* Secret.Service
     return Service.of({
       load: (input) =>
         Effect.succeed(
@@ -55,6 +57,20 @@ const layer = Layer.effect(
                   ["Here is some useful information about the environment you are running in:", environment].join("\n"),
                 changed: (_previous, environment) =>
                   ["The environment you are running in is now:", environment].join("\n"),
+              },
+            }),
+            Instructions.make({
+              key: Instructions.Key.make("core/secrets"),
+              codec: Schema.toCodecJson(Schema.Array(Schema.String)),
+              read: input?.cwd?.machine
+                ? Effect.succeed(Instructions.removed)
+                : secrets
+                    .list(Secret.placeOf(location))
+                    .pipe(Effect.map((found) => (found.names.length === 0 ? Instructions.removed : found.names))),
+              render: {
+                initial: available,
+                changed: (_previous, names) => available(names),
+                removed: () => "The user removed all of this project's secrets.",
               },
             }),
             Instructions.make({
@@ -105,7 +121,10 @@ function environment(
 
 const box = (lines: ReadonlyArray<string>) => ["<env>", ...lines, "</env>"].join("\n")
 
+const available = (names: ReadonlyArray<string>) =>
+  `The user saved these secrets for this project: ${names.join(", ")}. Shell commands get each one as an environment variable of the same name. You see [secret NAME] in place of a value. Use the variable in commands, and never try to print, decode or copy a value.`
+
 const preferTemporary = (path: string) =>
   `Prefer ${path} over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`
 
-export const node = makeLocationNode({ service: Service, layer, deps: [Global.node, Location.node] })
+export const node = makeLocationNode({ service: Service, layer, deps: [Global.node, Location.node, Secret.node] })

@@ -17,6 +17,7 @@ const DETAILS: &str = "details";
 const RUN: &str = "run";
 const PUBLISH: &str = "publish";
 const PULLS: &str = "pulls";
+const SECRETS: &str = "secrets";
 const TERMINAL: &str = "terminal";
 const W: f32 = 240.0;
 
@@ -68,7 +69,8 @@ fn menu(s: &App) -> Menu {
             .separator()
             .item(Item::new(RUN, t!("rune.panelMenu.run")).icon(&crate::run::PLAY))
             .item(Item::new(PUBLISH, t!("rune.panelMenu.publish")).icon(&ic::BRANCH))
-            .item(Item::new(PULLS, t!("rune.pulls.title")).icon(&crate::pulls::ICON));
+            .item(Item::new(PULLS, t!("rune.pulls.title")).icon(&crate::pulls::ICON))
+            .item(Item::new(SECRETS, t!("rune.secrets.title")).icon(&crate::secrets::ICON));
     }
     menu
 }
@@ -82,6 +84,7 @@ fn open(s: &mut App, tx: &mut Tx) {
         Some(RUN) => crate::run::open(s, tx),
         Some(PUBLISH) => crate::publish::open(s, tx),
         Some(PULLS) => crate::pulls::open(s, tx),
+        Some(SECRETS) => crate::secrets::open(s, tx),
         Some(entry) => pick(s, entry, tx),
         None => {}
     });

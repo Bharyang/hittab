@@ -554,6 +554,8 @@ export type VcsPullMergeWay = "merge" | "squash" | "rebase"
 
 export type VcsPullLog = { text: string }
 
+export type SecretList = { names: Array<string>; kept: "vault" | "memory" }
+
 export type WebSearchID = string
 
 export type WebSearchResult = { url: string; title?: string; content?: string; time: { published?: number } }
@@ -6060,6 +6062,27 @@ export type ExperimentalVcsPullMergeInput = {
 }
 
 export type ExperimentalVcsPullMergeOutput = void
+
+export type ExperimentalSecretListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalSecretListOutput = { location: LocationPublicRef; data: SecretList }
+
+export type ExperimentalSecretSetInput = {
+  readonly name: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly value: string
+}
+
+export type ExperimentalSecretSetOutput = void
+
+export type ExperimentalSecretRemoveInput = {
+  readonly name: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalSecretRemoveOutput = void
 
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 

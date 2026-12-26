@@ -75,6 +75,7 @@ test("exposes every standard HTTP API group", () => {
     "space",
     "location",
     "vcs",
+    "secret",
     "migration",
     "usage",
     "flag",

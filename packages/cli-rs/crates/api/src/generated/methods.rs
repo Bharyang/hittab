@@ -281,6 +281,9 @@ impl Client {
     endpoint!(" `GET /api/experimental/vcs/pull/log/:job` (`pullLog`)", experimental_vcs_pull_log, experimental_vcs_pull_log_call, json, ExperimentalVcsPullLogOutput, input: ExperimentalVcsPullLogInput);
     endpoint!(" `POST /api/experimental/vcs/pull/:number/reply` (`pullReply`)", experimental_vcs_pull_reply, experimental_vcs_pull_reply_call, empty, (), input: ExperimentalVcsPullReplyInput);
     endpoint!(" `POST /api/experimental/vcs/pull/:number/merge` (`pullMerge`)", experimental_vcs_pull_merge, experimental_vcs_pull_merge_call, empty, (), input: ExperimentalVcsPullMergeInput);
+    endpoint!(" `GET /api/experimental/secret` (`list`)", experimental_secret_list, experimental_secret_list_call, json, ExperimentalSecretListOutput, input: ExperimentalSecretListInput);
+    endpoint!(" `PUT /api/experimental/secret/:name` (`set`)", experimental_secret_set, experimental_secret_set_call, empty, (), input: ExperimentalSecretSetInput);
+    endpoint!(" `DELETE /api/experimental/secret/:name` (`remove`)", experimental_secret_remove, experimental_secret_remove_call, empty, (), input: ExperimentalSecretRemoveInput);
     endpoint!(" `POST /api/debug/heap-dump` (`heapDump`)", debug_heap_dump, debug_heap_dump_call, json, DebugHeapDumpOutput, input: DebugHeapDumpInput);
     endpoint!(
         " `GET /api/debug/location` (`location.list`)",

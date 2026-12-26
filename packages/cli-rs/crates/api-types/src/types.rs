@@ -14038,6 +14038,48 @@ pub struct ExperimentalVcsPullMergeInput {
     pub head: String,
 }
 
+/// Input of `Client::experimental_secret_list`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSecretListInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+SecretListKept {
+    Vault => "vault",
+    Memory => "memory",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SecretList {
+    pub names: Vec<String>,
+    pub kept: SecretListKept,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentalSecretListOutput {
+    pub location: LocationPublicRef,
+    pub data: SecretList,
+}
+
+string_type!(SecretName, "`Secret.Name`");
+
+/// Input of `Client::experimental_secret_set`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSecretSetInput {
+    pub name: SecretName,
+    pub location: Option<LocationQueryInput>,
+    pub value: String,
+}
+
+/// Input of `Client::experimental_secret_remove`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalSecretRemoveInput {
+    pub name: SecretName,
+    pub location: Option<LocationQueryInput>,
+}
+
 /// Input of `Client::debug_heap_dump`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DebugHeapDumpInput {

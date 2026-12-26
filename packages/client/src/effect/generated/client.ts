@@ -408,6 +408,12 @@ import type {
   ExperimentalVcsPullReplyOutput,
   ExperimentalVcsPullMergeInput,
   ExperimentalVcsPullMergeOutput,
+  ExperimentalSecretListInput,
+  ExperimentalSecretListOutput,
+  ExperimentalSecretSetInput,
+  ExperimentalSecretSetOutput,
+  ExperimentalSecretRemoveInput,
+  ExperimentalSecretRemoveOutput,
   DebugHeapDumpInput,
   DebugHeapDumpOutput,
   DebugLocationListOutput,
@@ -2595,6 +2601,33 @@ const adaptGroupExperimentalVcs = (raw: RawClient["server.vcs"]) => ({
   pullMerge: EndpointExperimentalVcsPullMerge(raw),
 })
 
+const EndpointExperimentalSecretList = (raw: RawClient["server.secret"]) => (input?: ExperimentalSecretListInput) =>
+  preserveEffect<ExperimentalSecretListOutput>()(
+    raw["secret.list"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalSecretSet = (raw: RawClient["server.secret"]) => (input: ExperimentalSecretSetInput) =>
+  preserveEffect<ExperimentalSecretSetOutput>()(
+    raw["secret.set"]({
+      params: { name: input["name"] },
+      query: { location: input["location"] },
+      payload: { value: input["value"] },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalSecretRemove = (raw: RawClient["server.secret"]) => (input: ExperimentalSecretRemoveInput) =>
+  preserveEffect<ExperimentalSecretRemoveOutput>()(
+    raw["secret.remove"]({ params: { name: input["name"] }, query: { location: input["location"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
+const adaptGroupExperimentalSecret = (raw: RawClient["server.secret"]) => ({
+  list: EndpointExperimentalSecretList(raw),
+  set: EndpointExperimentalSecretSet(raw),
+  remove: EndpointExperimentalSecretRemove(raw),
+})
+
 const EndpointDebugHeapDump = (raw: RawClient["server.debug"]) => (input?: DebugHeapDumpInput) =>
   preserveEffect<DebugHeapDumpOutput>()(
     raw["debug.heapDump"]({ query: { directory: input?.["directory"] } }).pipe(Effect.mapError(mapClientError)),
@@ -2743,6 +2776,7 @@ const adaptClient = (raw: RawClient) => {
       permission: adaptGroupExperimentalPermission(raw["server.permission"]),
       file: adaptGroupExperimentalFile(raw["server.fs"]),
       vcs: adaptGroupExperimentalVcs(raw["server.vcs"]),
+      secret: adaptGroupExperimentalSecret(raw["server.secret"]),
       migration: adaptGroupExperimentalMigration(raw["server.migration"]),
       usage: adaptGroupExperimentalUsage(raw["server.usage"]),
       flag: adaptGroupExperimentalFlag(raw["server.flag"]),

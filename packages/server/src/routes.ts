@@ -30,6 +30,7 @@ import { ShellSelect } from "@hittab/core/shell/select"
 import { Shell } from "@hittab/core/shell"
 import { Job } from "@hittab/core/job"
 import { KV } from "@hittab/core/kv"
+import { Secret } from "@hittab/core/secret"
 import { Mcp } from "@hittab/core/mcp/index"
 import { Global } from "@hittab/util/global"
 import { FSUtil } from "@hittab/util/fs-util"
@@ -86,6 +87,7 @@ const applicationServiceNodes = [
   FSUtil.node,
   Database.node,
   KV.node,
+  Secret.node,
   Bus.node,
   // Before the jobs and sessions, so they are released after them: a shutdown's interrupted shell calls and jobs
   // still reach the daemon to stop their commands, and a command being created never falls back to spawning.

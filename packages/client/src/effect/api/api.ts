@@ -3397,6 +3397,42 @@ export interface ExperimentalVcsApi<E = never> {
   readonly pullMerge: ExperimentalVcsPullMergeOperation<E>
 }
 
+export type ExperimentalSecretListInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalSecretListOutput = {
+  readonly location: Location.PublicRef
+  readonly data: { readonly names: ReadonlyArray<string>; readonly kept: "vault" | "memory" }
+}
+export type ExperimentalSecretListOperation<E = never> = (
+  input?: ExperimentalSecretListInput,
+) => Effect.Effect<ExperimentalSecretListOutput, E>
+
+export type ExperimentalSecretSetInput = {
+  readonly name: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly value: string
+}
+export type ExperimentalSecretSetOutput = void
+export type ExperimentalSecretSetOperation<E = never> = (
+  input: ExperimentalSecretSetInput,
+) => Effect.Effect<ExperimentalSecretSetOutput, E>
+
+export type ExperimentalSecretRemoveInput = {
+  readonly name: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalSecretRemoveOutput = void
+export type ExperimentalSecretRemoveOperation<E = never> = (
+  input: ExperimentalSecretRemoveInput,
+) => Effect.Effect<ExperimentalSecretRemoveOutput, E>
+
+export interface ExperimentalSecretApi<E = never> {
+  readonly list: ExperimentalSecretListOperation<E>
+  readonly set: ExperimentalSecretSetOperation<E>
+  readonly remove: ExperimentalSecretRemoveOperation<E>
+}
+
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 export type DebugHeapDumpOutput = {
   readonly path: string
@@ -3840,6 +3876,7 @@ export interface AppApi<E = never> {
     readonly permission: ExperimentalPermissionApi<E>
     readonly file: ExperimentalFileApi<E>
     readonly vcs: ExperimentalVcsApi<E>
+    readonly secret: ExperimentalSecretApi<E>
     readonly migration: ExperimentalMigrationApi<E>
     readonly usage: ExperimentalUsageApi<E>
     readonly flag: ExperimentalFlagApi<E>

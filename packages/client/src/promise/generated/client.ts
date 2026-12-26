@@ -412,6 +412,12 @@ import type {
   ExperimentalVcsPullReplyOutput,
   ExperimentalVcsPullMergeInput,
   ExperimentalVcsPullMergeOutput,
+  ExperimentalSecretListInput,
+  ExperimentalSecretListOutput,
+  ExperimentalSecretSetInput,
+  ExperimentalSecretSetOutput,
+  ExperimentalSecretRemoveInput,
+  ExperimentalSecretRemoveOutput,
   DebugHeapDumpInput,
   DebugHeapDumpOutput,
   DebugLocationListOutput,
@@ -2143,6 +2149,45 @@ export function make(options: ClientOptions) {
               path: `/api/experimental/vcs/pull/${encodeURIComponent(input.number)}/merge`,
               query: { location: input["location"] },
               body: { way: input["way"], head: input["head"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404],
+              empty: true,
+            },
+            requestOptions,
+          ),
+      },
+      secret: {
+        list: (input?: ExperimentalSecretListInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalSecretListOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/secret`,
+              query: { location: input?.["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        set: (input: ExperimentalSecretSetInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalSecretSetOutput>(
+            {
+              method: "PUT",
+              path: `/api/experimental/secret/${encodeURIComponent(input.name)}`,
+              query: { location: input["location"] },
+              body: { value: input["value"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        remove: (input: ExperimentalSecretRemoveInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalSecretRemoveOutput>(
+            {
+              method: "DELETE",
+              path: `/api/experimental/secret/${encodeURIComponent(input.name)}`,
+              query: { location: input["location"] },
               successStatus: 204,
               declaredStatuses: [400, 401, 404],
               empty: true,

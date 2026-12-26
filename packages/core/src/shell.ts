@@ -41,6 +41,7 @@ import { SessionSchema } from "./session/schema.js"
 import { ShellCapture } from "./shell/capture.js"
 import { ShellResult } from "./shell/result.js"
 import { ShellSelect } from "./shell/select.js"
+import { Secret } from "./secret.js"
 import { ToolOutput } from "./tool-output.js"
 
 export class NotFoundError extends Schema.TaggedError<NotFoundError>()("Shell.NotFoundError", {
@@ -717,6 +718,7 @@ const layer = () =>
       const currentWorkingDirectory = yield* Environment.workingDirectoryResolver
       const hooks = yield* PluginHooks.Service
       const environments = yield* SessionEnvironment.Service
+      const secrets = yield* Secret.Service
       const config = yield* Config.Service
       const daemon = yield* Daemon
       // Command fibers belong to the Location: closing it interrupts them, which releases (kills) their processes.
@@ -824,7 +826,7 @@ const layer = () =>
         const last = ToolOutput.splitCharacter(bytes, to, running)
         const end = last && last.start === first && last.end !== undefined ? last.end : (last?.start ?? to)
         return {
-          output: bytes.toString("utf8", first, end),
+          output: yield* secrets.hide(bytes.toString("utf8", first, end)),
           cursor: offset + Math.max(first, end),
           size,
           truncated: false,
@@ -890,7 +892,8 @@ const layer = () =>
             const shown = stoppedEarly && text.endsWith("\n") ? text.slice(0, -1) : text
             return { output: shown ? `${shown}${stoppedEarly}` : stoppedEarly.trimStart(), truncated: false, ...killed }
           }
-          const newlines = store.newlines() ?? (whole ? ToolOutput.newlinesIn(whole) : yield* countNewlines(store, size))
+          const newlines =
+            store.newlines() ?? (whole ? ToolOutput.newlinesIn(whole) : yield* countNewlines(store, size))
           // Each end is read with up to 3 bytes more, to cut on whole characters and see the line breaks next to the cut.
           const tailFrom = Math.max(0, size - Math.floor(maxBytes / 2) - 3)
           const endsRead = whole
@@ -921,7 +924,7 @@ const layer = () =>
             ...killed,
           }
         }).pipe(Effect.catchTag("Shell.NotFoundError", () => Effect.succeed(undefined)))
-        return { info, capture }
+        return { info, capture: yield* secrets.hide(capture) }
       })
 
       const create = Effect.fn("Shell.create")(function* <E = never, R = never>(
@@ -981,9 +984,13 @@ const layer = () =>
         const baseInput: RunCreateInput = {
           info,
           args,
-          env: Object.fromEntries(
-            Object.entries(invocation.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
-          ),
+          env: {
+            ...Object.fromEntries(
+              Object.entries(invocation.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
+            ),
+            // After the plugins' hooks, which have no need to see them, and never on another machine.
+            ...(target.local ? yield* secrets.environment(Secret.placeOf(location)) : {}),
+          },
           timeout: invocation.timeout,
           toolCall: input.toolCall,
           waited: input.waited === true,
@@ -1243,6 +1250,7 @@ export const node = makeLocationNode({
     Environment.node,
     PluginHooks.node,
     SessionEnvironment.node,
+    Secret.node,
     Config.node,
     daemonNode,
     cleanupNode,
