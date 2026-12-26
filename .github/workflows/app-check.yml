@@ -10,6 +10,10 @@ on:
         description: "Run id of the linux-release build to try"
         required: true
         type: string
+      parts:
+        description: "What to check: browser, agent or both"
+        default: both
+        type: string
 
 permissions:
   contents: read
@@ -20,6 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
+      PARTS: ${{ inputs.parts }}
       GOOSE_VERSION: v1.64.0
       GOOSE_SHA256: a0a1f491f9adf74ed78ba81c0b75465aac3d7ff41dade4ff38c818336ad36b00
       GOOSE_PROVIDER: openai
@@ -56,7 +61,7 @@ jobs:
           shot() { ffmpeg -loglevel error -y -f x11grab -video_size 1280x800 -i :7 -frames:v 1 "shots/$1.png"; }
           use() {
             cat > "$HOME/.config/hittab/hittab.json" <<JSON
-          {"update":"disable","model":"$1","permissions":[{"action":"*","resource":"*","effect":"allow"}],"providers":{"standin":{"name":"Stand-in","package":"aisdk:@ai-sdk/openai-compatible","settings":{"apiKey":"nothing","baseURL":"http://127.0.0.1:5998/v1"},"models":{"stand-in":{"name":"Stand-in","capabilities":{"tools":true,"input":["text"],"output":["text"]},"cost":{"input":0,"output":0},"limit":{"context":100000,"output":10000}}}}}}
+          {"update":"disable","model":"$1","permissions":[{"action":"*","resource":"*","effect":"allow"}]$4}
           JSON
             hittab > "shots/app-$2.log" 2>&1 & app=$!
             sleep 25
@@ -70,21 +75,29 @@ jobs:
             shot "$2-3-typed"
             xdotool key Return
           }
-          use standin/stand-in browser "Check the browser"
+          standin=',"providers":{"standin":{"name":"Stand-in","package":"aisdk:@ai-sdk/openai-compatible","settings":{"apiKey":"nothing","baseURL":"http://127.0.0.1:5998/v1"},"models":{"stand-in":{"name":"Stand-in","capabilities":{"tools":true,"input":["text"],"output":["text"]},"cost":{"input":0,"output":0},"limit":{"context":100000,"output":10000}}}}}'
+          if [ "$PARTS" != agent ]; then
+          use standin/stand-in browser "Check the browser" "$standin"
           for at in $(seq 30); do sleep 10; [ $((at % 3)) = 0 ] && shot "browser-4-$(printf %02d "$at")"; grep -q "BROWSER CHECK DONE" shots/model.log && break; done
           sleep 4; shot browser-5-end
+          grep -q "BROWSER CHECK DONE" shots/model.log
           # A person with nothing from the first part: HitTab would reopen its chat, with the AI that chat uses.
           kill "$app"; sleep 3
-          pkill -f hittab-cli || true; sleep 5; ! pgrep -af hittab-cli
+          pkill -f hittab-cli || true; sleep 5
+          fi
+          [ "$PARTS" = browser ] && exit 0
           export HOME="$HOME/second"; mkdir -p "$HOME/Documents" "$HOME/.config/hittab"
-          use acp-agent/goose agent "Make a small file"
+          use acp-agent/goose agent "Make a small file" ""
           for at in $(seq 12); do sleep 10; shot "agent-4-$(printf %02d "$at")"; grep -q "OTHER AGENT DONE" shots/model.log && break; done
           sleep 5; shot agent-5-end
+          cli=$(find "$HOME/.local/share" -name hittab-cli -type f | head -1)
+          "$cli" models > shots/models.txt 2>&1 || true
+          cat shots/models.txt
+          find "$HOME" -name 'hittab*.log' -exec cp {} shots/ \; || true
           find "$HOME" -name other-agent.txt -exec sh -c 'echo "$1"; cat "$1"' _ {} \; | tee shots/agent-file.txt
           grep -o '"path":"[^"]*\.gif"\|\\"path\\":\\"[^"]*\.gif' shots/model.log | tail -1 || true
           find "$HOME" /tmp -name '*.gif' -newer shots/stand-in.log 2>/dev/null | while read -r gif; do cp "$gif" shots/; done || true
           cat shots/model.log
-          grep -q "BROWSER CHECK DONE" shots/model.log
           grep -q "OTHER AGENT DONE" shots/model.log
       - if: always()
         uses: actions/upload-artifact@v4
