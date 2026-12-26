@@ -20,4 +20,9 @@ security unlock-keychain -p "$keychain_password" build.keychain
 security import "$packed" -k build.keychain -P "$IMPORT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productsign
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" build.keychain > /dev/null
 security list-keychains -d user -s build.keychain $(security list-keychains -d user | tr -d '"')
-security find-identity -v -p codesigning build.keychain | grep -F "Developer ID Application:"
+signer=$(security find-identity -v -p codesigning build.keychain | sed -n 's/.*"Developer ID Application: \(.*\) (\(.*\))".*/\1|\2/p' | head -n 1)
+[ -n "$signer" ] || { echo "No Developer ID Application certificate was imported" >&2; exit 1; }
+# The logs are public, so they show neither whose certificate it is nor its team.
+echo "::add-mask::${signer%|*}"
+echo "::add-mask::${signer#*|}"
+echo "The signing certificate is ready."

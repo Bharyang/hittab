@@ -211,7 +211,7 @@ jobs:
           xcrun stapler validate "$RUNNER_TEMP/out/HitTab-mac-$ARCH.dmg"
           xcrun stapler validate /Applications/HitTab.app
           codesign --verify --deep --strict --check-notarization -R=notarized --verbose=2 /Applications/HitTab.app
-          codesign -d --verbose=2 /Applications/HitTab.app 2>&1 | grep -E '^Authority=Developer ID Application: '
+          codesign -d --verbose=2 /Applications/HitTab.app 2>&1 | grep -E '^Authority=Developer ID Application: ' > /dev/null # the logs are public
       # What people see for a copy their browser downloaded, which the install steps describe.
       - name: Open it as a downloaded copy
         continue-on-error: true
@@ -227,7 +227,7 @@ jobs:
           mkdir -p "$HOME/Applications"
           cp -R "$RUNNER_TEMP/dmg/HitTab.app" "$HOME/Applications/HitTab.app"
           xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$HOME/Applications/HitTab.app"
-          spctl --assess --type execute --verbose=4 "$HOME/Applications/HitTab.app" || true
+          spctl --assess --type execute --verbose=4 "$HOME/Applications/HitTab.app" 2>&1 | grep -v '^origin=' || true
           open "$HOME/Applications/HitTab.app" > /dev/null 2>&1 & # waits for someone to answer the warning
           sleep 20
           screencapture -x "$RUNNER_TEMP/shots/downloaded.png"
