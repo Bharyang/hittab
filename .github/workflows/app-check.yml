@@ -75,7 +75,7 @@ jobs:
           sleep 4; shot browser-5-end
           # A person with nothing from the first part: HitTab would reopen its chat, with the AI that chat uses.
           kill "$app"; sleep 3
-          pkill -x hittab || true; pkill -f /opt/.*hittab || true; sleep 3
+          pkill -f hittab-cli || true; sleep 5; ! pgrep -af hittab-cli
           export HOME="$HOME/second"; mkdir -p "$HOME/Documents" "$HOME/.config/hittab"
           use acp-agent/goose agent "Make a small file"
           for at in $(seq 12); do sleep 10; shot "agent-4-$(printf %02d "$at")"; grep -q "OTHER AGENT DONE" shots/model.log && break; done
