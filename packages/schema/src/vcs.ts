@@ -71,3 +71,102 @@ export const Published = Schema.Struct({
   pull: optional(Schema.String),
 }).annotate({ identifier: "Vcs.Published" })
 export interface Published extends Schema.Schema.Type<typeof Published> {}
+
+/** How a pull request's automatic checks stand, all together. */
+export const PullChecks = Schema.Literals(["none", "running", "passed", "failed"]).annotate({
+  identifier: "Vcs.PullChecks",
+})
+export type PullChecks = typeof PullChecks.Type
+
+export const Pull = Schema.Struct({
+  number: NonNegativeInt,
+  title: Schema.String,
+  author: Schema.String,
+  /** The branch with the changes, and the one they go into. */
+  branch: Schema.String,
+  base: Schema.String,
+  url: Schema.String,
+  state: Schema.Literals(["open", "draft", "merged", "closed"]),
+  checks: PullChecks,
+  review: Schema.Literals(["none", "waiting", "approved", "changes"]),
+  /** Milliseconds since 1970. */
+  updated: Schema.Finite,
+}).annotate({ identifier: "Vcs.Pull" })
+export interface Pull extends Schema.Schema.Type<typeof Pull> {}
+
+export const PullList = Schema.Struct({
+  /** `unsupported` when the project isn't on GitHub, `signin` when this computer isn't signed in there. */
+  access: Schema.Literals(["ready", "signin", "unsupported"]),
+  repository: optional(Schema.String),
+  items: Schema.Array(Pull),
+}).annotate({ identifier: "Vcs.PullList" })
+export interface PullList extends Schema.Schema.Type<typeof PullList> {}
+
+export const PullCheck = Schema.Struct({
+  name: Schema.String,
+  state: Schema.Literals(["running", "passed", "failed", "skipped"]),
+  url: optional(Schema.String),
+  /** Set when its log can be read. */
+  job: optional(NonNegativeInt),
+}).annotate({ identifier: "Vcs.PullCheck" })
+export interface PullCheck extends Schema.Schema.Type<typeof PullCheck> {}
+
+export const PullComment = Schema.Struct({
+  author: Schema.String,
+  body: Schema.String,
+  created: Schema.Finite,
+  /** What a review decided. */
+  verdict: optional(Schema.Literals(["approved", "changes"])),
+  /** The code it is about. */
+  file: optional(Schema.String),
+  line: optional(NonNegativeInt),
+}).annotate({ identifier: "Vcs.PullComment" })
+export interface PullComment extends Schema.Schema.Type<typeof PullComment> {}
+
+export const PullFile = Schema.Struct({
+  file: Schema.String,
+  additions: NonNegativeInt,
+  deletions: NonNegativeInt,
+  /** Missing for binary and very large files. */
+  patch: optional(Schema.String),
+}).annotate({ identifier: "Vcs.PullFile" })
+export interface PullFile extends Schema.Schema.Type<typeof PullFile> {}
+
+export const PullMergeWay = Schema.Literals(["merge", "squash", "rebase"]).annotate({ identifier: "Vcs.PullMergeWay" })
+export type PullMergeWay = typeof PullMergeWay.Type
+
+export const PullDetail = Schema.Struct({
+  pull: Pull,
+  body: Schema.String,
+  /** The commit everything here describes. */
+  head: Schema.String,
+  /** Whether it is the signed-in person's own, which they can't approve. */
+  mine: Schema.Boolean,
+  checks: Schema.Array(PullCheck),
+  comments: Schema.Array(PullComment),
+  files: Schema.Array(PullFile),
+  /** All changed files, of which `files` has the first hundred. */
+  changed: NonNegativeInt,
+  /** The ways the repository allows, the usual one first. */
+  ways: Schema.Array(PullMergeWay),
+  /** Why it can't be merged now. */
+  blocked: optional(Schema.Literals(["closed", "draft", "conflicts", "behind", "rules", "access"])),
+}).annotate({ identifier: "Vcs.PullDetail" })
+export interface PullDetail extends Schema.Schema.Type<typeof PullDetail> {}
+
+export const PullReply = Schema.Struct({
+  kind: Schema.Literals(["comment", "approve", "changes"]),
+  /** Not needed to approve. */
+  body: optional(Schema.String),
+}).annotate({ identifier: "Vcs.PullReply" })
+export interface PullReply extends Schema.Schema.Type<typeof PullReply> {}
+
+export const PullMerge = Schema.Struct({
+  way: PullMergeWay,
+  /** The commit that was looked at. Anything pushed since stops the merge. */
+  head: Schema.String,
+}).annotate({ identifier: "Vcs.PullMerge" })
+export interface PullMerge extends Schema.Schema.Type<typeof PullMerge> {}
+
+export const PullLog = Schema.Struct({ text: Schema.String }).annotate({ identifier: "Vcs.PullLog" })
+export interface PullLog extends Schema.Schema.Type<typeof PullLog> {}

@@ -64,6 +64,7 @@ import { Tool } from "./tool.js"
 import { ToolOutput } from "./tool-output.js"
 import { Vcs } from "./vcs.js"
 import { VcsPublish } from "./vcs/publish.js"
+import { VcsPull } from "./vcs/pull.js"
 
 export * as Instance from "./instance.js"
 export { Service, node, type Interface } from "./instance/service.js"
@@ -132,6 +133,7 @@ const nodes = [
   BlobStore.node,
   Vcs.node,
   VcsPublish.node,
+  VcsPull.node,
   // Start repository watches only after boot-critical filesystem and Git work.
   LocationWatcher.node,
 ] as const satisfies readonly Node.LocationGraph<never, unknown>[]

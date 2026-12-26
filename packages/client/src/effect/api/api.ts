@@ -3332,9 +3332,69 @@ export type ExperimentalVcsPublishOperation<E = never> = (
   input?: ExperimentalVcsPublishInput,
 ) => Effect.Effect<ExperimentalVcsPublishOutput, E>
 
+export type ExperimentalVcsPullsInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+export type ExperimentalVcsPullsOutput = { readonly location: Location.PublicRef; readonly data: Vcs.PullList }
+export type ExperimentalVcsPullsOperation<E = never> = (
+  input?: ExperimentalVcsPullsInput,
+) => Effect.Effect<ExperimentalVcsPullsOutput, E>
+
+export type ExperimentalVcsPullSignInInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalVcsPullSignInOutput = void
+export type ExperimentalVcsPullSignInOperation<E = never> = (
+  input?: ExperimentalVcsPullSignInInput,
+) => Effect.Effect<ExperimentalVcsPullSignInOutput, E>
+
+export type ExperimentalVcsPullInput = {
+  readonly number: number
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalVcsPullOutput = { readonly location: Location.PublicRef; readonly data: Vcs.PullDetail }
+export type ExperimentalVcsPullOperation<E = never> = (
+  input: ExperimentalVcsPullInput,
+) => Effect.Effect<ExperimentalVcsPullOutput, E>
+
+export type ExperimentalVcsPullLogInput = {
+  readonly job: number
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+export type ExperimentalVcsPullLogOutput = { readonly location: Location.PublicRef; readonly data: Vcs.PullLog }
+export type ExperimentalVcsPullLogOperation<E = never> = (
+  input: ExperimentalVcsPullLogInput,
+) => Effect.Effect<ExperimentalVcsPullLogOutput, E>
+
+export type ExperimentalVcsPullReplyInput = {
+  readonly number: number
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly kind: "comment" | "approve" | "changes"
+  readonly body?: string | undefined
+}
+export type ExperimentalVcsPullReplyOutput = void
+export type ExperimentalVcsPullReplyOperation<E = never> = (
+  input: ExperimentalVcsPullReplyInput,
+) => Effect.Effect<ExperimentalVcsPullReplyOutput, E>
+
+export type ExperimentalVcsPullMergeInput = {
+  readonly number: number
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly way: Vcs.PullMergeWay
+  readonly head: string
+}
+export type ExperimentalVcsPullMergeOutput = void
+export type ExperimentalVcsPullMergeOperation<E = never> = (
+  input: ExperimentalVcsPullMergeInput,
+) => Effect.Effect<ExperimentalVcsPullMergeOutput, E>
+
 export interface ExperimentalVcsApi<E = never> {
   readonly publishState: ExperimentalVcsPublishStateOperation<E>
   readonly publish: ExperimentalVcsPublishOperation<E>
+  readonly pulls: ExperimentalVcsPullsOperation<E>
+  readonly pullSignIn: ExperimentalVcsPullSignInOperation<E>
+  readonly pull: ExperimentalVcsPullOperation<E>
+  readonly pullLog: ExperimentalVcsPullLogOperation<E>
+  readonly pullReply: ExperimentalVcsPullReplyOperation<E>
+  readonly pullMerge: ExperimentalVcsPullMergeOperation<E>
 }
 
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }

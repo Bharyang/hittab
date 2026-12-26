@@ -371,7 +371,38 @@ function footerRow(I18n, dir, v, onDetails) {
     ]);
 }
 
-function contentNode(I18n, dir, v, nowMs, onSwitch) {
+// What is left of the credit, and the way to plans and credit on the website.
+function creditNode(I18n, dir, billing, onBilling) {
+    const words = [];
+    if (billing.credit != null) {
+        words.push(
+            line(dir, I18n.T("rune.usage.credit.left", { amount: money(I18n, billing.credit, false) }), LINE_MED, "text-chrome")
+        );
+    }
+    words.push(
+        ui.text(I18n.T(billing.plan != null ? "rune.usage.credit.after" : "rune.usage.credit.noPlan"), {
+            ...BODY,
+            color: "text-muted",
+            dir,
+            wrap: true,
+            w: "full",
+        })
+    );
+    return panel(0, [
+        ui.row({ w: "full", px: 16, gap: 16, align: "center" }, [
+            ui.col({ grow: 1, shrink: true, minW: 0, gap: 4 }, words),
+            ui.button({
+                key: "usage-billing",
+                text: I18n.T("rune.usage.plans"),
+                variant: "neutral",
+                size: "normal",
+                onPress: onBilling,
+            }),
+        ]),
+    ]);
+}
+
+function contentNode(I18n, dir, v, nowMs, onSwitch, onBilling) {
     const workspace = v.workspace || I18n.T("usage.workspace.fallback");
     const children = [];
 
@@ -406,7 +437,15 @@ function contentNode(I18n, dir, v, nowMs, onSwitch) {
                 ])
             );
         }
-        children.push(section(dir, I18n.T("usage.section.go"), null, false, panel(16, goChildren)));
+        children.push(section(dir, v.billing?.plan ?? I18n.T("usage.section.go"), null, false, panel(16, goChildren)));
+    }
+
+    if (v.billing != null) {
+        children.push(section(dir, I18n.T("rune.usage.credit"), null, false, creditNode(I18n, dir, v.billing, onBilling)));
+        // The credit already says what there is to spend; "no budgets" would only add doubt.
+        if (v.budgets.length === 0) {
+            return ui.col({ key: "usage-content", w: "full", gap: 16 }, children);
+        }
     }
 
     let budgetsNode;
@@ -465,7 +504,7 @@ view.render = function (I18n, load, model, credits, nowMs, callbacks) {
     let foot = null;
     if (load.status === "ready" || load.status === "refreshing") {
         const v = limits.view(load.info, model, credits);
-        body = contentNode(I18n, dir, v, nowMs, callbacks.onSwitch);
+        body = contentNode(I18n, dir, v, nowMs, callbacks.onSwitch, callbacks.onBilling);
         foot = footerRow(I18n, dir, v, callbacks.onDetails);
     } else {
         body = fallbackNode(I18n, dir, load, callbacks.onRetry);

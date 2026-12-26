@@ -13820,6 +13820,224 @@ pub struct ExperimentalVcsPublishOutput {
     pub data: VcsPublished,
 }
 
+/// Input of `Client::experimental_vcs_pulls`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalVcsPullsInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+VcsPullListAccess {
+    Ready => "ready",
+    Signin => "signin",
+    Unsupported => "unsupported",
+}
+}
+
+literal_enum! {
+VcsPullState {
+    Open => "open",
+    Draft => "draft",
+    Merged => "merged",
+    Closed => "closed",
+}
+}
+
+literal_enum! {
+/// `Vcs.PullChecks`
+VcsPullChecks {
+    None => "none",
+    Running => "running",
+    Passed => "passed",
+    Failed => "failed",
+}
+}
+
+literal_enum! {
+VcsPullReview {
+    None => "none",
+    Waiting => "waiting",
+    Approved => "approved",
+    Changes => "changes",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VcsPull {
+    pub number: i64,
+    pub title: String,
+    pub author: String,
+    pub branch: String,
+    pub base: String,
+    pub url: String,
+    pub state: VcsPullState,
+    pub checks: VcsPullChecks,
+    pub review: VcsPullReview,
+    #[serde(serialize_with = "crate::ser::number")]
+    pub updated: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VcsPullList {
+    pub access: VcsPullListAccess,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    pub items: Vec<VcsPull>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentalVcsPullsOutput {
+    pub location: LocationPublicRef,
+    pub data: VcsPullList,
+}
+
+/// Input of `Client::experimental_vcs_pull_sign_in`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalVcsPullSignInInput {
+    pub location: Option<LocationQueryInput>,
+}
+
+/// Input of `Client::experimental_vcs_pull`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalVcsPullInput {
+    pub number: String,
+    pub location: Option<LocationQueryInput>,
+}
+
+literal_enum! {
+VcsPullCheckState {
+    Running => "running",
+    Passed => "passed",
+    Failed => "failed",
+    Skipped => "skipped",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VcsPullCheck {
+    pub name: String,
+    pub state: VcsPullCheckState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job: Option<i64>,
+}
+
+literal_enum! {
+VcsPullCommentVerdict {
+    Approved => "approved",
+    Changes => "changes",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VcsPullComment {
+    pub author: String,
+    pub body: String,
+    #[serde(serialize_with = "crate::ser::number")]
+    pub created: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<VcsPullCommentVerdict>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VcsPullFile {
+    pub file: String,
+    pub additions: i64,
+    pub deletions: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch: Option<String>,
+}
+
+literal_enum! {
+/// `Vcs.PullMergeWay`
+VcsPullMergeWay {
+    Merge => "merge",
+    Squash => "squash",
+    Rebase => "rebase",
+}
+}
+
+literal_enum! {
+VcsPullDetailBlocked {
+    Closed => "closed",
+    Draft => "draft",
+    Conflicts => "conflicts",
+    Behind => "behind",
+    Rules => "rules",
+    Access => "access",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VcsPullDetail {
+    pub pull: VcsPull,
+    pub body: String,
+    pub head: String,
+    pub mine: bool,
+    pub checks: Vec<VcsPullCheck>,
+    pub comments: Vec<VcsPullComment>,
+    pub files: Vec<VcsPullFile>,
+    pub changed: i64,
+    pub ways: Vec<VcsPullMergeWay>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<VcsPullDetailBlocked>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentalVcsPullOutput {
+    pub location: LocationPublicRef,
+    pub data: VcsPullDetail,
+}
+
+/// Input of `Client::experimental_vcs_pull_log`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalVcsPullLogInput {
+    pub job: String,
+    pub location: Option<LocationQueryInput>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VcsPullLog {
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ExperimentalVcsPullLogOutput {
+    pub location: LocationPublicRef,
+    pub data: VcsPullLog,
+}
+
+literal_enum! {
+ExperimentalVcsPullReplyInputKind {
+    Comment => "comment",
+    Approve => "approve",
+    Changes => "changes",
+}
+}
+
+/// Input of `Client::experimental_vcs_pull_reply`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExperimentalVcsPullReplyInput {
+    pub number: String,
+    pub location: Option<LocationQueryInput>,
+    pub kind: ExperimentalVcsPullReplyInputKind,
+    pub body: Option<String>,
+}
+
+/// Input of `Client::experimental_vcs_pull_merge`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExperimentalVcsPullMergeInput {
+    pub number: String,
+    pub location: Option<LocationQueryInput>,
+    pub way: VcsPullMergeWay,
+    pub head: String,
+}
+
 /// Input of `Client::debug_heap_dump`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DebugHeapDumpInput {

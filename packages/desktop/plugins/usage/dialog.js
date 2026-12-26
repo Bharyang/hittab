@@ -70,7 +70,7 @@ function create(deps) {
         const gen = state.invalidationGen;
         const sigAtFetch = state.workspaceSig ?? computeWorkspaceSig(Models.List());
 
-        timeoutHandle = task.delay(machine.TIMEOUT_S, () => {
+        timeoutHandle = task.delay(machine.LOAD_S, () => {
             timeoutHandle = null;
             if (gen !== state.invalidationGen) {
                 return;
@@ -90,7 +90,12 @@ function create(deps) {
             // Pass explicit timeout to bypass `get_text_ready`'s 503 retry loop and fail fast on
             // declared `503 ServiceUnavailableError` (`packages/app/src/usage/dialog.tsx:93-106`).
             const path = `/api/experimental/usage/limits?location%5Bdirectory%5D=${Server.EncodeUri(directory)}`;
-            const res = await Server.RequestAsync("GET", path, null, { timeout: machine.TIMEOUT_S });
+            const read = () => Server.RequestAsync("GET", path, null, { timeout: machine.TIMEOUT_S });
+            let res = await read();
+            while (machine.retries(res) && gen === state.invalidationGen && machine.waits(openState, attempt)) {
+                await task.wait(machine.RETRY_S);
+                res = await read();
+            }
             if (gen !== state.invalidationGen) {
                 return;
             }
@@ -279,6 +284,8 @@ function create(deps) {
             load.status === "ready" || load.status === "refreshing"
                 ? load.info.workspace.usageUrl
                 : "";
+        const billingUrl =
+            load.status === "ready" || load.status === "refreshing" ? (load.info.billing?.url ?? "") : "";
 
         return v.Memo("usage-dialog-body", memoVersion, () => {
             return getView().render(I18n, load, model, credits, nowMs, {
@@ -287,6 +294,11 @@ function create(deps) {
                     closeState();
                     Dialog.Close();
                     Commands.Run("model");
+                },
+                onBilling: () => {
+                    if (billingUrl !== "") {
+                        System.OpenExternal(billingUrl);
+                    }
                 },
                 onDetails: () => {
                     if (usageUrl !== "") {

@@ -530,6 +530,30 @@ export type VcsPublishState = { branch?: string; default?: string; remote?: stri
 
 export type VcsPublished = { branch: string; committed: boolean; pushed: boolean; pull?: string }
 
+export type VcsPullChecks = "none" | "running" | "passed" | "failed"
+
+export type VcsPullCheck = {
+  name: string
+  state: "running" | "passed" | "failed" | "skipped"
+  url?: string
+  job?: number
+}
+
+export type VcsPullComment = {
+  author: string
+  body: string
+  created: number
+  verdict?: "approved" | "changes"
+  file?: string
+  line?: number
+}
+
+export type VcsPullFile = { file: string; additions: number; deletions: number; patch?: string }
+
+export type VcsPullMergeWay = "merge" | "squash" | "rebase"
+
+export type VcsPullLog = { text: string }
+
 export type WebSearchID = string
 
 export type WebSearchResult = { url: string; title?: string; content?: string; time: { published?: number } }
@@ -1403,6 +1427,19 @@ export type PushDeviceSettings = { default: PushLevel }
 export type PushBell = { level: PushLevel; until?: number }
 
 export type VcsInfo = { provider?: string; branch: VcsBranch }
+
+export type VcsPull = {
+  number: number
+  title: string
+  author: string
+  branch: string
+  base: string
+  url: string
+  state: "open" | "draft" | "merged" | "closed"
+  checks: VcsPullChecks
+  review: "none" | "waiting" | "approved" | "changes"
+  updated: number
+}
 
 export type WebSearchProvider = { id: WebSearchID; name: string }
 
@@ -2859,6 +2896,21 @@ export type PushDevice = {
   paused: boolean
   sessions: { [x: string]: PushBell }
   time: { created: number; updated: number }
+}
+
+export type VcsPullList = { access: "ready" | "signin" | "unsupported"; repository?: string; items: Array<VcsPull> }
+
+export type VcsPullDetail = {
+  pull: VcsPull
+  body: string
+  head: string
+  mine: boolean
+  checks: Array<VcsPullCheck>
+  comments: Array<VcsPullComment>
+  files: Array<VcsPullFile>
+  changed: number
+  ways: Array<VcsPullMergeWay>
+  blocked?: "closed" | "draft" | "conflicts" | "behind" | "rules" | "access"
 }
 
 export type SessionInboxMove = {
@@ -5966,6 +6018,48 @@ export type ExperimentalVcsPublishInput = {
 }
 
 export type ExperimentalVcsPublishOutput = { location: LocationPublicRef; data: VcsPublished }
+
+export type ExperimentalVcsPullsInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
+
+export type ExperimentalVcsPullsOutput = { location: LocationPublicRef; data: VcsPullList }
+
+export type ExperimentalVcsPullSignInInput = {
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalVcsPullSignInOutput = void
+
+export type ExperimentalVcsPullInput = {
+  readonly number: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalVcsPullOutput = { location: LocationPublicRef; data: VcsPullDetail }
+
+export type ExperimentalVcsPullLogInput = {
+  readonly job: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+}
+
+export type ExperimentalVcsPullLogOutput = { location: LocationPublicRef; data: VcsPullLog }
+
+export type ExperimentalVcsPullReplyInput = {
+  readonly number: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly kind: "comment" | "approve" | "changes"
+  readonly body?: string | undefined
+}
+
+export type ExperimentalVcsPullReplyOutput = void
+
+export type ExperimentalVcsPullMergeInput = {
+  readonly number: string
+  readonly location?: { readonly directory?: string | undefined } | undefined
+  readonly way: "merge" | "squash" | "rebase"
+  readonly head: string
+}
+
+export type ExperimentalVcsPullMergeOutput = void
 
 export type DebugHeapDumpInput = { readonly directory?: string | undefined }
 

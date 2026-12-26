@@ -21,6 +21,7 @@ const VARIANTS: &[(&str, usize)] = &[
     ("Out of credits", 4),
     ("No budgets", 5),
     ("Signed out", 6),
+    ("Credit only", 7),
 ];
 
 const KEYS: &[Trigger] = &[replay(|s, _| setup(s))];
@@ -73,6 +74,11 @@ fn setup(s: &mut App) {
         4 => ready(vec![anthropic(80.0), pool(394.57)], false, false, true),
         5 => ready(Vec::new(), false, false, false),
         6 => json!({ "key": variant, "load": "signed-out", "credits": false }),
+        7 => {
+            let mut data = ready(Vec::new(), false, false, false);
+            data["info"]["billing"] = json!({ "plan": null, "credit": 500, "url": "https://hittab.com/console/wrk_1/billing" });
+            data
+        }
         _ => ready(vec![anthropic(123.14), pool(394.57)], true, false, false),
     };
 
@@ -94,4 +100,10 @@ rune_register::register!(crate::stories::STORY_LIST: Story = [
 
 // `--scene usage`: the Default dialog over the app, to see it in a short window, where its
 // content scrolls.
-rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [("usage", setup)]);
+rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
+    ("usage", setup),
+    ("usage-credit", |s| {
+        *s.fixture_run.variant = 7;
+        setup(s);
+    }),
+]);

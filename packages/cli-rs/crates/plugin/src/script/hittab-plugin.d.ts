@@ -4675,6 +4675,69 @@ declare module "hittab:plugin" {
     pull?: string
   }
 
+  export type VcsPull = {
+    number: number
+    title: string
+    author: string
+    branch: string
+    base: string
+    url: string
+    state: "open" | "draft" | "merged" | "closed"
+    checks: VcsPullChecks
+    review: "none" | "waiting" | "approved" | "changes"
+    updated: number
+  }
+
+  export type VcsPullCheck = {
+    name: string
+    state: "running" | "passed" | "failed" | "skipped"
+    url?: string
+    job?: number
+  }
+
+  export type VcsPullChecks = "none" | "running" | "passed" | "failed"
+
+  export type VcsPullComment = {
+    author: string
+    body: string
+    created: number
+    verdict?: "approved" | "changes"
+    file?: string
+    line?: number
+  }
+
+  export type VcsPullDetail = {
+    pull: VcsPull
+    body: string
+    head: string
+    mine: boolean
+    checks: VcsPullCheck[]
+    comments: VcsPullComment[]
+    files: VcsPullFile[]
+    changed: number
+    ways: VcsPullMergeWay[]
+    blocked?: "closed" | "draft" | "conflicts" | "behind" | "rules" | "access"
+  }
+
+  export type VcsPullFile = {
+    file: string
+    additions: number
+    deletions: number
+    patch?: string
+  }
+
+  export type VcsPullList = {
+    access: "ready" | "signin" | "unsupported"
+    repository?: string
+    items: VcsPull[]
+  }
+
+  export type VcsPullLog = {
+    text: string
+  }
+
+  export type VcsPullMergeWay = "merge" | "squash" | "rebase"
+
   export type VoiceModel = {
     model: string
     name: string
@@ -5760,6 +5823,41 @@ declare module "hittab:plugin" {
         }) => Promise<{
           location: LocationPublicRef
           data: VcsPublishState
+        }>
+        pull: (input: {
+          number: string
+          location?: { directory?: string }
+        }) => Promise<{
+          location: LocationPublicRef
+          data: VcsPullDetail
+        }>
+        pullLog: (input: {
+          job: string
+          location?: { directory?: string }
+        }) => Promise<{
+          location: LocationPublicRef
+          data: VcsPullLog
+        }>
+        pullMerge: (input: {
+          number: string
+          location?: { directory?: string }
+          way: VcsPullMergeWay
+          head: string
+        }) => Promise<void>
+        pullReply: (input: {
+          number: string
+          location?: { directory?: string }
+          kind: "comment" | "approve" | "changes"
+          body?: string
+        }) => Promise<void>
+        pullSignIn: (input?: {
+          location?: { directory?: string }
+        }) => Promise<void>
+        pulls: (input?: {
+          location?: { directory?: string }
+        }) => Promise<{
+          location: LocationPublicRef
+          data: VcsPullList
         }>
       }
       voice: {

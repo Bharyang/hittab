@@ -22,6 +22,18 @@ function parseMeter(m) {
     };
 }
 
+// The plan and what is left of the credit, in US dollars; null credit when the member isn't told.
+function parseBilling(b) {
+    if (!b || typeof b !== "object" || typeof b.url !== "string") {
+        return null;
+    }
+    return {
+        plan: b.plan && typeof b.plan.name === "string" ? b.plan.name : null,
+        credit: typeof b.credit === "number" ? b.credit / 100 : null,
+        url: b.url,
+    };
+}
+
 function parseStrings(v) {
     const out = [];
     if (!Array.isArray(v)) {
@@ -111,6 +123,7 @@ limits.parseInfo = function (raw) {
             usageUrl: w.usageURL,
         },
         go,
+        billing: parseBilling(v.billing),
         budgets,
     };
 };
@@ -324,6 +337,7 @@ limits.view = function (info, model, credits) {
         workspace: info.workspace.name,
         callout,
         go: goRows,
+        billing: info.billing,
         budgets: rows,
         dimmed: callout != null,
         action: callout == null && reachedModels != null ? budgetAction(reachedModels) : null,

@@ -396,6 +396,18 @@ import type {
   ExperimentalVcsPublishStateOutput,
   ExperimentalVcsPublishInput,
   ExperimentalVcsPublishOutput,
+  ExperimentalVcsPullsInput,
+  ExperimentalVcsPullsOutput,
+  ExperimentalVcsPullSignInInput,
+  ExperimentalVcsPullSignInOutput,
+  ExperimentalVcsPullInput,
+  ExperimentalVcsPullOutput,
+  ExperimentalVcsPullLogInput,
+  ExperimentalVcsPullLogOutput,
+  ExperimentalVcsPullReplyInput,
+  ExperimentalVcsPullReplyOutput,
+  ExperimentalVcsPullMergeInput,
+  ExperimentalVcsPullMergeOutput,
   DebugHeapDumpInput,
   DebugHeapDumpOutput,
   DebugLocationListOutput,
@@ -2530,9 +2542,57 @@ const EndpointExperimentalVcsPublish = (raw: RawClient["server.vcs"]) => (input?
     }).pipe(Effect.mapError(mapClientError)),
   )
 
+const EndpointExperimentalVcsPulls = (raw: RawClient["server.vcs"]) => (input?: ExperimentalVcsPullsInput) =>
+  preserveEffect<ExperimentalVcsPullsOutput>()(
+    raw["vcs.pulls"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalVcsPullSignIn = (raw: RawClient["server.vcs"]) => (input?: ExperimentalVcsPullSignInInput) =>
+  preserveEffect<ExperimentalVcsPullSignInOutput>()(
+    raw["vcs.pullSignIn"]({ query: { location: input?.["location"] } }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalVcsPull = (raw: RawClient["server.vcs"]) => (input: ExperimentalVcsPullInput) =>
+  preserveEffect<ExperimentalVcsPullOutput>()(
+    raw["vcs.pull"]({ params: { number: input["number"] }, query: { location: input["location"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
+const EndpointExperimentalVcsPullLog = (raw: RawClient["server.vcs"]) => (input: ExperimentalVcsPullLogInput) =>
+  preserveEffect<ExperimentalVcsPullLogOutput>()(
+    raw["vcs.pullLog"]({ params: { job: input["job"] }, query: { location: input["location"] } }).pipe(
+      Effect.mapError(mapClientError),
+    ),
+  )
+
+const EndpointExperimentalVcsPullReply = (raw: RawClient["server.vcs"]) => (input: ExperimentalVcsPullReplyInput) =>
+  preserveEffect<ExperimentalVcsPullReplyOutput>()(
+    raw["vcs.pullReply"]({
+      params: { number: input["number"] },
+      query: { location: input["location"] },
+      payload: { kind: input["kind"], body: input["body"] },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
+const EndpointExperimentalVcsPullMerge = (raw: RawClient["server.vcs"]) => (input: ExperimentalVcsPullMergeInput) =>
+  preserveEffect<ExperimentalVcsPullMergeOutput>()(
+    raw["vcs.pullMerge"]({
+      params: { number: input["number"] },
+      query: { location: input["location"] },
+      payload: { way: input["way"], head: input["head"] },
+    }).pipe(Effect.mapError(mapClientError)),
+  )
+
 const adaptGroupExperimentalVcs = (raw: RawClient["server.vcs"]) => ({
   publishState: EndpointExperimentalVcsPublishState(raw),
   publish: EndpointExperimentalVcsPublish(raw),
+  pulls: EndpointExperimentalVcsPulls(raw),
+  pullSignIn: EndpointExperimentalVcsPullSignIn(raw),
+  pull: EndpointExperimentalVcsPull(raw),
+  pullLog: EndpointExperimentalVcsPullLog(raw),
+  pullReply: EndpointExperimentalVcsPullReply(raw),
+  pullMerge: EndpointExperimentalVcsPullMerge(raw),
 })
 
 const EndpointDebugHeapDump = (raw: RawClient["server.debug"]) => (input?: DebugHeapDumpInput) =>

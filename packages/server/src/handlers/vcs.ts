@@ -1,5 +1,6 @@
 import { Vcs } from "@hittab/core/vcs"
 import { VcsPublish } from "@hittab/core/vcs/publish"
+import { VcsPull } from "@hittab/core/vcs/pull"
 import { Project } from "@hittab/core/project"
 import { Worktree } from "@hittab/core/worktree"
 import { Bus } from "@hittab/core/bus"
@@ -10,7 +11,9 @@ import { VcsInitNotSupportedError } from "@hittab/protocol/groups/vcs"
 import { Effect } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
 import { Api } from "../api"
-import { response } from "../location"
+import { locationErrors, response } from "../location"
+
+const refused = (error: VcsPull.PullError) => new InvalidRequestError({ message: error.message })
 
 export const VcsHandler = HttpApiBuilder.group(Api, "server.vcs", (handlers) =>
   Effect.gen(function* () {
@@ -107,6 +110,57 @@ export const VcsHandler = HttpApiBuilder.group(Api, "server.vcs", (handlers) =>
             return yield* publishing
               .publish(ctx.payload)
               .pipe(Effect.mapError((error) => new InvalidRequestError({ message: error.message })))
+          }),
+        ),
+      )
+      .handle("vcs.pulls", () =>
+        response(
+          Effect.gen(function* () {
+            const pulls = yield* VcsPull.Service
+            return yield* pulls.list().pipe(Effect.mapError(refused))
+          }),
+        ),
+      )
+      .handle("vcs.pullSignIn", () =>
+        locationErrors(
+          Effect.gen(function* () {
+            const pulls = yield* VcsPull.Service
+            yield* pulls.signIn().pipe(Effect.mapError(refused))
+            return HttpApiSchema.NoContent.make()
+          }),
+        ),
+      )
+      .handle("vcs.pull", (ctx) =>
+        response(
+          Effect.gen(function* () {
+            const pulls = yield* VcsPull.Service
+            return yield* pulls.get(ctx.params.number).pipe(Effect.mapError(refused))
+          }),
+        ),
+      )
+      .handle("vcs.pullLog", (ctx) =>
+        response(
+          Effect.gen(function* () {
+            const pulls = yield* VcsPull.Service
+            return yield* pulls.log(ctx.params.job).pipe(Effect.mapError(refused))
+          }),
+        ),
+      )
+      .handle("vcs.pullReply", (ctx) =>
+        locationErrors(
+          Effect.gen(function* () {
+            const pulls = yield* VcsPull.Service
+            yield* pulls.reply(ctx.params.number, ctx.payload).pipe(Effect.mapError(refused))
+            return HttpApiSchema.NoContent.make()
+          }),
+        ),
+      )
+      .handle("vcs.pullMerge", (ctx) =>
+        locationErrors(
+          Effect.gen(function* () {
+            const pulls = yield* VcsPull.Service
+            yield* pulls.merge(ctx.params.number, ctx.payload).pipe(Effect.mapError(refused))
+            return HttpApiSchema.NoContent.make()
           }),
         ),
       )

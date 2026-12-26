@@ -400,6 +400,18 @@ import type {
   ExperimentalVcsPublishStateOutput,
   ExperimentalVcsPublishInput,
   ExperimentalVcsPublishOutput,
+  ExperimentalVcsPullsInput,
+  ExperimentalVcsPullsOutput,
+  ExperimentalVcsPullSignInInput,
+  ExperimentalVcsPullSignInOutput,
+  ExperimentalVcsPullInput,
+  ExperimentalVcsPullOutput,
+  ExperimentalVcsPullLogInput,
+  ExperimentalVcsPullLogOutput,
+  ExperimentalVcsPullReplyInput,
+  ExperimentalVcsPullReplyOutput,
+  ExperimentalVcsPullMergeInput,
+  ExperimentalVcsPullMergeOutput,
   DebugHeapDumpInput,
   DebugHeapDumpOutput,
   DebugLocationListOutput,
@@ -2060,6 +2072,80 @@ export function make(options: ClientOptions) {
               successStatus: 200,
               declaredStatuses: [400, 401, 404],
               empty: false,
+            },
+            requestOptions,
+          ),
+        pulls: (input?: ExperimentalVcsPullsInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPullsOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/vcs/pull`,
+              query: { location: input?.["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        pullSignIn: (input?: ExperimentalVcsPullSignInInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPullSignInOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/vcs/pull/sign-in`,
+              query: { location: input?.["location"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        pull: (input: ExperimentalVcsPullInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPullOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/vcs/pull/${encodeURIComponent(input.number)}`,
+              query: { location: input["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        pullLog: (input: ExperimentalVcsPullLogInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPullLogOutput>(
+            {
+              method: "GET",
+              path: `/api/experimental/vcs/pull/log/${encodeURIComponent(input.job)}`,
+              query: { location: input["location"] },
+              successStatus: 200,
+              declaredStatuses: [400, 401, 404],
+              empty: false,
+            },
+            requestOptions,
+          ),
+        pullReply: (input: ExperimentalVcsPullReplyInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPullReplyOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/vcs/pull/${encodeURIComponent(input.number)}/reply`,
+              query: { location: input["location"] },
+              body: { kind: input["kind"], body: input["body"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404],
+              empty: true,
+            },
+            requestOptions,
+          ),
+        pullMerge: (input: ExperimentalVcsPullMergeInput, requestOptions?: RequestOptions) =>
+          request<ExperimentalVcsPullMergeOutput>(
+            {
+              method: "POST",
+              path: `/api/experimental/vcs/pull/${encodeURIComponent(input.number)}/merge`,
+              query: { location: input["location"] },
+              body: { way: input["way"], head: input["head"] },
+              successStatus: 204,
+              declaredStatuses: [400, 401, 404],
+              empty: true,
             },
             requestOptions,
           ),

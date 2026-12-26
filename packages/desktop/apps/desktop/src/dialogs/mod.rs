@@ -4,6 +4,7 @@ pub mod mcp;
 pub mod model_picker;
 pub mod model_prefs;
 pub mod publish;
+pub mod pulls;
 pub mod run;
 pub mod settings;
 pub mod setup;

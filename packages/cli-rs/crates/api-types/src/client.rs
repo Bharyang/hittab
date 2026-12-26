@@ -2572,6 +2572,73 @@ pub fn experimental_vcs_publish(input: &ExperimentalVcsPublishInput) -> Call<Exp
     call
 }
 
+/// `GET /api/experimental/vcs/pull` (`pulls`)
+pub fn experimental_vcs_pulls(input: &ExperimentalVcsPullsInput) -> Call<ExperimentalVcsPullsOutput> {
+    let mut call = Call::new("GET", "/api/experimental/vcs/pull".to_owned(), Reply::Json, 200, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/vcs/pull/sign-in` (`pullSignIn`)
+pub fn experimental_vcs_pull_sign_in(input: &ExperimentalVcsPullSignInInput) -> Call<()> {
+    let mut call =
+        Call::new("POST", "/api/experimental/vcs/pull/sign-in".to_owned(), Reply::Empty, 204, &[400, 401, 404]);
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/vcs/pull/:number` (`pull`)
+pub fn experimental_vcs_pull(input: &ExperimentalVcsPullInput) -> Call<ExperimentalVcsPullOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Json, 200, &[400, 401, 404]);
+    call.path = format!("/api/experimental/vcs/pull/{}", call.param(&input.number));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `GET /api/experimental/vcs/pull/log/:job` (`pullLog`)
+pub fn experimental_vcs_pull_log(input: &ExperimentalVcsPullLogInput) -> Call<ExperimentalVcsPullLogOutput> {
+    let mut call = Call::new("GET", String::new(), Reply::Json, 200, &[400, 401, 404]);
+    call.path = format!("/api/experimental/vcs/pull/log/{}", call.param(&input.job));
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/vcs/pull/:number/reply` (`pullReply`)
+pub fn experimental_vcs_pull_reply(input: &ExperimentalVcsPullReplyInput) -> Call<()> {
+    let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404]);
+    call.path = format!("/api/experimental/vcs/pull/{}/reply", call.param(&input.number));
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("kind", &input.kind);
+    if let Some(value) = &input.body {
+        call.field("body", value);
+    }
+    call
+}
+
+/// `POST /api/experimental/vcs/pull/:number/merge` (`pullMerge`)
+pub fn experimental_vcs_pull_merge(input: &ExperimentalVcsPullMergeInput) -> Call<()> {
+    let mut call = Call::new("POST", String::new(), Reply::Empty, 204, &[400, 401, 404]);
+    call.path = format!("/api/experimental/vcs/pull/{}/merge", call.param(&input.number));
+    call.object();
+    if let Some(value) = &input.location {
+        call.query("location", value);
+    }
+    call.field("way", &input.way);
+    call.field("head", &input.head);
+    call
+}
+
 /// `POST /api/debug/heap-dump` (`heapDump`)
 pub fn debug_heap_dump(input: &DebugHeapDumpInput) -> Call<DebugHeapDumpOutput> {
     let mut call = Call::new("POST", "/api/debug/heap-dump".to_owned(), Reply::Json, 200, &[400, 401, 500]);
@@ -4056,6 +4123,45 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
                 message: field(input, "message")?,
                 push: field(input, "push")?,
                 pull: field(input, "pull")?,
+            })
+            .cast())
+        })()),
+        "experimental.vcs.pulls" => Some((|| {
+            Ok(experimental_vcs_pulls(&ExperimentalVcsPullsInput { location: field(input, "location")? }).cast())
+        })()),
+        "experimental.vcs.pullSignIn" => Some((|| {
+            Ok(experimental_vcs_pull_sign_in(&ExperimentalVcsPullSignInInput { location: field(input, "location")? })
+                .cast())
+        })()),
+        "experimental.vcs.pull" => Some((|| {
+            Ok(experimental_vcs_pull(&ExperimentalVcsPullInput {
+                number: field(input, "number")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.vcs.pullLog" => Some((|| {
+            Ok(experimental_vcs_pull_log(&ExperimentalVcsPullLogInput {
+                job: field(input, "job")?,
+                location: field(input, "location")?,
+            })
+            .cast())
+        })()),
+        "experimental.vcs.pullReply" => Some((|| {
+            Ok(experimental_vcs_pull_reply(&ExperimentalVcsPullReplyInput {
+                number: field(input, "number")?,
+                location: field(input, "location")?,
+                kind: field(input, "kind")?,
+                body: field(input, "body")?,
+            })
+            .cast())
+        })()),
+        "experimental.vcs.pullMerge" => Some((|| {
+            Ok(experimental_vcs_pull_merge(&ExperimentalVcsPullMergeInput {
+                number: field(input, "number")?,
+                location: field(input, "location")?,
+                way: field(input, "way")?,
+                head: field(input, "head")?,
             })
             .cast())
         })()),

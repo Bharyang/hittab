@@ -1,5 +1,5 @@
 //! The chat header's one menu for what opens beside the chat: Changes, Files, Terminal, Browser and
-//! what other plugins offer, the chat's details, then Run and Commit. The panel in view is checked,
+//! what other plugins offer, the chat's details, then Run, Commit and pull requests. The panel in view is checked,
 //! and picking it again closes it.
 
 use hittab_i18n::t;
@@ -16,6 +16,7 @@ const ANCHOR: &str = "panel-menu";
 const DETAILS: &str = "details";
 const RUN: &str = "run";
 const PUBLISH: &str = "publish";
+const PULLS: &str = "pulls";
 const TERMINAL: &str = "terminal";
 const W: f32 = 240.0;
 
@@ -66,7 +67,8 @@ fn menu(s: &App) -> Menu {
         menu = menu
             .separator()
             .item(Item::new(RUN, t!("rune.panelMenu.run")).icon(&crate::run::PLAY))
-            .item(Item::new(PUBLISH, t!("rune.panelMenu.publish")).icon(&ic::BRANCH));
+            .item(Item::new(PUBLISH, t!("rune.panelMenu.publish")).icon(&ic::BRANCH))
+            .item(Item::new(PULLS, t!("rune.pulls.title")).icon(&crate::pulls::ICON));
     }
     menu
 }
@@ -79,6 +81,7 @@ fn open(s: &mut App, tx: &mut Tx) {
         }
         Some(RUN) => crate::run::open(s, tx),
         Some(PUBLISH) => crate::publish::open(s, tx),
+        Some(PULLS) => crate::pulls::open(s, tx),
         Some(entry) => pick(s, entry, tx),
         None => {}
     });

@@ -1,7 +1,7 @@
 // View usage (`composer/commands.tsx:90-130`, `usage/dialog.tsx`, `usage/machine.ts`): the
 // location's HitTab Go allowance and Console budgets, read from the server each time the
 // dialog opens. Limits read before show while the new read runs; a read that fails, or takes
-// longer than 15 s, offers Try again; a server not signed in to Console says so.
+// longer than 30 s, offers Try again; a server not signed in to Console says so.
 
 const plugin = require("@hittab/plugin");
 let _limits = null;

@@ -32,6 +32,8 @@ const DiffQuery = Schema.Struct({
   untracked: optional(Vcs.Untracked),
 })
 
+const PullNumber = Schema.NumberFromString.pipe(Schema.decodeTo(PositiveInt))
+
 export const VcsGroup = HttpApiGroup.make("server.vcs")
   .add(
     HttpApiEndpoint.post("vcs.init", "/api/vcs/init", {
@@ -152,6 +154,108 @@ export const VcsGroup = HttpApiGroup.make("server.vcs")
           summary: "Commit and push",
           description:
             "Commit every change in the working copy, and push it or prepare a pull request when asked. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.get("vcs.pulls", "/api/experimental/vcs/pull", {
+      query: LocationQuery,
+      success: Location.response(Vcs.PullList),
+      error: InvalidRequestError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.pulls",
+          summary: "Pull requests",
+          description:
+            "List the open pull requests of the project's GitHub repository, with the sign-in Git or gh has on the server's computer. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("vcs.pullSignIn", "/api/experimental/vcs/pull/sign-in", {
+      query: LocationQuery,
+      success: HttpApiSchema.NoContent,
+      error: InvalidRequestError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.pullSignIn",
+          summary: "Sign in to GitHub",
+          description:
+            "Open Git's own GitHub sign-in on the server's computer and wait for it. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.get("vcs.pull", "/api/experimental/vcs/pull/:number", {
+      params: { number: PullNumber },
+      query: LocationQuery,
+      success: Location.response(Vcs.PullDetail),
+      error: InvalidRequestError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.pull",
+          summary: "Pull request",
+          description:
+            "Return one pull request with its checks, comments, changed files and whether it can be merged. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.get("vcs.pullLog", "/api/experimental/vcs/pull/log/:job", {
+      params: { job: PullNumber },
+      query: LocationQuery,
+      success: Location.response(Vcs.PullLog),
+      error: InvalidRequestError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.pullLog",
+          summary: "Check log",
+          description:
+            "Return the end of the log of a GitHub Actions check. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("vcs.pullReply", "/api/experimental/vcs/pull/:number/reply", {
+      params: { number: PullNumber },
+      query: LocationQuery,
+      payload: Vcs.PullReply,
+      success: HttpApiSchema.NoContent,
+      error: InvalidRequestError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.pullReply",
+          summary: "Reply to a pull request",
+          description:
+            "Comment on a pull request, approve it or ask for changes, as the person signed in to GitHub. Experimental: may change without compatibility guarantees.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("vcs.pullMerge", "/api/experimental/vcs/pull/:number/merge", {
+      params: { number: PullNumber },
+      query: LocationQuery,
+      payload: Vcs.PullMerge,
+      success: HttpApiSchema.NoContent,
+      error: InvalidRequestError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "experimental.vcs.pullMerge",
+          summary: "Merge a pull request",
+          description:
+            "Merge a pull request, unless its branch moved since the commit in head. Experimental: may change without compatibility guarantees.",
         }),
       ),
   )

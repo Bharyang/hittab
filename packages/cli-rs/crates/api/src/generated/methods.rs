@@ -275,6 +275,12 @@ impl Client {
     endpoint!(" `GET /api/vcs/diff` (`diff`)", vcs_diff, vcs_diff_call, json, VcsDiffOutput, input: VcsDiffInput);
     endpoint!(" `GET /api/experimental/vcs/publish` (`publishState`)", experimental_vcs_publish_state, experimental_vcs_publish_state_call, json, ExperimentalVcsPublishStateOutput, input: ExperimentalVcsPublishStateInput);
     endpoint!(" `POST /api/experimental/vcs/publish` (`publish`)", experimental_vcs_publish, experimental_vcs_publish_call, json, ExperimentalVcsPublishOutput, input: ExperimentalVcsPublishInput);
+    endpoint!(" `GET /api/experimental/vcs/pull` (`pulls`)", experimental_vcs_pulls, experimental_vcs_pulls_call, json, ExperimentalVcsPullsOutput, input: ExperimentalVcsPullsInput);
+    endpoint!(" `POST /api/experimental/vcs/pull/sign-in` (`pullSignIn`)", experimental_vcs_pull_sign_in, experimental_vcs_pull_sign_in_call, empty, (), input: ExperimentalVcsPullSignInInput);
+    endpoint!(" `GET /api/experimental/vcs/pull/:number` (`pull`)", experimental_vcs_pull, experimental_vcs_pull_call, json, ExperimentalVcsPullOutput, input: ExperimentalVcsPullInput);
+    endpoint!(" `GET /api/experimental/vcs/pull/log/:job` (`pullLog`)", experimental_vcs_pull_log, experimental_vcs_pull_log_call, json, ExperimentalVcsPullLogOutput, input: ExperimentalVcsPullLogInput);
+    endpoint!(" `POST /api/experimental/vcs/pull/:number/reply` (`pullReply`)", experimental_vcs_pull_reply, experimental_vcs_pull_reply_call, empty, (), input: ExperimentalVcsPullReplyInput);
+    endpoint!(" `POST /api/experimental/vcs/pull/:number/merge` (`pullMerge`)", experimental_vcs_pull_merge, experimental_vcs_pull_merge_call, empty, (), input: ExperimentalVcsPullMergeInput);
     endpoint!(" `POST /api/debug/heap-dump` (`heapDump`)", debug_heap_dump, debug_heap_dump_call, json, DebugHeapDumpOutput, input: DebugHeapDumpInput);
     endpoint!(
         " `GET /api/debug/location` (`location.list`)",

@@ -1,11 +1,22 @@
 // Usage dialog state machine (`usage/machine.ts`): `loading`, `refreshing` (shows cached limits
 // while the fresh read runs), `ready`, `signed-out`, and `failed`. Every in-flight read and its
-// 15 s timeout carry an attempt number so stale answers are dropped.
+// timeout carry an attempt number so stale answers are dropped.
 
 const machine = {};
 
-// `USAGE_LOAD_TIMEOUT_MS`: seconds before a pending limits read times out.
+// Seconds one request may take.
 machine.TIMEOUT_S = 15;
+// Seconds before a pending limits read gives up. A read refused while the server is still
+// starting is sent again until then, so opening the dialog right after launch works.
+machine.LOAD_S = 30;
+machine.RETRY_S = 1;
+
+// Whether a refused read is worth sending again: no connection yet, or the server isn't ready.
+machine.retries = (res) => !res.ok && (res.status === 0 || res.status >= 500);
+
+// Whether `attempt` is still the read this dialog waits for.
+machine.waits = (open, attempt) =>
+    open != null && (open.load.status === "loading" || open.load.status === "refreshing") && open.load.attempt === attempt;
 
 function beginLoad(open, cached) {
     const attempt = open.issued + 1;
