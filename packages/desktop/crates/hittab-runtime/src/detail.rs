@@ -92,7 +92,7 @@ use Placement::{Grouped as G, Hidden as H, Separate as S};
 /// The presets, quietest last (`timelinePresets`): Everything, Detailed, Compact, Quiet, Messages only.
 pub const PRESETS: [(&str, hittab_i18n::Key, Detail); 5] = [
     ("everything", hittab_i18n::key!("settings.timeline.preset.everything"), Detail([a(S, true), a(S, true), a(S, true), a(S, false), a(S, false), a(S, false), a(S, false)])),
-    ("detailed", hittab_i18n::key!("settings.timeline.preset.detailed"), Detail([a(S, true), a(S, true), a(G, false), a(S, false), a(G, false), a(G, false), a(S, false)])),
+    ("detailed", hittab_i18n::key!("settings.timeline.preset.detailed"), Detail([a(S, false), a(S, false), a(G, false), a(S, false), a(G, false), a(G, false), a(S, false)])),
     ("compact", hittab_i18n::key!("settings.timeline.preset.compact"), Detail([a(G, false), a(G, false), a(G, false), a(S, false), a(G, false), a(G, false), a(S, false)])),
     ("quiet", hittab_i18n::key!("settings.timeline.preset.quiet"), Detail([a(H, false), a(G, false), a(H, false), a(S, false), a(H, false), a(H, false), a(S, false)])),
     ("text-only", hittab_i18n::key!("settings.timeline.preset.text-only"), Detail([a(H, false), a(H, false), a(H, false), a(H, false), a(H, false), a(H, false), a(S, false)])),
@@ -102,7 +102,7 @@ pub const PRESETS: [(&str, hittab_i18n::Key, Detail); 5] = [
 pub fn preset_description(id: &str) -> &'static str {
     match id {
         "everything" => hittab_i18n::t!("settings.timeline.description.everything"),
-        "detailed" => hittab_i18n::t!("settings.timeline.description.detailed"),
+        "detailed" => hittab_i18n::t!("settings.timeline.description.steps"),
         "compact" => hittab_i18n::t!("settings.timeline.description.compact"),
         "quiet" => hittab_i18n::t!("settings.timeline.description.quiet"),
         "text-only" => hittab_i18n::t!("settings.timeline.description.text-only"),
@@ -111,7 +111,8 @@ pub fn preset_description(id: &str) -> &'static str {
 }
 
 impl Default for Detail {
-    /// Detailed: every command and edit shows as it happens, so people can follow the work.
+    /// Detailed: every command and edit shows as it happens, so people can follow the work. They stay closed
+    /// until pressed, so code doesn't bury what the AI says.
     fn default() -> Self {
         PRESETS[1].2
     }

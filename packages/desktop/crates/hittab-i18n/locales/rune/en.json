@@ -1,4 +1,5 @@
 {
+  "settings.timeline.description.steps": "Show every command and edit on its own line. Click one to open it.",
   "command.quickOpen": "Open project or chat",
   "command.tab.closeSession": "Close chat tab",
   "palette.group.projects": "Projects",
