@@ -153,7 +153,7 @@ const layer = Layer.effect(
         failures = 0
         const { status, person, updates, wait } = polled.success
         if (now.status === "waiting" && status === "linked")
-          yield* set({ status: "linked", link: { device, person, after: 0, followed: [] } })
+          yield* set({ status: "linked", link: { device, person, after: 0 } })
         if (now.status === "linked" && now.problem) yield* set({ status: "linked", link: now.link })
         for (const update of updates) {
           // Saved first: after a crash, a message is lost rather than done twice.

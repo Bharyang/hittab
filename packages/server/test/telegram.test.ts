@@ -76,6 +76,9 @@ function outside() {
         return Response.json({ error: { message: "Your credit is used up" } }, { status: 401 })
       if (body.tools?.length && body.model === "chat" && said.includes("a busy AI"))
         return Response.json({ error: { message: "Too many requests" } }, { status: 429, headers: { "retry-after": "300" } })
+      if (body.tools?.length && text.includes("<background-result")) return new Response(`${say({ role: "assistant", content: "That search ended." })}${say({}, "stop")}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
+      if (body.tools?.length && last.role === "user" && text.includes("search in the background"))
+        return new Response(`${call("shell", { command: "sleep 3", description: "Search", background: true })}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
       if (body.tools?.length && text.includes("wait here")) await new Promise<void>((resolve) => (release = resolve))
       const answer =
         !body.tools?.length || last.role === "tool"
@@ -429,6 +432,53 @@ it.live(
       const photos = phone.sent.filter((x) => x.method === "photo")
       expect(photos.map(phone.text).filter((x) => x.includes("secret"))).toEqual([])
       expect(photos).toHaveLength(2)
+    }),
+  40_000,
+)
+
+it.live(
+  "hears only from the chat it is in",
+  () =>
+    Effect.gen(function* () {
+      const { phone, call } = yield* connected()
+      const first = phone.write("wait here in the first chat")
+      const live = yield* phone.shows("🧠", first)
+      yield* Effect.promise(async () => {
+        for (let i = 0; i < 1_000 && !phone.asked.some((x) => x.includes("wait here")); i++) await Bun.sleep(10)
+      })
+      const from = phone.write("/new Fix the second thing")
+      yield* phone.find((x) => x.method === "deleteMessage" && x.body.message_id === (live.body.message_id ?? live.id), first)
+      yield* phone.shows("Did it: Fix the second thing", from)
+      phone.release()
+      yield* Effect.promise(async () => {
+        for (let i = 0; i < 1_000; i++) {
+          if (Object.keys((await Effect.runPromise(call("GET", "/api/session/active"))).body.data).length === 0) break
+          await Bun.sleep(10)
+        }
+        await Bun.sleep(500)
+      })
+      expect(phone.sent.slice(from).some((x) => phone.text(x).includes("wait here"))).toBe(false)
+      // Opening it shows what they missed.
+      const list = phone.write("/chats")
+      const chats = yield* phone.shows("Your latest chats", list)
+      const other = phone.buttons(chats).filter((x) => !x.text.startsWith("✅")).slice(0, 1)
+      phone.tap({ ...chats, body: { reply_markup: { inline_keyboard: [other] } } }, "·")
+      yield* phone.shows("only this chat writes to you", list)
+      yield* phone.shows("Did it: wait here in the first chat", list)
+    }),
+  40_000,
+)
+
+it.live(
+  "says why it writes when a command in the background ends",
+  () =>
+    Effect.gen(function* () {
+      const { phone } = yield* connected()
+      const from = phone.write("search in the background")
+      yield* phone.shows("Tool said", from)
+      yield* phone.shows("🔔 A command that was still running", from)
+      yield* phone.shows("That search ended.", from)
+      expect(phone.sent.slice(from).filter((x) => phone.text(x).startsWith("🔔"))).toHaveLength(1)
     }),
   40_000,
 )

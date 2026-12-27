@@ -32,7 +32,7 @@ export const Link = Schema.Struct({
   person: Schema.String,
   /** The last message that was fetched. */
   after: Schema.Number,
-  /** The chat that new messages go to. Without one, the next message starts a chat. */
+  /** The chat that new messages go to. Without one, the next message starts a chat. Others write only when they need an answer. */
   session: Session.ID.pipe(Schema.optionalKey),
   /** Where the next chat starts, when the person chose. */
   directory: AbsolutePath.pipe(Schema.optionalKey),
@@ -40,8 +40,6 @@ export const Link = Schema.Struct({
   model: Model.Ref.pipe(Schema.optionalKey),
   /** Pictures of the work are sent unless they turned them off. */
   pictures: Schema.Boolean.pipe(Schema.optionalKey),
-  /** Chats used from Telegram, newest first. Their answers are sent in full. */
-  followed: Schema.Array(Session.ID),
 })
 export type Link = typeof Link.Type
 
@@ -78,18 +76,17 @@ type Asked = {
   readonly sessionID: Session.ID
   readonly answer: Record<string, Form.Value>
   readonly picked: Set<number>
+  /** The name of the chat, when it isn't the one they are in. */
+  readonly other?: string
   index: number
   message?: number
 }
 
-/** A chat someone isn't following from Telegram is worth a message after this long. */
-const LONG = 2 * 60_000
 /** A shorter wait for the AI than this isn't worth a message, unless it keeps happening. */
 const STUCK = 30_000
 const STUCK_TRIES = 4
 /** Someone at the computer answers there first. */
 const HEAD_START = "10 seconds"
-const FOLLOWED = 20
 const REMEMBERED = 500
 const LISTED = 8
 const MODELS = 12
@@ -242,12 +239,16 @@ export const make = (deps: Deps) => {
     return session && !session.time.archived ? session : undefined
   })
 
-  const follow = (sessionID: Session.ID) =>
-    deps.save((link) => ({
-      ...link,
-      session: sessionID,
-      followed: [sessionID, ...link.followed.filter((x) => x !== sessionID)].slice(0, FOLLOWED),
-    }))
+  /** Only the chat they are in tells what it does, so the messages of the one before it go. */
+  const leave = Effect.fnUntraced(function* (to?: Session.ID) {
+    for (const sessionID of [...showing.keys()]) if (sessionID !== to) showing.delete(sessionID)
+    yield* Effect.forEach([...working.keys()].filter((x) => x !== to), settleWorking, { discard: true })
+  })
+
+  const follow = Effect.fnUntraced(function* (sessionID: Session.ID) {
+    yield* deps.save((link) => ({ ...link, session: sessionID }))
+    yield* leave(sessionID)
+  })
 
   /** Where a new chat starts: the folder they chose, or the one last used. */
   const place = Effect.fnUntraced(function* () {
@@ -325,7 +326,7 @@ export const make = (deps: Deps) => {
     // Whoever started it from Telegram gets the message right away.
     yield* Effect.sleep("2 seconds")
     const link = yield* deps.link
-    if (!link?.followed.includes(sessionID) || !started.has(sessionID) || working.has(sessionID)) return
+    if (link?.session !== sessionID || !started.has(sessionID) || working.has(sessionID)) return
     const session = yield* get(sessionID)
     if (!session || session.parentID) return
     yield* showWorking(session)
@@ -363,7 +364,7 @@ export const make = (deps: Deps) => {
     if (!data || data.length > (PICTURE_MOST * 4) / 3 || !PICTURE_TYPES.has(mime)) return
     const link = yield* deps.link
     const session = yield* topLevel(sessionID)
-    if (!session || !link?.followed.includes(session.id) || link.pictures === false) return
+    if (!session || link?.session !== session.id || link.pictures === false) return
     const state = showing.get(session.id) ?? { at: 0 }
     if (state.last === data) return
     state.last = data
@@ -643,13 +644,15 @@ export const make = (deps: Deps) => {
     const running = yield* isRunning(sessionID)
     const answer = yield* lastAnswer(sessionID)
     yield* say(
-      `💬 ${name(session)} (${folder(session.location.directory)})\n\n${answer ? `${TelegramFormat.cut(answer, 1_500)}\n\n` : ""}${running ? "It's working right now. " : ""}Your messages go here now.`,
-      { session: sessionID, ...(running && { buttons: [[{ text: "⏸ Pause", data: `s|${sessionID}` }]] }) },
+      `💬 ${name(session)} (${folder(session.location.directory)})\n\n${answer ? `${TelegramFormat.cut(answer, 1_500)}\n\n` : ""}${running ? "It's working right now. " : ""}Your messages go here now, and only this chat writes to you.`,
+      { session: sessionID },
     )
+    if (running) yield* showWorking(session)
   })
 
   const newChat = Effect.fnUntraced(function* (message: TelegramRelay.Update & { type: "message" }, text: string) {
     yield* deps.save(({ session: _, ...link }) => link)
+    yield* leave()
     if (text) return yield* prompt({ ...message, text, replyTo: undefined })
     const places = (yield* recent(50)).map((x) => x.location.directory)
     const projects = (yield* deps.projects.list()).flatMap((x) => (x.id === "global" ? [] : [x.canonical]))
@@ -771,7 +774,7 @@ export const make = (deps: Deps) => {
     yield* doing(session.id, () => `⏳ The AI isn't answering. ${again}`)
     const link = yield* deps.link
     if (stuck.has(sessionID) || (wait < STUCK && attempt < STUCK_TRIES)) return
-    if (!link?.followed.includes(session.id) && wait < LONG) return
+    if (link?.session !== session.id) return
     stuck.add(sessionID)
     const stopped = yield* get(sessionID)
     const model = stopped && (yield* modelOf(stopped))
@@ -827,7 +830,9 @@ export const make = (deps: Deps) => {
     const reply = message.replyTo === undefined ? undefined : origin.get(message.replyTo)
     const session = (reply && (yield* get(reply))) ?? (yield* current()) ?? (yield* begin())
     if (!session) return
+    const before = (yield* deps.link)?.session
     yield* follow(session.id)
+    if (before && before !== session.id) yield* say(`💬 You're in ${name(session)} now.`, { session: session.id })
     const busy = yield* isRunning(session.id)
     yield* sessions.prompt({
       sessionID: session.id,
@@ -857,9 +862,11 @@ export const make = (deps: Deps) => {
 
   const formText = (item: Asked) => {
     const now = field(item)
-    if (!now || now.type === "external") return `❓ ${item.form.title}\n\nAnswer this in HitTab on your computer.`
+    const other = item.other && `💬 From another chat: ${item.other}`
+    if (!now || now.type === "external") return `${other ? `${other}\n\n` : ""}❓ ${item.form.title}\n\nAnswer this in HitTab on your computer.`
     const about = optionsOf(now).flatMap((x) => ("description" in x && x.description ? [`${x.label}: ${x.description}`] : []))
     return [
+      other,
       `❓ ${now.description || now.title || item.form.title}`,
       about.join("\n"),
       isOpen(now) && (optionsOf(now).length > 0 ? "Tap an answer, or write your own." : "Write your answer."),
@@ -1103,6 +1110,7 @@ export const make = (deps: Deps) => {
     const more = resources.length - shown.length
     const isCut = more > 0 || request.resources.some((x, index) => x !== resources[index])
     const text = [
+      link.session !== session.id && `💬 From another chat: ${name(session)}`,
       `🔐 HitTab wants to ${TelegramFormat.action(request.action)}:`,
       shown.join("\n"),
       request.message,
@@ -1114,7 +1122,7 @@ export const make = (deps: Deps) => {
       .join("\n\n")
     const item: Asking = { sessionID: request.sessionID, text }
     asking.set(request.id, item)
-    if (!link.followed.includes(session.id)) yield* Effect.sleep(HEAD_START)
+    if (link.session !== session.id) yield* Effect.sleep(HEAD_START)
     if (!asking.has(request.id)) return
     const message = yield* say(text, {
       session: session.id,
@@ -1136,9 +1144,9 @@ export const make = (deps: Deps) => {
     const session = link && sessionID && (yield* topLevel(sessionID))
     if (!session) return
     const key = String(++forms)
-    const item: Asked = { form, sessionID, answer: {}, picked: new Set(), index: 0 }
+    const item: Asked = { form, sessionID, answer: {}, picked: new Set(), index: 0, ...(link.session !== session.id && { other: name(session) }) }
     asked.set(key, item)
-    if (!link.followed.includes(session.id)) yield* Effect.sleep(HEAD_START)
+    if (link.session !== session.id) yield* Effect.sleep(HEAD_START)
     if (asked.has(key)) yield* showForm(key, item)
   })
 
@@ -1156,6 +1164,18 @@ export const make = (deps: Deps) => {
     }
   })
 
+  /** Nobody wrote anything: a command left in the background ended, and the AI answers to that. */
+  const isLate = Effect.fnUntraced(function* (sessionID: Session.ID) {
+    const latest = yield* sessions
+      .messages({ sessionID, order: "desc", limit: 50 })
+      .pipe(Effect.orElseSucceed(() => []))
+    const from = latest.findIndex((x) => x.type !== "idle")
+    const before = latest.findIndex((x, index) => index > from && x.type === "idle")
+    if (from < 0 || before < 0) return false
+    const causes = latest.slice(from, before).filter((x) => x.type === "user" || x.type === "synthetic")
+    return causes.length > 0 && causes.every((x) => x.type === "synthetic" && x.metadata?.source === "shell")
+  })
+
   const finished = Effect.fnUntraced(function* (
     sessionID: Session.ID,
     error: string | undefined,
@@ -1171,8 +1191,7 @@ export const make = (deps: Deps) => {
     yield* settlePicture(sessionID)
     yield* settleWorking(sessionID)
     const now = Date.now()
-    const isFollowed = link.followed.includes(sessionID)
-    if (!isFollowed && now - (since ?? now) < LONG) return
+    if (link.session !== sessionID) return
     const goal = yield* goalOf(session)
     const changed = goal && goal.updatedAt >= (since ?? now) ? goal : undefined
     const footer = [
@@ -1189,19 +1208,11 @@ export const make = (deps: Deps) => {
             ],
           ]
         : []),
-      ...(isFollowed && sessionID === link.session ? [] : [[{ text: "💬 Open this chat", data: `c|${sessionID}` }]]),
     ]
     const extra = { session: sessionID, ...(buttons.length > 0 && { buttons }) }
     const text = ran ? yield* lastAnswer(sessionID) : ""
-    if (!isFollowed)
-      return yield* say(
-        [`${error ? "" : "✅ Finished: "}${name(session)}`, TelegramFormat.cut(text, 400), ...footer]
-          .filter(Boolean)
-          .join("\n\n"),
-        extra,
-      )
-    // Another chat than the one they are writing in needs its name.
-    if (sessionID !== link.session && text) yield* say(`💬 ${name(session)}`, { session: sessionID })
+    if (text && (yield* isLate(sessionID)))
+      yield* say("🔔 A command that was still running in the background has ended, so HitTab adds this:", { session: sessionID })
     if (text) yield* tell(text, footer.length > 0 ? { session: sessionID } : extra)
     if (text) yield* showNamed(session, text)
     yield* showChanges(sessionID)
