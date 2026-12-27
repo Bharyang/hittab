@@ -94,6 +94,27 @@ export const make = (http: HttpClient.HttpClient) => {
       }
       return yield* attempt
     }),
+    /** Shows a picture, in the place of an earlier one when `replace` names it. A website that can't yet takes none. */
+    photo: (
+      device: string,
+      picture: { readonly bytes: Uint8Array; readonly mime: string; readonly caption: string; readonly replace?: number },
+    ) =>
+      Effect.gen(function* () {
+        const response = yield* ConsoleAccess.request(http, {
+          method: "POST",
+          url: `${ConsoleAccess.defaultServer}/api/telegram/photo`,
+          headers: {
+            authorization: `Bearer ${device}`,
+            "x-picture-type": picture.mime,
+            // Headers carry no emoji.
+            "x-picture-caption": Buffer.from(picture.caption).toString("base64"),
+            ...(picture.replace !== undefined && { "x-picture-replace": String(picture.replace) }),
+          },
+          body: picture.bytes,
+        })
+        if (response.status !== 200) return undefined
+        return yield* HttpClientResponse.schemaBodyJson(Sent)(response)
+      }).pipe(Effect.scoped, Effect.timeout(60_000), Effect.option, Effect.map(Option.getOrUndefined)),
     file: (device: string, id: string) =>
       Effect.gen(function* () {
         const response = yield* ConsoleAccess.request(http, {

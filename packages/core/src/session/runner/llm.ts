@@ -478,19 +478,15 @@ const layer = Layer.effect(
                 decision: outcome.decision,
                 error: outcome.error,
                 assistantMessageID,
-                // Another model may not need the plan, so choosing one tries it right away.
-                ...(outcome.error.type === "provider.go-limit"
-                  ? {
-                      wake: Effect.raceFirst(
-                        usage.renewed,
-                        bus.subscribe(SessionEvent.ModelSelected).pipe(
-                          Stream.filter((event) => event.data.sessionID === sessionID),
-                          Stream.take(1),
-                          Stream.runDrain,
-                        ),
-                      ),
-                    }
-                  : {}),
+                // Another model may answer right away, so choosing one ends the wait.
+                wake: Effect.raceFirst(
+                  outcome.error.type === "provider.go-limit" ? usage.renewed : Effect.never,
+                  bus.subscribe(SessionEvent.ModelSelected).pipe(
+                    Stream.filter((event) => event.data.sessionID === sessionID),
+                    Stream.take(1),
+                    Stream.runDrain,
+                  ),
+                ),
               })
               .pipe(
                 Effect.onInterrupt(() =>

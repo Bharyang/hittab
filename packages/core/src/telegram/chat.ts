@@ -1,6 +1,8 @@
 export * as TelegramChat from "./chat.js"
 
+import fs from "node:fs/promises"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { DateTime, Effect, Option, Schedule, Schema, type Scope, Stream } from "effect"
 import type { FileDiff } from "@hittab/schema/file-diff"
 import { Form } from "@hittab/schema/form"
@@ -36,6 +38,8 @@ export const Link = Schema.Struct({
   directory: AbsolutePath.pipe(Schema.optionalKey),
   /** The model they chose here. */
   model: Model.Ref.pipe(Schema.optionalKey),
+  /** Pictures of the work are sent unless they turned them off. */
+  pictures: Schema.Boolean.pipe(Schema.optionalKey),
   /** Chats used from Telegram, newest first. Their answers are sent in full. */
   followed: Schema.Array(Session.ID),
 })
@@ -58,6 +62,17 @@ export interface Deps {
 
 type Button = { readonly text: string; readonly data: string } | { readonly text: string; readonly url: string }
 type Asking = { readonly sessionID: Session.ID; readonly text: string; message?: number }
+/** The models a list of buttons stood for, and the chat it was opened for. */
+type Choice = {
+  readonly models: readonly { readonly ref: Model.Ref; readonly name: string }[]
+  readonly text: string
+  readonly sessionID?: Session.ID
+  /** The chat stopped with a problem, so another model carries on right away. */
+  readonly carriesOn: boolean
+}
+type Picture = { readonly bytes: Uint8Array; readonly mime: string }
+/** The one picture a turn keeps up to date. Every screenshot on its own would bury the chat. */
+type Showing = { next?: Picture; last?: string; message?: number; at: number }
 type Asked = {
   readonly form: Form.Info
   readonly sessionID: Session.ID
@@ -69,12 +84,25 @@ type Asked = {
 
 /** A chat someone isn't following from Telegram is worth a message after this long. */
 const LONG = 2 * 60_000
+/** A shorter wait for the AI than this isn't worth a message, unless it keeps happening. */
+const STUCK = 30_000
+const STUCK_TRIES = 4
 /** Someone at the computer answers there first. */
 const HEAD_START = "10 seconds"
 const FOLLOWED = 20
 const REMEMBERED = 500
 const LISTED = 8
 const MODELS = 12
+/** A picture changes at most this often. */
+const PICTURE_EVERY = 8_000
+const PICTURE_MOST = 10_000_000
+const PICTURES: Readonly<Record<string, string>> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+}
+const PICTURE_TYPES = new Set(Object.values(PICTURES))
 const FALLBACK = "Something went wrong with that. Try again, or look at HitTab on your computer."
 const decodeEdited = Schema.decodeUnknownOption(Schema.Struct({ problem: Schema.String.pipe(Schema.optionalKey) }))
 const decodeGoal = Schema.decodeUnknownOption(Schema.NullOr(Goal.State))
@@ -95,13 +123,16 @@ export const make = (deps: Deps) => {
   const working = new Map<Session.ID, TelegramLive.State>()
   /** What a list of changed files stood for. */
   const changes = new Map<string, readonly FileDiff.Info[]>()
+  const choices = new Map<string, Choice>()
+  /** Chats whose AI isn't answering, which they were told once. */
+  const stuck = new Set<Session.ID>()
+  const showing = new Map<Session.ID, Showing>()
   const started = new Map<Session.ID, number>()
   const stepped = new Set<Session.ID>()
   /** Refusing an action ends the turn, which would leave a message sent at that moment unread. */
   const refused = new Set<Session.ID>()
-  // What the last list of buttons stood for. Button data is too short to hold a folder or a model.
+  // What the last list of buttons stood for. Button data is too short to hold a folder.
   let folders: AbsolutePath[] = []
-  let models: { ref: Model.Ref; name: string }[] = []
   let wantsGoal = false
   /** The chat whose goal the next message rewords. */
   let editsGoal: Session.ID | undefined
@@ -180,6 +211,13 @@ export const make = (deps: Deps) => {
       link_preview_options: { is_disabled: true },
       ...keyboard(buttons ?? []),
     })
+
+  const controls = (sessionID: Session.ID): Button[][] => [
+    [
+      { text: "⏸ Pause", data: `s|${sessionID}` },
+      { text: "🤖 Switch AI", data: `w|${sessionID}` },
+    ],
+  ]
 
   const name = (session: Pick<Session.Info, "title">) => TelegramFormat.line(session.title || "New chat")
   const folder = (directory: string) => path.basename(directory) || directory
@@ -262,7 +300,7 @@ export const make = (deps: Deps) => {
       session: session.id,
       replyTo,
       live: true,
-      buttons: [[{ text: "⏸ Pause", data: `s|${session.id}` }]],
+      buttons: controls(session.id),
     })
     if (message === undefined) return
     const now = Date.now()
@@ -299,13 +337,80 @@ export const make = (deps: Deps) => {
     const message = yield* say(text, {
       session: sessionID,
       live: true,
-      buttons: [[{ text: "⏸ Pause", data: `s|${sessionID}` }]],
+      buttons: controls(sessionID),
     })
     if (message === undefined) return
     // The work can end while the message is on its way.
     const old = working.get(sessionID) === state ? state.message : message
     if (old !== message) state.message = message
     yield* post("deleteMessage", { message_id: old })
+  })
+
+  const sendPicture = Effect.fnUntraced(function* (session: Session.Info, picture: Picture, caption: string, replace?: number) {
+    const link = yield* deps.link
+    if (!link || link.pictures === false) return undefined
+    const sent = yield* relay.photo(link.device, { ...picture, caption, replace })
+    if (!sent?.ok) return undefined
+    const message = sent.message ?? replace
+    newest = Math.max(newest, message ?? 0)
+    remember(message, session.id)
+    return message
+  })
+
+  /** Keeps what the AI just looked at: its browser, the screen or a picture file. */
+  const looked = Effect.fnUntraced(function* (sessionID: Session.ID, uri: string, mime: string) {
+    const data = uri.match(/^data:[^,]*;base64,(.+)$/s)?.[1]
+    if (!data || data.length > (PICTURE_MOST * 4) / 3 || !PICTURE_TYPES.has(mime)) return
+    const link = yield* deps.link
+    const session = yield* topLevel(sessionID)
+    if (!session || !link?.followed.includes(session.id) || link.pictures === false) return
+    const state = showing.get(session.id) ?? { at: 0 }
+    if (state.last === data) return
+    state.last = data
+    state.next = { bytes: Buffer.from(data, "base64"), mime }
+    showing.set(session.id, state)
+  })
+
+  const showPicture = Effect.fnUntraced(function* (sessionID: Session.ID, state: Showing) {
+    const picture = state.next
+    const session = picture && (yield* get(sessionID))
+    if (!session) return
+    state.next = undefined
+    state.at = Date.now()
+    state.message = (yield* sendPicture(session, picture, `📷 ${name(session)}`, state.message)) ?? state.message
+  })
+
+  const showPictures = Effect.suspend(() =>
+    Effect.forEach(
+      [...showing].filter(([, state]) => state.next && Date.now() - state.at >= PICTURE_EVERY).slice(0, 3),
+      ([sessionID, state]) => showPicture(sessionID, state),
+      { discard: true },
+    ),
+  ).pipe(Effect.ignoreCause({ log: "Warn", message: "Failed to send a picture to Telegram" }))
+
+  /** The last picture stays as the turn ends. The next turn starts a new one. */
+  const settlePicture = Effect.fnUntraced(function* (sessionID: Session.ID) {
+    const state = showing.get(sessionID)
+    showing.delete(sessionID)
+    if (state) yield* showPicture(sessionID, state)
+  })
+
+  /** Pictures in an answer that are files of the project. Any other path could make this computer reach out somewhere. */
+  const showNamed = Effect.fnUntraced(function* (session: Session.Info, markdown: string) {
+    const root = session.location.directory
+    const isInside = (file: string, of: string) => file.startsWith(of.endsWith(path.sep) ? of : of + path.sep)
+    for (const named of [...new Set(TelegramFormat.pictures(markdown))].slice(0, 4)) {
+      const mime = PICTURES[path.extname(named).toLowerCase()]
+      if (!mime || /^(https?|data):/i.test(named)) continue
+      const bytes = yield* Effect.tryPromise(async () => {
+        const file = path.resolve(root, named.startsWith("file:") ? fileURLToPath(named) : decodeURI(named))
+        if (!isInside(file, root)) return undefined
+        const real = await fs.realpath(file)
+        if (!isInside(real, await fs.realpath(root)) || (await fs.stat(real)).size > PICTURE_MOST) return undefined
+        return await fs.readFile(real)
+      }).pipe(Effect.orElseSucceed(() => undefined))
+      if (bytes) yield* sendPicture(session, { bytes, mime }, `🖼 ${path.basename(named)}`)
+    }
   })
 
   /** A question must stay the last thing they see until it has an answer. */
@@ -322,7 +427,7 @@ export const make = (deps: Deps) => {
         if (text === state.shown && !isBuried) return Effect.void
         state.shown = text
         if (isBuried) return move(sessionID, state, text)
-        return edit(state.message, text, [[{ text: "⏸ Pause", data: `s|${sessionID}` }]])
+        return edit(state.message, text, controls(sessionID))
       },
       { discard: true },
     ),
@@ -435,7 +540,12 @@ export const make = (deps: Deps) => {
     if (!was && goal?.status !== "active") return yield* say(`${name(session)} isn't working on anything.`)
     yield* say(`⏸ Paused: ${name(session)}`, {
       session: sessionID,
-      buttons: [[{ text: "▶️ Resume", data: `r|${sessionID}` }]],
+      buttons: [
+        [
+          { text: "▶️ Resume", data: `r|${sessionID}` },
+          { text: "🤖 Switch AI", data: `w|${sessionID}` },
+        ],
+      ],
     })
   })
 
@@ -471,7 +581,7 @@ export const make = (deps: Deps) => {
   const status = Effect.fnUntraced(function* () {
     const session = yield* current()
     const running = yield* active()
-    const waiting = asking.size + asked.size
+    const unanswered = asking.size + asked.size
     const model = session?.model ?? (yield* deps.link)?.model
     const now = Date.now()
     const minutes = (id: Session.ID) => {
@@ -483,7 +593,7 @@ export const make = (deps: Deps) => {
         running.length === 0
           ? "Nothing is running."
           : `Running now:\n${running.map((x) => `• ${name(x)} (${folder(x.location.directory)}${minutes(x.id)})`).join("\n")}`,
-        waiting > 0 && `Waiting for your answer: ${waiting}. Look for the question above.`,
+        unanswered > 0 && `Waiting for your answer: ${unanswered}. Look for the question above.`,
         session
           ? `You're writing to: ${name(session)} (${folder(session.location.directory)})`
           : "Your next message starts a new chat.",
@@ -493,7 +603,10 @@ export const make = (deps: Deps) => {
         .join("\n\n"),
       {
         session: session?.id,
-        buttons: running.slice(0, LISTED).map((x) => [{ text: `⏸ Pause ${name(x)}`, data: `s|${x.id}` }]),
+        buttons: [
+          ...running.slice(0, LISTED).map((x) => [{ text: `⏸ Pause ${name(x)}`, data: `s|${x.id}` }]),
+          [{ text: "🤖 Switch AI", data: session ? `w|${session.id}` : "w" }],
+        ],
       },
     )
   })
@@ -556,13 +669,38 @@ export const make = (deps: Deps) => {
     )
   })
 
-  const chooseModel = Effect.fnUntraced(function* (search: string) {
-    const directory = (yield* current())?.location.directory ?? (yield* place())
-    if (!directory) return yield* say("Open a project in HitTab on your computer first.")
-    const available = yield* Model.Service.use((x) => x.available()).pipe(
+  const modelsIn = (directory: string) =>
+    Model.Service.use((x) => x.available()).pipe(
       Effect.provide(deps.locations.get(at(directory))),
       Effect.orElseSucceed((): readonly Model.Info[] => []),
     )
+
+  /** A chat nobody chose a model for uses its project's. */
+  const modelOf = Effect.fnUntraced(function* (session: Session.Info) {
+    if (session.model) return session.model
+    const model = yield* Model.Service.use((x) => x.default()).pipe(
+      Effect.provide(deps.locations.get(session.location)),
+      Effect.orElseSucceed(() => undefined),
+    )
+    return model && Model.Ref.make({ id: model.id, providerID: model.providerID })
+  })
+
+  const choiceButtons = (key: string, choice: Choice, from: number): Button[][] => [
+    ...choice.models
+      .slice(from, from + MODELS)
+      .map((x, index) => [{ text: x.name, data: `m|${key}|${from + index}` }]),
+    ...(choice.models.length > MODELS
+      ? [[{ text: "More models", data: `l|${key}|${from + MODELS < choice.models.length ? from + MODELS : 0}` }]]
+      : []),
+  ]
+
+  /** Lists the models for a chat, or for the one they are writing in. */
+  const chooseModel = Effect.fnUntraced(function* (search: string, sessionID?: Session.ID, carriesOn = false) {
+    const session = sessionID ? yield* get(sessionID) : yield* current()
+    if (sessionID && !session) return yield* say("That chat was deleted.")
+    const directory = session?.location.directory ?? (yield* place())
+    if (!directory) return yield* say("Open a project in HitTab on your computer first.")
+    const available = yield* modelsIn(directory)
     const ref = (x: { providerID: string; id: string }) => `${x.providerID}/${x.id}`
     const used = [...new Set((yield* recent(50)).flatMap((x) => (x.model ? [ref(x.model)] : [])))]
     const words = search.toLowerCase().split(/\s+/).filter(Boolean)
@@ -570,15 +708,95 @@ export const make = (deps: Deps) => {
       .filter((x) => words.every((word) => `${x.name} ${ref(x)}`.toLowerCase().includes(word)))
       // The ones they use come first.
       .toSorted((a, b) => (used.indexOf(ref(a)) >>> 0) - (used.indexOf(ref(b)) >>> 0))
-      .slice(0, MODELS)
     if (found.length === 0)
       return yield* say(
         search ? `No model matches "${TelegramFormat.line(search)}".` : "Connect an AI in HitTab on your computer first.",
       )
-    models = found.map((x) => ({ ref: Model.Ref.make({ id: x.id, providerID: x.providerID }), name: x.name }))
+    const now = session ? yield* modelOf(session) : (yield* deps.link)?.model
+    const choice: Choice = {
+      models: found.map((x) => ({
+        ref: Model.Ref.make({ id: x.id, providerID: x.providerID }),
+        // The same model can come from more than one provider.
+        name: `${now && ref(now) === ref(x) ? "✅ " : ""}${x.name}${found.some((y) => y !== x && y.name === x.name) ? ` · ${x.providerID}` : ""}`,
+      })),
+      text: [
+        session ? `Choose the AI for ${name(session)}.` : "Choose the AI for your next chat.",
+        carriesOn && "It carries on with the one you tap.",
+        found.length > MODELS && "To find one by name, write it like this: /model sonnet",
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+      sessionID: session?.id,
+      carriesOn,
+    }
+    const key = String(++lists)
+    choices.set(key, choice)
+    const oldest = choices.size > LISTED * 4 ? choices.keys().next().value : undefined
+    if (oldest !== undefined) choices.delete(oldest)
+    yield* say(choice.text, { session: session?.id, buttons: choiceButtons(key, choice, 0) })
+  })
+
+  const switchModel = Effect.fnUntraced(function* (choice: Choice, index: number, shown: number) {
+    const chosen = choice.models[index]
+    if (!chosen) return
+    const title = chosen.name.replace("✅ ", "")
+    const session = choice.sessionID && (yield* get(choice.sessionID))
+    if (choice.sessionID && !session) return yield* edit(shown, "That chat was deleted.")
+    // A helper's model is its own, not the one for new chats.
+    if (!session || !session.parentID) yield* deps.save((link) => ({ ...link, model: chosen.ref }))
+    if (!session) return yield* edit(shown, `🤖 ${title} answers in your next chat.`)
+    yield* sessions.switchModel({ sessionID: session.id, model: chosen.ref })
+    stuck.delete(session.id)
+    if (yield* isRunning(session.id))
+      return yield* edit(shown, `🤖 ${title} takes over at the next step of ${name(session)}.`)
+    const isPaused = session.outcome === "interrupted" || (yield* goalOf(session))?.status === "paused"
+    const canContinue = isPaused || session.outcome === "failed"
+    if (choice.carriesOn && canContinue && !session.parentID) {
+      yield* edit(shown, `🤖 ${title} carries on with ${name(session)}.`)
+      return yield* resume(session.id)
+    }
+    yield* edit(
+      shown,
+      `🤖 ${title} answers in ${name(session)} from now on.`,
+      canContinue ? [[{ text: "▶️ Resume", data: `r|${session.id}` }]] : undefined,
+    )
+  })
+
+  /** The AI doesn't answer and is asked again later, which can take hours when a limit is reached. */
+  const waiting = Effect.fnUntraced(function* (sessionID: Session.ID, attempt: number, at: number, error: string) {
+    const wait = at - Date.now()
+    const session = yield* topLevel(sessionID)
+    if (!session) return
+    const again = `It tries again in ${TelegramLive.time(Math.max(wait, 10_000))}`
+    yield* doing(session.id, () => `⏳ The AI isn't answering. ${again}`)
+    const link = yield* deps.link
+    if (stuck.has(sessionID) || (wait < STUCK && attempt < STUCK_TRIES)) return
+    if (!link?.followed.includes(session.id) && wait < LONG) return
+    stuck.add(sessionID)
+    const stopped = yield* get(sessionID)
+    const model = stopped && (yield* modelOf(stopped))
+    const title = model && (yield* modelsIn(session.location.directory)).find((x) => x.id === model.id && x.providerID === model.providerID)?.name
     yield* say(
-      `Choose the AI.${available.length > found.length && !search ? "\n\nTo find another one, send its name like this: /model sonnet" : ""}`,
-      { buttons: models.map((x, index) => [{ text: x.name, data: `m|${index}` }]) },
+      `⏳ ${title ?? "The AI"} isn't answering${sessionID === session.id ? "" : " a helper"} in ${name(session)}: ${TelegramFormat.line(error, 300)}\n\n${again} by itself. You can also switch to another AI now.`,
+      {
+        session: session.id,
+        buttons: [
+          [
+            { text: "🤖 Switch AI", data: `w|${sessionID}` },
+            { text: "⏸ Pause", data: `s|${session.id}` },
+          ],
+        ],
+      },
+    )
+  })
+
+  const pictures = Effect.fnUntraced(function* () {
+    const isOn = (yield* deps.link)?.pictures === false
+    yield* deps.save((link) => ({ ...link, pictures: isOn }))
+    yield* say(
+      isOn
+        ? "📷 Pictures are on. You see what HitTab looks at, such as its browser."
+        : "Pictures are off. Send /pictures to turn them on again.",
     )
   })
 
@@ -757,6 +975,8 @@ export const make = (deps: Deps) => {
         return yield* status()
       case "model":
         return yield* chooseModel(command.text)
+      case "pictures":
+        return yield* pictures()
       case "approvals":
         return yield* approvals()
     }
@@ -843,14 +1063,13 @@ export const make = (deps: Deps) => {
       yield* deps.save(({ session: _, ...link }) => ({ ...link, directory }))
       return yield* edit(update.message, `New chat in ${folder(directory)}. Write what you want done.`)
     }
-    if (kind === "m") {
-      const chosen = models[Number(one)]
-      if (!chosen) return yield* say("That list is too old. Send /model again.")
-      const session = yield* current()
-      if (session) yield* sessions.switchModel({ sessionID: session.id, model: chosen.ref })
-      yield* deps.save((link) => ({ ...link, model: chosen.ref }))
-      return yield* edit(update.message, `${chosen.name} answers from now on.`)
+    if (kind === "m" || kind === "l") {
+      const choice = choices.get(one)
+      if (!choice) return yield* say("That list is too old. Send /model again.")
+      if (kind === "m") return yield* switchModel(choice, Number(two), update.message)
+      return yield* edit(update.message, choice.text, choiceButtons(one, choice, Number(two)))
     }
+    if (kind === "w") return yield* chooseModel("", sessionID, two === "go")
     if (kind === "a") {
       const [mode, directory] = [MODES.find(([id]) => id === one), folders[0]]
       if (!mode || !directory) return yield* say("That list is too old. Send /approvals again.")
@@ -949,6 +1168,7 @@ export const make = (deps: Deps) => {
     // A helper's report starts another turn, so this one isn't the last.
     const running = yield* SessionBackground.outstanding(deps.jobs, { get }, sessionID, yield* sessions.active)
     if (!error && running.some((job) => job.kind === "subagent" && job.sessionID === sessionID)) return
+    yield* settlePicture(sessionID)
     yield* settleWorking(sessionID)
     const now = Date.now()
     const isFollowed = link.followed.includes(sessionID)
@@ -961,7 +1181,14 @@ export const make = (deps: Deps) => {
       changed?.status === "paused" && `⏸ Goal paused: ${changed.reason ?? changed.objective}`,
     ].filter(Boolean)
     const buttons = [
-      ...(error || changed?.status === "paused" ? [[{ text: "▶️ Resume", data: `r|${sessionID}` }]] : []),
+      ...(error || changed?.status === "paused"
+        ? [
+            [
+              { text: "▶️ Resume", data: `r|${sessionID}` },
+              { text: "🤖 Switch AI", data: `w|${sessionID}${error ? "|go" : ""}` },
+            ],
+          ]
+        : []),
       ...(isFollowed && sessionID === link.session ? [] : [[{ text: "💬 Open this chat", data: `c|${sessionID}` }]]),
     ]
     const extra = { session: sessionID, ...(buttons.length > 0 && { buttons }) }
@@ -976,6 +1203,7 @@ export const make = (deps: Deps) => {
     // Another chat than the one they are writing in needs its name.
     if (sessionID !== link.session && text) yield* say(`💬 ${name(session)}`, { session: sessionID })
     if (text) yield* tell(text, footer.length > 0 ? { session: sessionID } : extra)
+    if (text) yield* showNamed(session, text)
     yield* showChanges(sessionID)
     if (footer.length > 0 || !text) yield* say(footer.join("\n\n") || "✅ Done.", extra)
   })
@@ -997,6 +1225,8 @@ export const make = (deps: Deps) => {
       SessionEvent.Tool.Input.Started,
       SessionEvent.Tool.Called,
       SessionEvent.Tool.Progress,
+      SessionEvent.Tool.Success,
+      SessionEvent.RetryScheduled,
       SessionEvent.Execution.Started,
       SessionEvent.Execution.Succeeded,
       SessionEvent.Execution.Failed,
@@ -1035,14 +1265,21 @@ export const make = (deps: Deps) => {
             if (name === "shell") state.commands++
             return name && TelegramLive.step(name, event.data.input)
           }, true)
+        if (event.type === "session.tool.success") {
+          const picture = event.data.content.findLast((x) => x.type === "file" && PICTURE_TYPES.has(x.mime))
+          return picture?.type === "file" ? looked(sessionID, picture.uri, picture.mime).pipe(Effect.ignoreCause) : Effect.void
+        }
         if (event.type === "session.tool.progress")
           return doing(sessionID, () => TelegramLive.inner(event.data.metadata))
+        if (event.type === "session.retry.scheduled")
+          return quietly(waiting(sessionID, event.data.attempt, event.data.at, event.data.error.message))
         if (event.type === "session.execution.started")
           return Effect.sync(() => void started.set(sessionID, DateTime.toEpochMillis(DateTime.makeUnsafe(event.created)))).pipe(
             Effect.andThen(quietly(showStarted(sessionID))),
           )
         const since = started.get(sessionID)
         started.delete(sessionID)
+        stuck.delete(sessionID)
         const ran = stepped.delete(sessionID)
         // Whoever was asked can't be answered once the work ended.
         const stale = [...asking].filter(([, item]) => item.sessionID === sessionID).map(([id]) => id)
@@ -1051,6 +1288,7 @@ export const make = (deps: Deps) => {
         if (event.type === "session.execution.interrupted")
           return quietly(
             settle.pipe(
+              Effect.andThen(settlePicture(sessionID)),
               Effect.andThen(settleWorking(sessionID)),
               Effect.andThen(wasRefused ? sessions.inbox(sessionID) : Effect.succeed([])),
               Effect.flatMap((left) => (left.length > 0 ? sessions.resume(sessionID) : Effect.void)),
@@ -1060,7 +1298,13 @@ export const make = (deps: Deps) => {
         if (!error && !ran) return quietly(settle.pipe(Effect.andThen(settleWorking(sessionID))))
         return quietly(settle.pipe(Effect.andThen(finished(sessionID, error, ran, since))))
       }),
-      Effect.raceFirst(refresh.pipe(Effect.repeat(Schedule.spaced("3 seconds")), Effect.andThen(Effect.never))),
+      Effect.raceFirst(
+        showPictures.pipe(
+          Effect.andThen(refresh),
+          Effect.repeat(Schedule.spaced("3 seconds")),
+          Effect.andThen(Effect.never),
+        ),
+      ),
     )
 
   return {

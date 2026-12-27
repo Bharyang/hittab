@@ -35,6 +35,10 @@ export const line = (text: string, most = 60) => cut(text.replace(/\s+/g, " ").t
 export const safe = (markdown: string) =>
   markdown.replace(/!\[([^\]]*)\]\(([^)]*)\)/g, (_, name: string, url: string) => `[${name || "picture"}](${url})`)
 
+/** The picture files an answer shows, as it names them. */
+export const pictures = (markdown: string) =>
+  [...markdown.matchAll(/!\[[^\]]*\]\(\s*<?([^)>]+?)>?(?:\s+"[^"]*")?\s*\)/g)].flatMap((x) => (x[1] ? [x[1]] : []))
+
 /** Splits a long text between paragraphs, or between lines, or anywhere when it has neither. */
 export function split(text: string, most: number): string[] {
   if (text.length <= most) return [text]
@@ -94,7 +98,8 @@ export const HELP = `Write what you want done, and HitTab does it on your comput
 /goal keeps it working until something is done, or changes that goal
 /pause pauses the work, /resume carries on
 /status shows what is running
-/model chooses the AI model
+/model switches to another AI, also while it works
+/pictures turns pictures of its work on or off
 /approvals chooses what it asks you about
 /computers switches to another computer
 /disconnect disconnects this Telegram

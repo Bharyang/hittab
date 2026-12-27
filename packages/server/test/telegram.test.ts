@@ -17,6 +17,8 @@ type Sent = { method: string; id: number; body: Json }
 function outside() {
   const sent: Sent[] = []
   const asked: string[] = []
+  /** The model of each request. */
+  const answered: string[] = []
   const queue: Json[] = []
   let seq = 0
   /** Telegram numbers what both sides write in one row. */
@@ -53,6 +55,11 @@ function outside() {
     idleTimeout: 60,
     async fetch(request) {
       const { pathname } = new URL(request.url)
+      if (pathname.endsWith("/api/telegram/photo")) {
+        const replace = Number(request.headers.get("x-picture-replace"))
+        sent.push({ method: "photo", id: replace || ++ids, body: { text: Buffer.from(request.headers.get("x-picture-caption")!, "base64").toString(), replace, size: (await request.bytes()).length } })
+        return Response.json({ ok: true, message: replace || ids })
+      }
       const body = (await request.json().catch(() => ({}))) as Json
       const route = relay[pathname.replace("/console/api/telegram/", "")]
       if (route) return route(body)
@@ -63,14 +70,22 @@ function outside() {
         say({ role: "assistant", tool_calls: [{ index: 0, id: `call_${++seq}`, type: "function", function: { name, arguments: JSON.stringify(input) } }] }) +
         say({}, "tool_calls")
       if (body.tools?.length) asked.push(text)
+      if (body.tools?.length) answered.push(body.model)
+      const said = JSON.stringify(body.messages)
+      if (body.tools?.length && body.model === "chat" && said.includes("a broken AI"))
+        return Response.json({ error: { message: "Your credit is used up" } }, { status: 401 })
+      if (body.tools?.length && body.model === "chat" && said.includes("a busy AI"))
+        return Response.json({ error: { message: "Too many requests" } }, { status: 429, headers: { "retry-after": "300" } })
       if (body.tools?.length && text.includes("wait here")) await new Promise<void>((resolve) => (release = resolve))
       const answer =
         !body.tools?.length || last.role === "tool"
-          ? say({ role: "assistant", content: last.role === "tool" ? `Tool said ${text}` : "A title" }) + say({}, "stop")
+          ? say({ role: "assistant", content: last.role === "tool" ? (said.includes("look at the picture") ? "Here: ![shot](shot.png) ![other](../secret.png)" : `Tool said ${text}`) : "A title" }) + say({}, "stop")
           : text.includes("change a file")
             ? call("write", { path: "hello.txt", content: "one\ntwo\n" })
           : text.includes("run a command")
             ? call("shell", { command: "echo from-the-phone", description: "Say hello" })
+            : text.includes("look at the picture")
+              ? call("read", { path: "shot.png" })
             : text.includes("ask me")
               ? call("question", {
                   questions: [
@@ -94,7 +109,7 @@ function outside() {
     })
   const text = (item: Sent) => String(item.body.text ?? item.body.rich_message?.markdown ?? "")
   return {
-    server, sent, asked, text, buttons,
+    server, sent, asked, answered, text, buttons,
     connect: () => void (linked = true),
     disconnect: () => void (gone = true),
     release: () => release(),
@@ -128,7 +143,11 @@ const start = Effect.fnUntraced(function* (ready = false) {
           custom: {
             package: "aisdk:@ai-sdk/openai-compatible",
             settings: { apiKey: "secret", baseURL: `${base}/v1` },
-            models: { chat: { name: "Test model", capabilities: { tools: true, input: ["text"], output: ["text"] } } },
+            models: Object.fromEntries(
+              [["chat", "Test model"], ["backup", "Backup model"], ...Array.from({ length: 14 }, (_, i) => [`extra${i}`, `Extra ${i}`])].map(
+                ([id, name]) => [id, { name, capabilities: { tools: true, input: ["text"], output: ["text"] } }],
+              ),
+            ),
           },
         },
       }),
@@ -338,4 +357,78 @@ it.live(
       yield* phone.shows("There is no /nonsense", from)
     }),
   60_000,
+)
+
+it.live(
+  "offers another AI when one stops, and carries on with it",
+  () =>
+    Effect.gen(function* () {
+      const { phone } = yield* connected()
+      let from = phone.write("try a broken AI")
+      const stopped = yield* phone.shows("It stopped", from)
+      expect(phone.buttons(stopped).map((x) => x.text)).toEqual(["▶️ Resume", "🤖 Switch AI"])
+      from = phone.tap(stopped, "Switch AI")
+      const list = yield* phone.shows("It carries on with the one you tap", from)
+      expect(phone.buttons(list)[0]?.text).toBe("✅ Test model")
+      // A newer list doesn't change what the buttons of this one stand for.
+      from = phone.write("/model extra")
+      const others = yield* phone.shows("Choose the AI", from)
+      from = phone.tap(others, "More models")
+      expect(phone.buttons(yield* phone.find((x) => x.method === "editMessageText" && x.body.message_id === others.id, from))).toHaveLength(3)
+      const pages = phone.tap(list, "More models")
+      const page = yield* phone.find((x) => x.method === "editMessageText" && x.body.message_id === list.id, pages)
+      const shown = [list, { ...page, id: list.id }].find((x) => phone.buttons(x).some((y) => y.text === "Backup model"))!
+      from = phone.tap(shown, "Backup model")
+      yield* phone.shows("🤖 Backup model carries on", from)
+      yield* phone.shows("Did it: Continue where you stopped", from)
+      expect(phone.answered.at(-1)).toBe("backup")
+    }),
+  40_000,
+)
+
+it.live(
+  "tells when the AI keeps it waiting, and switches without waiting",
+  () =>
+    Effect.gen(function* () {
+      const { phone } = yield* connected()
+      let from = phone.write("try a busy AI")
+      const waiting = yield* phone.shows("Test model isn't answering", from)
+      expect(phone.text(waiting)).toContain("Too many requests")
+      expect(phone.text(waiting)).toContain("It tries again in")
+      from = phone.tap(waiting, "Switch AI")
+      yield* phone.shows("Choose the AI for", from)
+      from = phone.write("/model backup")
+      from = phone.tap(yield* phone.shows("Choose the AI for", from), "Backup model")
+      yield* phone.shows("🤖 Backup model takes over", from)
+      yield* phone.shows("Did it: try a busy AI", from)
+      expect(phone.answered.at(-1)).toBe("backup")
+      expect(phone.sent.filter((x) => phone.text(x).includes("Test model isn't answering"))).toHaveLength(1)
+    }),
+  40_000,
+)
+
+it.live(
+  "shows what the AI looks at and the pictures in its answer, unless they are turned off",
+  () =>
+    Effect.gen(function* () {
+      const { phone, project } = yield* connected()
+      const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
+      yield* Effect.promise(() => fs.writeFile(path.join(project, "shot.png"), png))
+      const outsider = path.join(project, "..", "secret.png")
+      yield* Effect.promise(() => fs.writeFile(outsider, png))
+      yield* Effect.addFinalizer(() => Effect.promise(() => fs.rm(outsider, { force: true })))
+      let from = phone.write("look at the picture")
+      yield* phone.find((x) => x.method === "photo" && phone.text(x).startsWith("📷"), from)
+      yield* phone.find((x) => x.method === "photo" && phone.text(x) === "🖼 shot.png", from)
+      from = phone.write("/pictures")
+      yield* phone.shows("Pictures are off", from)
+      from = phone.write("look at the picture again")
+      yield* phone.shows("Here:", from)
+      from = phone.write("/pictures")
+      yield* phone.shows("Pictures are on", from)
+      const photos = phone.sent.filter((x) => x.method === "photo")
+      expect(photos.map(phone.text).filter((x) => x.includes("secret"))).toEqual([])
+      expect(photos).toHaveLength(2)
+    }),
+  40_000,
 )

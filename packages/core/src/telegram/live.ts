@@ -91,7 +91,7 @@ const PAST = 3
 export function advance(state: State, now: string, at: number, detail = false) {
   if (now === state.now) return
   const [, done] = state.now.match(/^\S+ (.*[^…])$/) ?? []
-  if (done && !detail && !state.now.startsWith("🧠") && done !== state.past.at(-1))
+  if (done && !detail && !/^(🧠|⏳)/u.test(state.now) && done !== state.past.at(-1))
     state.past = [...state.past, done].slice(-PAST)
   state.now = now
   state.at = at
@@ -100,7 +100,7 @@ export function advance(state: State, now: string, at: number, detail = false) {
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`
 
 /** Seconds would change the message all the time, so they round to what a person cares about. */
-function time(ms: number) {
+export function time(ms: number) {
   const seconds = Math.floor(ms / 1000)
   if (seconds < 60) return `${Math.floor(seconds / 10) * 10}s`
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min`
