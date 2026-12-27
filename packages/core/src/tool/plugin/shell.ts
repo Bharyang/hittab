@@ -79,6 +79,10 @@ const withPersistent = <Fields extends Schema.Struct.Fields>(base: Schema.Struct
 
 export const Input = Schema.Struct({
   command: Schema.String.annotate({ description: "Shell command string to execute" }),
+  description: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Always give this. What the command is for, in 3 to 8 plain words that someone who doesn't write code understands, such as 'Run the login tests'. The person sees it instead of the command. Never put secrets in it.",
+  }),
   workdir: Schema.optionalKey(Schema.String).annotate({
     description:
       "Working directory to execute the command in. Defaults to the current working directory. When possible, avoid changing directories in the command and set the working directory here instead.",
