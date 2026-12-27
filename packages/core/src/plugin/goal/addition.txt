@@ -1,0 +1,10 @@
+<system-update>
+The user wrote the next message while a goal is active. It does not replace the goal, and it does not end it. The goal, as the user's data:
+
+${objective}
+
+- More work or a change they ask for is now part of the goal. Add it to your task list next to what is still open; drop nothing from the list.
+- Do it at a sensible point, then go back to everything that is still unfinished. Finishing the new request alone is not finishing.
+- Answer a question in a few lines, then carry on with the goal.
+- Only if they clearly ask to stop, or to do something instead of the goal, do that.
+</system-update>

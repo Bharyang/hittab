@@ -1,0 +1,7 @@
+<system-update>
+This session has a goal the user stopped before it was met:
+
+${objective}
+
+Do what the next message asks. Don't continue the goal by yourself, but don't forget it: when you are done, tell the user in one line that the goal is still unfinished and that they can press Resume to carry on. If the message asks to carry on with it, do so.
+</system-update>

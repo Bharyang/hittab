@@ -1,4 +1,4 @@
-import { describe, expect } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { Deferred, Effect, Layer, Option, Schedule, Schema, Stream } from "effect"
 import { AIError, type LLMRequest, Message } from "@hittab/ai/effect"
 import { ChatCompletions } from "@hittab/ai/apis"
@@ -12,6 +12,7 @@ import { KV } from "@hittab/core/kv"
 import { LocationServiceMap } from "@hittab/core/location-service-map"
 import { Model } from "@hittab/core/model"
 import { GoalPlugin } from "@hittab/core/plugin/goal"
+import { GoalSpoken } from "@hittab/core/plugin/goal/spoken"
 import { PluginHooks } from "@hittab/core/plugin/hooks"
 import { PluginHost } from "@hittab/core/plugin/host"
 import { Provider } from "@hittab/core/provider"
@@ -862,7 +863,8 @@ describe("goal plugin", () => {
         updatedAt: 0,
       })
 
-      yield* sessions.prompt({ sessionID: session.id, text: "Server came back" })
+      // Only a message from the user wakes it.
+      yield* sessions.synthetic({ sessionID: session.id, text: "Server came back" })
       yield* sessions.wait(session.id)
 
       expect(verdicts.asked()).toBe(0)
@@ -942,6 +944,125 @@ describe("goal plugin", () => {
       expect(yield* goal(session.id)).toBeUndefined()
     }),
   )
+
+  it.live("keeps what the user asks for along the way in the goal, and goes back to what is left", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const llm = yield* TestLLM.Test
+      const verdicts = reviewer(
+        '{"verdict":"continue","reason":"The menu is there, the website is not.","next_step":"Build the pages.","added":["Also make a menu in glass style"]}',
+        '{"verdict":"done","reason":"Site and menu work."}',
+      )
+      yield* serve(verdicts.respond)
+      const gate = yield* llm.gate()
+      yield* sessions.command({ sessionID: session.id, command: "goal", text: "Make me a website" })
+      yield* gate.started
+      yield* sessions.prompt({ sessionID: session.id, text: "Also make a menu in glass style" })
+      yield* gate.release
+      yield* sessions.wait(session.id)
+
+      const objective = "Make me a website\n\nAlso:\n- Also make a menu in glass style"
+      expect(yield* goal(session.id)).toMatchObject({ status: "complete", objective, rounds: 1 })
+      const requests = yield* llm.requests()
+      const texts = requests.map((request) => request.messages.map((message) => Message.text(message)))
+      // The model hears that the goal stays, right before the new message.
+      const second = texts.find((x) => x.includes("Also make a menu in glass style"))!
+      expect(second[second.indexOf("Also make a menu in glass style") - 1]).toContain("It does not replace the goal")
+      const reviews = requests.filter(isReview).map((request) => Message.text(request.messages.at(-1)!))
+      expect(reviews[0]).toContain("counts as part of the goal")
+      expect(reviews[1]).toContain(objective)
+      expect(texts.at(-2)!.at(-1)).toContain("The objective now includes")
+    }),
+  )
+
+  it.live("sets a goal said in plain words, also about the message before", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const verdicts = reviewer('{"verdict":"continue","reason":"Not yet."}')
+      yield* serve(verdicts.respond)
+      const one = yield* project()
+      yield* sessions.prompt({ sessionID: one.id, text: "Test every page and keep fixing. add this as a goal" })
+      yield* sessions.wait(one.id)
+      expect((yield* sessions.messages({ sessionID: one.id, order: "asc" }))[0]).toMatchObject({ description: "Goal: Test every page and keep fixing." })
+      expect(yield* goal(one.id)).toMatchObject({ status: "complete", objective: "Test every page and keep fixing.", rounds: 1 })
+
+      const two = yield* project()
+      yield* sessions.prompt({ sessionID: two.id, text: "Copy the good ideas of that project" })
+      yield* sessions.wait(two.id)
+      expect(yield* goal(two.id)).toBeUndefined()
+      yield* sessions.prompt({ sessionID: two.id, text: "add as s goal" })
+      yield* sessions.wait(two.id)
+      expect(yield* goal(two.id)).toMatchObject({ status: "complete", objective: "Copy the good ideas of that project" })
+    }),
+  )
+
+  it.live("wakes a goal that paused by itself with the next message, but not one the user stopped", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Session.Service
+      const llm = yield* TestLLM.Test
+      const verdicts = reviewer(
+        '{"verdict":"blocked","reason":"Which color?"}',
+        '{"verdict":"done","reason":"It is blue."}',
+        '{"verdict":"blocked","reason":"Which size?"}',
+      )
+      yield* serve(verdicts.respond)
+      const session = yield* project()
+      yield* sessions.command({ sessionID: session.id, command: "goal", text: "Paint the page" })
+      yield* sessions.wait(session.id)
+      expect(yield* goal(session.id)).toMatchObject({ status: "paused" })
+      yield* sessions.prompt({ sessionID: session.id, text: "Blue" })
+      yield* sessions.wait(session.id)
+      expect(yield* goal(session.id)).toMatchObject({ status: "complete", reason: "It is blue." })
+
+      yield* sessions.command({ sessionID: session.id, command: "goal", text: "Resize the page" })
+      yield* sessions.wait(session.id)
+      const state = yield* goal(session.id)
+      const storage = yield* goals
+      yield* storage.set(`session:${session.id}`, { ...state!, stopped: true })
+      yield* sessions.prompt({ sessionID: session.id, text: "Rename the button" })
+      yield* sessions.wait(session.id)
+      expect(yield* goal(session.id)).toMatchObject({ status: "paused" })
+      expect(verdicts.asked()).toBe(3)
+      const last = (yield* llm.requests()).at(-1)!
+      expect(Message.text(last.messages.at(-2)!)).toContain("a goal the user stopped")
+    }),
+  )
+
+  it.live("without a goal, tells the model that a message sent while it works is an addition", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const llm = yield* TestLLM.Test
+      const gate = yield* llm.gate()
+      yield* sessions.prompt({ sessionID: session.id, text: "Build the form" })
+      yield* gate.started
+      yield* sessions.prompt({ sessionID: session.id, text: "Make the menu glass" })
+      yield* gate.release
+      yield* sessions.wait(session.id)
+      const last = (yield* llm.requests()).filter((x) => x.messages.some((y) => Message.text(y) === "Make the menu glass")).at(-1)!
+      const texts = last.messages.map((x) => Message.text(x))
+      expect(texts[texts.indexOf("Make the menu glass") - 1]).toContain("it is an addition: both have to be done")
+      expect(texts[texts.indexOf("Build the form") - 1] ?? "").not.toContain("it is an addition")
+    }),
+  )
+})
+
+describe("goals in plain words", () => {
+  for (const [text, objective] of [
+    ["add as s goal", ""],
+    ["ok add this as a goal please", ""],
+    ["also add this to the goal", ""],
+    ["Fix the login. Make this the goal", "Fix the login."],
+    ["Add a goal to finish the shop", "Add a goal to finish the shop"],
+    ["my goal is to ship on Friday", "my goal is to ship on Friday"],
+    ["don't add this as a goal", undefined],
+    ["how do I add this as a goal?", undefined],
+    ["add goal edit option", undefined],
+    ["Continue the goal", undefined],
+    ["what is the goal", undefined],
+  ] as const)
+    test(text, () => expect(GoalSpoken.objective(text)).toBe(objective))
 })
 
 const REVIEW_MARKER = "You are now the reviewer for the session's goal"

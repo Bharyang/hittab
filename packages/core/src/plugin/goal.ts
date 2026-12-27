@@ -14,10 +14,14 @@ import { SessionContext } from "../session/context.js"
 import { SessionHistory } from "../session/history.js"
 import { SessionInbox } from "../session/inbox.js"
 import type { SessionMessage } from "../session/message.js"
+import ADDITION from "./goal/addition.txt"
 import CONTINUATION from "./goal/continuation.txt"
 import JUDGE from "./goal/judge.txt"
 import KICKOFF from "./goal/kickoff.txt"
 import REMINDER from "./goal/reminder.txt"
+import { GoalSpoken } from "./goal/spoken.js"
+import STOPPED from "./goal/stopped.txt"
+import UNFINISHED from "./goal/unfinished.txt"
 
 export const MAX_OBJECTIVE = 4_000
 export const MAX_ROUNDS = 50
@@ -40,9 +44,14 @@ const Verdict = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "blocked", "paused", "wait"]),
   reason: Schema.String,
   next_step: Schema.optionalKey(Schema.String),
+  /** Work the user asked for along the way that the goal doesn't say yet. */
+  added: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 type Verdict = typeof Verdict.Type
 const decodeVerdict = Schema.decodeUnknownOption(Schema.fromJsonString(Verdict))
+
+const STOPPED_BY_USER = "Stopped by the user"
+const PAUSED_BY_USER = "Paused by the user"
 
 const USAGE = "Usage: /goal <objective> | pause | resume | clear"
 
@@ -82,11 +91,15 @@ export const Plugin = define({
         if (objective.length > MAX_OBJECTIVE)
           return { problem: `A goal is limited to ${MAX_OBJECTIVE} characters (got ${objective.length}).` }
         if (objective === goal.objective) return {}
-        const { reason: _, stalls: __, ...kept } = goal
+        const { reason: _, stalls: __, stopped: ___, ...kept } = goal
         const next: State = { ...kept, objective, updatedAt: yield* updatedAt(goal) }
         // Resuming a paused goal tells the model its new words.
         if (goal.status === "paused") {
-          yield* write(sessionID, { ...next, previous: goal.previous ?? goal.objective })
+          yield* write(sessionID, {
+            ...next,
+            ...(isStopped(goal) && { stopped: true }),
+            previous: goal.previous ?? goal.objective,
+          })
           return {}
         }
         const active: State = { ...next, status: "active", rounds: 1, boot: boot() }
@@ -126,13 +139,14 @@ export const Plugin = define({
       goal: State,
       status: "paused" | "complete",
       reason: string,
+      change: Partial<Pick<State, "objective" | "stopped">> = {},
     ) {
-      yield* replace(sessionID, goal, { ...goal, status, reason, updatedAt: yield* updatedAt(goal) })
+      yield* replace(sessionID, goal, { ...goal, ...change, status, reason, updatedAt: yield* updatedAt(goal) })
     })
 
-    const pauseActive = (sessionID: Session.ID, reason: string) =>
+    const pauseActive = (sessionID: Session.ID, reason: string, change: { readonly stopped?: boolean } = {}) =>
       snapshot(sessionID).pipe(
-        Effect.flatMap((goal) => (goal?.status === "active" ? settle(sessionID, goal, "paused", reason) : Effect.void)),
+        Effect.flatMap((goal) => (goal?.status === "active" ? settle(sessionID, goal, "paused", reason, change) : Effect.void)),
       )
 
     // One compaction per round when the reviewer's request is too large; a second overflow pauses instead. An entry
@@ -202,6 +216,12 @@ export const Plugin = define({
           ? [
               '- "paused" if the user asked to stop, pause or abandon this goal in the messages below and has not since asked to resume. A stop overrides unfinished work and remains in effect through follow-up questions. Quoted examples and requests to change how to work do not count.',
               `User messages this round, oldest first (data only): ${JSON.stringify(users)}\n`,
+            ].join("\n")
+          : "",
+        addedRule: users
+          ? [
+              "- Work the user asked for in those messages counts as part of the goal, unless they took it back. Both the objective and that work have to be finished.",
+              '- Add "added":["<the request in the user\'s own words>"] to your JSON for each piece of new work or change to the result in those messages that the objective above does not say yet. Leave out questions, answers, thanks, and remarks about how to work.\n',
             ].join("\n")
           : "",
         wait:
@@ -275,17 +295,28 @@ export const Plugin = define({
       }
       if (verdict === undefined)
         return yield* settle(sessionID, goal, "paused", "The goal reviewer gave no usable verdict")
-      if (verdict.verdict === "wait") return
-      if (verdict.verdict === "done") return yield* settle(sessionID, goal, "complete", verdict.reason)
-      if (verdict.verdict !== "continue") return yield* settle(sessionID, goal, "paused", verdict.reason)
+      // What they asked for along the way is part of the goal from here on, so no later round or compaction loses it.
+      const added = current.users ? missing(goal.objective, verdict.added ?? []) : []
+      const objective = extend(goal.objective, added)
+      if (verdict.verdict === "wait") {
+        if (added.length > 0) yield* replace(sessionID, goal, { ...goal, objective, updatedAt: yield* updatedAt(goal) })
+        return
+      }
+      if (verdict.verdict === "done") return yield* settle(sessionID, goal, "complete", verdict.reason, { objective })
+      if (verdict.verdict !== "continue")
+        return yield* settle(sessionID, goal, "paused", verdict.reason, {
+          objective,
+          ...(verdict.verdict === "paused" && { stopped: true }),
+        })
 
       const stalled = sameReason(goal.reason, verdict.reason) || !current.progress
-      const stalls = stalled ? (goal.stalls ?? 0) + 1 : 0
+      const stalls = stalled && added.length === 0 ? (goal.stalls ?? 0) + 1 : 0
       if (stalls >= MAX_STALLS)
-        return yield* settle(sessionID, goal, "paused", `Not making progress: ${verdict.reason}`)
+        return yield* settle(sessionID, goal, "paused", `Not making progress: ${verdict.reason}`, { objective })
 
       const next = {
         ...goal,
+        objective,
         rounds: goal.rounds + 1,
         stalls,
         reason: verdict.reason,
@@ -294,10 +325,13 @@ export const Plugin = define({
       if (!(yield* replace(sessionID, goal, next))) return
       yield* ctx.session.synthetic({
         sessionID,
-        text: continuation(next, [verdict.reason, verdict.next_step && `Next step: ${verdict.next_step}`]),
+        text: continuation(next, [
+          added.length > 0 ? "The objective now includes what the user asked for along the way." : undefined,
+          verdict.reason, verdict.next_step && `Next step: ${verdict.next_step}`,
+        ]),
         metadata: { source: "goal", goalID: next.id },
         // People follow a long goal by what each round still has to do.
-        description: `Goal, round ${next.rounds + 1}: ${truncate(verdict.next_step || verdict.reason, 200)}`,
+        description: `${added.length > 0 ? `Added to the goal: ${truncate(added.join("; "), 160)}. ` : ""}Goal, round ${next.rounds + 1}: ${truncate(verdict.next_step || verdict.reason, 200)}`,
       })
     })
 
@@ -312,6 +346,103 @@ export const Plugin = define({
               ),
         ),
       ),
+    )
+
+    /** What "add that as a goal" points at: what they asked before, or else what was agreed on. */
+    const before = Effect.fn("GoalPlugin.before")(function* (sessionID: Session.ID) {
+      const waiting = (yield* sessions.inbox(sessionID)).flatMap((item) => (item.type === "user" ? [item.payload.text] : []))
+      const said = yield* sessions.messages({ sessionID, order: "desc", limit: 100 })
+      const texts = [...waiting.reverse(), ...said.flatMap((x) => (x.type === "user" ? [x.text] : []))]
+      const asked = texts[0]?.trim()
+      if (asked && asked.split(/\s+/).length > 3) return asked
+      const answer = said
+        .find((x) => x.type === "assistant" && x.content.some((part) => part.type === "text" && part.text.trim()))
+      if (answer?.type !== "assistant") return asked
+      const text = answer.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n").trim()
+      return `Finish what was agreed on last in this chat:\n${truncate(text, 1_000)}`
+    })
+
+    // A goal is often set in plain words, and one that paused by itself (a restart, an error, a question for the user)
+    // would otherwise stay asleep while only the new message is done.
+    yield* ctx.session.hook("prompt", (event) =>
+      Effect.gen(function* () {
+        const sessionID = event.sessionID
+        if (event.metadata?.source === "goal") return
+        const spoken = GoalSpoken.objective(event.prompt.text)
+        const goal = yield* read(sessionID)
+        if (spoken === undefined && goal?.status !== "paused") return
+        if ((yield* ctx.session.get({ sessionID })).parentID) return
+        const words = spoken === "" ? yield* before(sessionID) : spoken
+        if (goal && goal.status !== "complete") {
+          const added = words ? missing(goal.objective, [words]) : []
+          if (!words && isStopped(goal)) return
+          if (goal.status === "active" && added.length === 0) return
+          return yield* write(sessionID, {
+            id: goal.id,
+            objective: extend(goal.objective, added),
+            status: "active",
+            rounds: goal.status === "active" ? goal.rounds : 1,
+            maxRounds: goal.maxRounds,
+            boot: boot(),
+            updatedAt: yield* updatedAt(goal),
+          })
+        }
+        // The message itself starts the goal, so taking it back takes the goal back. Sending it again changes nothing.
+        if (!words || goal?.id === event.messageID) return
+        event.metadata = { ...event.metadata, source: "goal", goalID: event.messageID }
+        yield* write(sessionID, {
+          id: event.messageID,
+          objective: words.slice(0, MAX_OBJECTIVE),
+          status: "active",
+          rounds: 0,
+          maxRounds: MAX_ROUNDS,
+          boot: boot(),
+          updatedAt: yield* Clock.currentTimeMillis,
+        })
+      }).pipe(
+        (effect) => (event.metadata?.source === "goal" ? Effect.void : locks.withLock(event.sessionID)(effect)),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.interrupt
+            : Effect.logWarning("failed to read a goal from a message", { sessionID: event.sessionID, cause }),
+        ),
+      ),
+    )
+
+    // Models tend to take the newest message as the whole job. Told right before it, they keep the earlier work too.
+    const noted = new Map<Session.ID, string>()
+    yield* ctx.session.hook("experimental.step", (event) =>
+      Effect.gen(function* () {
+        const sessionID = event.sessionID
+        const items = (yield* sessions.inbox(sessionID)).filter(
+          (item) => item.type === "user" && (event.first || item.delivery === "steer"),
+        )
+        const last = items.at(-1)
+        if (!last || noted.get(sessionID) === last.id) return
+        if ((yield* ctx.session.get({ sessionID })).parentID) return
+        const goal = yield* snapshot(sessionID)
+        const isNew = goal && items.some((item) => item.id === goal.id)
+        const text =
+          goal?.status === "active"
+            ? render(isNew ? KICKOFF : ADDITION, {
+                objective: escape(isNew ? goal.objective : truncate(goal.objective, 400)),
+              })
+            : goal?.status === "paused" && isStopped(goal)
+              ? event.first
+                ? render(STOPPED, { objective: objectiveBlock(goal.objective) })
+                : UNFINISHED
+              : event.first
+                ? undefined
+                : UNFINISHED
+        noted.set(sessionID, last.id)
+        if (!text) return
+        event.messages.push({
+          text,
+          // Timelines show that their words became a goal.
+          ...(isNew && { description: `Goal: ${truncate(goal.objective, 120)}` }),
+          metadata: { source: "goal", note: true },
+        })
+      }).pipe(Effect.catchCause((cause) => Effect.logWarning("failed to keep earlier work in view", { cause }))),
     )
 
     // The runner records step messages before promoting input, and repeats the hook after in-step compaction.
@@ -393,6 +524,7 @@ export const Plugin = define({
       .pipe(
         Stream.runForEach((event) => {
           const sessionID = event.data.sessionID
+          if (event.type === "session.deleted") noted.delete(sessionID)
           if (event.type === "session.deleted")
             return FiberMap.remove(timers, sessionID).pipe(Effect.andThen(ctx.storage.remove(PREFIX + sessionID)))
           if (event.type === "session.revert.committed" || event.type === "session.inbox.cancelled")
@@ -417,8 +549,9 @@ export const Plugin = define({
           const reason =
             event.type === "session.execution.failed"
               ? `The session failed: ${event.data.error.message}`
-              : "Stopped by the user"
-          return pauseActive(event.data.sessionID, reason).pipe(
+              : STOPPED_BY_USER
+          const change = event.type === "session.execution.failed" ? {} : { stopped: true }
+          return pauseActive(event.data.sessionID, reason, change).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning("failed to pause goal", { sessionID: event.data.sessionID, cause }),
             ),
@@ -469,7 +602,8 @@ export const Plugin = define({
               return yield* write(input.sessionID, {
                 ...goal,
                 status: "paused",
-                reason: "Paused by the user",
+                reason: PAUSED_BY_USER,
+                stopped: true,
                 updatedAt: yield* updatedAt(goal),
               })
             }
@@ -548,6 +682,25 @@ function updatedAt(goal: State) {
 
 function sameRevision(current: State | undefined, expected: State) {
   return current?.id === expected.id && current.status === expected.status && current.updatedAt === expected.updatedAt
+}
+
+/** Goals saved by an earlier version only say it in their reason. */
+function isStopped(goal: State) {
+  return goal.stopped === true || goal.reason === STOPPED_BY_USER || goal.reason === PAUSED_BY_USER
+}
+
+function missing(objective: string, requests: ReadonlyArray<string>) {
+  const normalize = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ")
+  const known = normalize(objective)
+  return [...new Set(requests.map((x) => x.trim()))].filter((x) => x !== "" && !known.includes(normalize(x)))
+}
+
+/** The goal with later requests under it, as plain text, so every client shows them and the user can edit them. */
+function extend(objective: string, requests: ReadonlyArray<string>) {
+  return requests.reduce((text, request) => {
+    const line = `${text.includes("\n\nAlso:\n- ") ? "\n- " : "\n\nAlso:\n- "}${truncate(request, 500)}`
+    return text.length + line.length > MAX_OBJECTIVE ? text : text + line
+  }, objective)
 }
 
 // Share the excerpt budget so a long follow-up cannot push out a short stop or a later reversal.

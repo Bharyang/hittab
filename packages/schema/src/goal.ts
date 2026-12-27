@@ -16,6 +16,8 @@ export const State = Schema.Struct({
   previous: optional(Schema.String),
   /** Why the goal last changed: the reviewer's reason, or what paused it. */
   reason: optional(Schema.String),
+  /** The user stopped it. A goal that paused by itself carries on with their next message. */
+  stopped: optional(Schema.Boolean),
   /** Continuations sent since the goal was set or last resumed. */
   rounds: Schema.Number,
   /** A backstop for loops that stall detection misses. */
