@@ -7,12 +7,17 @@ import { TelegramFormat } from "./format.js"
 export interface State {
   readonly folder: string
   readonly since: number
-  readonly message: number
+  /** Changes when the message moves below newer ones. */
+  message: number
   /** The text Telegram shows. */
   shown: string
   /** What it does now, and since when. */
   now: string
   at: number
+  /** The steps before this one, oldest first. */
+  past: string[]
+  /** Something the person wrote that the AI hasn't read yet. */
+  unread: boolean
   /** The last thing the AI said. */
   said: string
   readonly files: Set<string>
@@ -80,6 +85,18 @@ export function inner(metadata: Readonly<Record<string, unknown>>) {
   return call && step(call.tool, call.input)
 }
 
+const PAST = 3
+
+/** Moves on to a step. The one before stays in view, unless it was only thinking or the same step with less detail. */
+export function advance(state: State, now: string, at: number, detail = false) {
+  if (now === state.now) return
+  const [, done] = state.now.match(/^\S+ (.*[^…])$/) ?? []
+  if (done && !detail && !state.now.startsWith("🧠") && done !== state.past.at(-1))
+    state.past = [...state.past, done].slice(-PAST)
+  state.now = now
+  state.at = at
+}
+
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`
 
 /** Seconds would change the message all the time, so they round to what a person cares about. */
@@ -95,6 +112,8 @@ export const first = (folder: string) => `🚀 On it, in ${folder}…`
 export function render(state: State, now: number) {
   const waited = now - state.at
   return [
+    state.unread && "📨 Got your message. It reads it at its next step.",
+    state.past.map((x) => `✓ ${x}`).join("\n"),
     `${state.now}${waited >= 20_000 ? ` (${time(waited)})` : ""}`,
     state.said && `💬 ${TelegramFormat.cut(state.said, 600)}`,
     [

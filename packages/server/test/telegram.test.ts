@@ -19,6 +19,8 @@ function outside() {
   const asked: string[] = []
   const queue: Json[] = []
   let seq = 0
+  /** Telegram numbers what both sides write in one row. */
+  let ids = 0
   let linked = false
   let gone = false
   let release = () => {}
@@ -37,10 +39,10 @@ function outside() {
       return Response.json({ status: linked ? "linked" : "waiting", person: "Sam", wait: 0, updates: queue })
     },
     send(body) {
-      sent.push({ method: body.method, id: sent.length + 1, body: body.body })
+      sent.push({ method: body.method, id: ++ids, body: body.body })
       if (body.method === "sendRichMessage" && body.body.rich_message.markdown.includes("unreadable"))
         return Response.json({ ok: false, error_code: 400, description: "can't parse" })
-      return Response.json({ ok: true, message: sent.length })
+      return Response.json({ ok: true, message: ids })
     },
   }
   const say = (delta: Json, finish: string | null = null) =>
@@ -97,7 +99,7 @@ function outside() {
     disconnect: () => void (gone = true),
     release: () => release(),
     write: (words: string, extra: Json = {}) => {
-      queue.push({ type: "message", seq: ++seq, time: 1, text: words, message: 900 + seq, ...extra })
+      queue.push({ type: "message", seq: ++seq, time: 1, text: words, message: ++ids, ...extra })
       return sent.length
     },
     tap: (item: Sent, label: string) => {
@@ -106,6 +108,7 @@ function outside() {
       queue.push({ type: "tap", seq: ++seq, time: 1, data: button.callback_data, query: "q", message: item.id })
       return sent.length
     },
+    find,
     shows: (words: string, from = 0) => find((x) => text(x).includes(words), from),
   }
 }
@@ -236,9 +239,15 @@ it.live(
       const { phone, project } = yield* start(true)
       expect(project).toBeTruthy()
       let from = phone.write("wait here a moment")
-      yield* phone.shows("🧠", from)
+      const buried = yield* phone.shows("🧠", from)
+      // The message moves below what they write meanwhile, and the old one goes.
+      const later = phone.write("and this too")
+      yield* phone.shows("Got your message", later)
+      const removed = (id: number) => phone.find((x) => x.method === "deleteMessage" && x.body.message_id === id, from)
+      yield* removed(buried.body.message_id ?? buried.id)
+      expect(phone.sent.slice(from).some((x) => phone.text(x).includes("Passed on"))).toBe(false)
       phone.release()
-      yield* phone.shows("Did it: wait here", from)
+      yield* phone.shows("Did it: ", later)
       from = phone.write("change a file")
       const list = yield* phone.shows("1 file changed, +2 −0", from)
       from = phone.tap(list, "hello.txt")

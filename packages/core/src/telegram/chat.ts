@@ -105,6 +105,8 @@ export const make = (deps: Deps) => {
   let wantsGoal = false
   /** The chat whose goal the next message rewords. */
   let editsGoal: Session.ID | undefined
+  /** The newest message in Telegram that doesn't tell what a chat is doing. */
+  let newest = 0
   let forms = 0
   let lists = 0
 
@@ -135,7 +137,7 @@ export const make = (deps: Deps) => {
     if (oldest !== undefined) origin.delete(oldest)
   }
 
-  type Extra = { readonly buttons?: Button[][]; readonly session?: Session.ID; readonly replyTo?: number }
+  type Extra = { readonly buttons?: Button[][]; readonly session?: Session.ID; readonly replyTo?: number; readonly live?: boolean }
   const say = Effect.fnUntraced(function* (text: string, extra: Extra = {}) {
     const parts = TelegramFormat.split(text, TelegramFormat.PLAIN)
     let last: number | undefined
@@ -144,10 +146,12 @@ export const make = (deps: Deps) => {
         text: part,
         link_preview_options: { is_disabled: true },
         ...(index === parts.length - 1 && keyboard(extra.buttons)),
+        ...(extra.live && { disable_notification: true }),
         ...(index === 0 &&
           extra.replyTo && { reply_parameters: { message_id: extra.replyTo, allow_sending_without_reply: true } }),
       })
       last = sent?.message
+      if (!extra.live) newest = Math.max(newest, last ?? 0)
       remember(last, extra.session)
     }
     return last
@@ -162,6 +166,7 @@ export const make = (deps: Deps) => {
         rich_message: { markdown: part },
         ...(last && keyboard(extra.buttons)),
       })
+      newest = Math.max(newest, sent?.message ?? 0)
       remember(sent?.message, extra.session)
       // Telegram refuses formatting it can't read. The words matter more.
       if (sent && !sent.ok) yield* say(part, last ? extra : { session: extra.session })
@@ -256,6 +261,7 @@ export const make = (deps: Deps) => {
     const message = yield* say(TelegramLive.first(place), {
       session: session.id,
       replyTo,
+      live: true,
       buttons: [[{ text: "⏸ Pause", data: `s|${session.id}` }]],
     })
     if (message === undefined) return
@@ -267,6 +273,8 @@ export const make = (deps: Deps) => {
       shown: "",
       now: TelegramLive.thinking(message),
       at: now,
+      past: [],
+      unread: false,
       said: "",
       files: new Set(),
       commands: 0,
@@ -274,14 +282,46 @@ export const make = (deps: Deps) => {
     })
   })
 
+  /** Work that began on the computer, or a goal's next round, is told too. */
+  const showStarted = Effect.fnUntraced(function* (sessionID: Session.ID) {
+    // Whoever started it from Telegram gets the message right away.
+    yield* Effect.sleep("2 seconds")
+    const link = yield* deps.link
+    if (!link?.followed.includes(sessionID) || !started.has(sessionID) || working.has(sessionID)) return
+    const session = yield* get(sessionID)
+    if (!session || session.parentID) return
+    yield* showWorking(session)
+    if (!started.has(sessionID)) yield* settleWorking(sessionID)
+  })
+
+  /** Sends the message again below newer ones, where it can be seen, and takes the old one away. */
+  const move = Effect.fnUntraced(function* (sessionID: Session.ID, state: TelegramLive.State, text: string) {
+    const message = yield* say(text, {
+      session: sessionID,
+      live: true,
+      buttons: [[{ text: "⏸ Pause", data: `s|${sessionID}` }]],
+    })
+    if (message === undefined) return
+    // The work can end while the message is on its way.
+    const old = working.get(sessionID) === state ? state.message : message
+    if (old !== message) state.message = message
+    yield* post("deleteMessage", { message_id: old })
+  })
+
+  /** A question must stay the last thing they see until it has an answer. */
+  const isAsking = (sessionID: Session.ID) =>
+    [...asking.values(), ...asked.values()].some((item) => item.sessionID === sessionID)
+
   /** Rewrites the messages that fell behind. Telegram takes about one change a second in a chat. */
   const refresh = Effect.suspend(() =>
     Effect.forEach(
       [...working].slice(0, 3),
       ([sessionID, state]) => {
         const text = TelegramLive.render(state, Date.now())
-        if (text === state.shown) return Effect.void
+        const isBuried = newest > state.message && !isAsking(sessionID)
+        if (text === state.shown && !isBuried) return Effect.void
         state.shown = text
+        if (isBuried) return move(sessionID, state, text)
         return edit(state.message, text, [[{ text: "⏸ Pause", data: `s|${sessionID}` }]])
       },
       { discard: true },
@@ -293,13 +333,11 @@ export const make = (deps: Deps) => {
     Effect.ignoreCause({ log: "Warn", message: "Failed to update Telegram" }),
   )
 
-  const doing = (sessionID: Session.ID, change: (state: TelegramLive.State) => string | undefined) =>
+  const doing = (sessionID: Session.ID, change: (state: TelegramLive.State) => string | undefined, detail = false) =>
     Effect.sync(() => {
       const state = working.get(sessionID)
       const now = state && change(state)
-      if (!state || !now || now === state.now) return
-      state.now = now
-      state.at = Date.now()
+      if (state && now) TelegramLive.advance(state, now, Date.now(), detail)
     })
 
   const settleWorking = Effect.fnUntraced(function* (sessionID: Session.ID) {
@@ -578,9 +616,9 @@ export const make = (deps: Deps) => {
       text: message.text || "Look at this file.",
       ...(file && { files: [file] }),
     })
-    if (busy)
-      return yield* say("Passed on. It reads this at its next step.", { session: session.id, replyTo: message.message })
-    yield* showWorking(session, message.message)
+    if (!busy || !working.has(session.id)) yield* showWorking(session, message.message)
+    const state = working.get(session.id)
+    if (busy && state) state.unread = true
   })
 
   const field = (item: Asked) => item.form.fields[item.index]
@@ -685,6 +723,7 @@ export const make = (deps: Deps) => {
   })
 
   const message = Effect.fnUntraced(function* (update: TelegramRelay.Update & { type: "message" }) {
+    newest = Math.max(newest, update.message)
     const command = update.file ? undefined : TelegramFormat.command(update.text)
     const goalNext = wantsGoal
     const goalToEdit = editsGoal
@@ -972,11 +1011,14 @@ export const make = (deps: Deps) => {
         if (event.type === "form.replied" || event.type === "form.cancelled") return quietly(formElsewhere(event.data.id))
         const sessionID = event.data.sessionID
         if (event.type === "session.step.started")
-          return doing(sessionID, (state) => TelegramLive.thinking(state.message + state.commands + state.files.size)).pipe(
+          return doing(sessionID, (state) => {
+            state.unread = false
+            return TelegramLive.thinking(state.since + state.commands + state.files.size)
+          }).pipe(
             Effect.andThen(Effect.sync(() => void stepped.add(sessionID))),
           )
         if (event.type === "session.reasoning.started")
-          return doing(sessionID, (state) => TelegramLive.thinking(state.message + state.commands + state.files.size))
+          return doing(sessionID, (state) => TelegramLive.thinking(state.since + state.commands + state.files.size))
         if (event.type === "session.step.ended")
           return doing(sessionID, (state) => void event.data.files?.forEach((x) => state.files.add(x)))
         if (event.type === "session.text.ended")
@@ -992,11 +1034,13 @@ export const make = (deps: Deps) => {
             state.calls.delete(event.data.id)
             if (name === "shell") state.commands++
             return name && TelegramLive.step(name, event.data.input)
-          })
+          }, true)
         if (event.type === "session.tool.progress")
           return doing(sessionID, () => TelegramLive.inner(event.data.metadata))
         if (event.type === "session.execution.started")
-          return Effect.sync(() => void started.set(sessionID, DateTime.toEpochMillis(DateTime.makeUnsafe(event.created))))
+          return Effect.sync(() => void started.set(sessionID, DateTime.toEpochMillis(DateTime.makeUnsafe(event.created)))).pipe(
+            Effect.andThen(quietly(showStarted(sessionID))),
+          )
         const since = started.get(sessionID)
         started.delete(sessionID)
         const ran = stepped.delete(sessionID)
