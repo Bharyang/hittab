@@ -75,7 +75,9 @@ fn shells_scene(s: &mut App, open: bool) {
         json!({ "info": { "id": format!("sh_scene_{k}"), "status": "running", "command": command, "metadata": { "sessionID": &id }, "time": { "started": started } } })
     });
     if open {
-        created.for_each(|data| crate::subagents::shells::event(s, "shell.created", &data));
+        created.for_each(|data| {
+            crate::subagents::shells::event(s, "shell.created", &data);
+        });
         crate::subagents::shells::set_open(s, true);
         return;
     }
