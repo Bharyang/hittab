@@ -3,7 +3,7 @@
 
 // The bar of each goal status. The glyphs are the plugin's own `icons/*.svg`.
 const VIEWS = {
-    active: { label: "active", icon: "active", color: "icon-accent" },
+    active: { label: "active", icon: "active", color: "text-interactive" },
     paused: { label: "paused", icon: "paused", color: "status-warning" },
     complete: { label: "reached", icon: "complete", color: "status-success" },
 };

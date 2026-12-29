@@ -86,6 +86,8 @@ pub(super) fn prepare_queue_row(
     ) {
         (true, _) => Shown::Always,
         (false, true) => Shown::Never,
+        // While it works, Steer has to be seen to be known.
+        (false, false) if st.busy => Shown::Always,
         (false, false) => Shown::OnHover,
     };
     let has_card = st.card.is_some() && fits(ids_len);

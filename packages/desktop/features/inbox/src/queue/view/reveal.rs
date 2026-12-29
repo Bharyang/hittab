@@ -11,7 +11,7 @@ use super::super::machine::Queue;
 use super::super::transfer::CHROME_FADE_SECS;
 use super::{QueueRow, row_key};
 
-/// When a row's actions show: always (parked, open in the composer, or a pointer that can't
+/// When a row's actions show: always (work is running, parked, open in the composer, or a pointer that can't
 /// hover), with the row hovered or focused, or never (lifted by a drag).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Shown {
