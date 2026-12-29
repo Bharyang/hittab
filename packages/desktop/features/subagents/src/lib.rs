@@ -403,7 +403,8 @@ pub fn counts(host: &dyn SubagentsHost, id: &str) -> (usize, usize, usize) {
 }
 
 /// The session's counts as the shells, background jobs (scripts and media generations) and
-/// subagents stand right now.
+/// subagents stand right now. Commands and scripts are how an answer gets made, and they come and
+/// go all the time, so they only count while the list is open: alone they never bring up the pill.
 pub(crate) fn live_counts(host: &dyn SubagentsHost, id: &str) -> (usize, usize, usize) {
     let subs = cache::running_subagents_rc(host, id);
     let scr = jobs::scripts(host, id);
@@ -415,6 +416,9 @@ pub(crate) fn live_counts(host: &dyn SubagentsHost, id: &str) -> (usize, usize, 
         activity::Panel::Shell { shell, .. } if same_panel && shell.session == id && !sh.iter().any(|r| r.id == shell.id) => (0, 1),
         _ => (0, 0),
     };
+    if !host.shells().activity.is_open() {
+        return (subs.len(), media.len(), 0);
+    }
     (subs.len(), scr.len() + media.len() + extra_scr, sh.len() + extra_sh)
 }
 

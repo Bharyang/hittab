@@ -482,9 +482,10 @@ pub(super) mod lazy {
                 .filter(|info| info.parent.as_deref() == Some(id) && running.iter().any(|r| s.descends(r, info.id.as_str())))
                 .count()
         };
-        let (extra_subs, jobs, shells) = s.kernel.slots.try_untracked(&SUBAGENTS_SPLIT)
+        // Commands and scripts don't bring up the pill (`hittab_feature_subagents::live_counts`).
+        let (extra_subs, _, _) = s.kernel.slots.try_untracked(&SUBAGENTS_SPLIT)
             .map_or((0, 0, 0), |st| st.lazy.pending_sync.counts_for_session(s, id));
-        (subs + extra_subs, jobs, shells)
+        (subs + extra_subs, 0, 0)
     }
 
     pub(in super::super) fn fallback_visual_tag(s: &App, id: &str) -> u8 {
