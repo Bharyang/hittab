@@ -579,8 +579,13 @@ fn poll_impl(host: &mut dyn SubagentsHost, tx: &mut Tx) -> PollChange {
         let sh = host.shells();
         let w = &sh.work;
         let same_panel = host.same_server_scope(&sh.activity.panel_scope, host.server_scope());
-        let live = if w.enabled { (w.subagents.len(), w.jobs.len() + usize::from(same_panel && activity::held_script(&sh.activity, w)), w.shells.len() + usize::from(same_panel && activity::held(&sh.activity, w))) } else { (0, 0, 0) };
-        (live, was_open || sh.activity.is_open())
+        let open = was_open || sh.activity.is_open();
+        let live = match host.active_session_id() {
+            Some(id) if w.enabled && !open => core_ops::live_counts(host, id),
+            _ if w.enabled => (w.subagents.len(), w.jobs.len() + usize::from(same_panel && activity::held_script(&sh.activity, w)), w.shells.len() + usize::from(same_panel && activity::held(&sh.activity, w))),
+            _ => (0, 0, 0),
+        };
+        (live, open)
     };
     let other_shells_mut = shells_ver_before.is_none() || host.shells_version() != shells_ver_before;
     let capsule_changed = capsule::steady(host, live, panel_open, tx);

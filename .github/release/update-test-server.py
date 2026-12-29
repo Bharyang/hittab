@@ -10,6 +10,9 @@ root, cert, key = sys.argv[1:]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    # As GitHub does: a connection stays open between answers. Cutting it without a TLS goodbye fails the app's check.
+    protocol_version = "HTTP/1.1"
+
     def __init__(self, *args):
         super().__init__(*args, directory=root)
 

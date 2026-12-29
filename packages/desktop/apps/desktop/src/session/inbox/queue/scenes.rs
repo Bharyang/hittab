@@ -65,6 +65,23 @@ fn todos_scene(s: &mut App, old: bool) {
     }
 }
 
+/// The `shells*` scenes: two commands run in the background, which must not bring up the activity
+/// pill unless its list was opened (`open`).
+fn shells_scene(s: &mut App, open: bool) {
+    crate::scenes::busy_scene(s);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let started = *s.now_ms - 95_000;
+    let created = ["npm run dev", "npm test"].iter().enumerate().map(|(k, command)| {
+        json!({ "info": { "id": format!("sh_scene_{k}"), "status": "running", "command": command, "metadata": { "sessionID": &id }, "time": { "started": started } } })
+    });
+    if open {
+        created.for_each(|data| crate::subagents::shells::event(s, "shell.created", &data));
+        crate::subagents::shells::set_open(s, true);
+        return;
+    }
+    *s.fixture_run.playback = created.map(|data| (1.0, "shell.created".into(), data)).collect();
+}
+
 /// `queue-quotes` and `queue-quotes-more`: queued rows with the quote, note and file-comment
 /// previews a live queue shows, plus their remaining quotes, comments and attachments.
 fn quotes_scene(s: &mut App, more: bool) {
@@ -246,6 +263,8 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("goal-paused", |s| goal_scene(s, 0, "paused")),
     ("todos", |s| todos_scene(s, false)),
     ("todos-old", |s| todos_scene(s, true)),
+    ("shells", |s| shells_scene(s, false)),
+    ("shells-open", |s| shells_scene(s, true)),
     // Queued rows carrying quote, browser note and file-comment previews and their counts;
     // `queue-quotes` keeps the four main cases in view, `queue-quotes-more` adds three scrolling rows.
     ("queue-quotes", |s| quotes_scene(s, false)),
