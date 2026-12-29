@@ -9,11 +9,13 @@ ${objective}
 ${background}
 
 Reply with exactly one line of JSON and nothing else, in one of these shapes:
-{"verdict":"done","reason":"<the evidence that the goal is met>"}
-{"verdict":"continue","reason":"<what is missing or wrong>","next_step":"<the next concrete step>"}
+{"verdict":"done","reason":"<the evidence that the goal is met>","finished":["<a part of the goal that is done>"]}
+{"verdict":"continue","reason":"<what is missing or wrong>","next_step":"<the next concrete step>","finished":["<a part of the goal that is done>"],"left":["<a part of the goal that is not done>"]}
 {"verdict":"blocked","reason":"<what the assistant needs from the user, or why the goal is impossible>"}
 ${paused}${wait}
 Rules:
 - The user may have edited the goal partway. Judge only the objective above. Work done before the edit counts if it still fits.
+- The user reads "reason", "next_step", "finished" and "left", and may not write code. Write them in the user's language and in everyday words, as what they will see or be able to do, such as "The menu opens on phones". No file names, commands or code.
+- "finished" and "left" cover the whole goal, not only this round: at most 6 short items each, most important first. Put in "finished" only what the evidence shows.
 ${addedRule}- "done" only when the evidence shows the whole goal is met. When in doubt, answer "continue".
 ${pauseRule}- "blocked" only when the assistant cannot make progress without the user, such as a decision, credentials or a manual step, or when the goal cannot be achieved at all. Slow progress is not a blocker.

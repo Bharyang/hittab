@@ -1,13 +1,14 @@
-// State-machine driver, RPC effect runner, event handlers, and pill/command queries for the
-// Goal plugin, loaded lazily on the first active session, goal event, or menu render.
+// State-machine driver, RPC effect runner, event handlers, and command queries for the
+// Goal plugin, loaded lazily on the first active session, goal event, or render.
 
-// The pill and the popover's status line of each goal status (`renderer.tsx`). The glyphs are the
-// plugin's own `icons/*.svg`, tinted by `tone`.
+// The bar of each goal status. The glyphs are the plugin's own `icons/*.svg`.
 const VIEWS = {
-    active: { label: "active", status: "statusActive", icon: "active", tone: "accent", color: "text-interactive" },
-    paused: { label: "paused", status: "statusPaused", icon: "paused", tone: "warning", color: "status-warning" },
-    complete: { label: "reached", status: "statusFinished", icon: "complete", tone: "success", color: "status-success" },
+    active: { label: "active", icon: "active", color: "icon-accent" },
+    paused: { label: "paused", icon: "paused", color: "status-warning" },
+    complete: { label: "reached", icon: "complete", color: "status-success" },
 };
+// How often the bar counts on. It shows minutes.
+const TICK_S = 20;
 
 const controller = {};
 
@@ -17,7 +18,6 @@ controller.create = function (deps) {
     const Server = deps.Server;
     const Servers = deps.Servers;
     const Toast = deps.Toast;
-    const Popover = deps.Popover;
     const changed = deps.changed;
     const machine = deps.machine;
     const shared = deps.shared;
@@ -77,6 +77,10 @@ controller.create = function (deps) {
             task.cancel(handle);
         }
         timers.clear();
+        if (ticking !== null) {
+            task.cancel(ticking);
+            ticking = null;
+        }
     }
 
     // Runs one request under `attempt` and settles it once: its answer, or its timeout.
@@ -222,6 +226,7 @@ controller.create = function (deps) {
             oldGoal != null &&
             (goal.status !== oldGoal.status ||
                 goal.objective !== oldGoal.objective ||
+                goal.updatedAt !== oldGoal.updatedAt ||
                 goal.reason !== oldGoal.reason);
         if (key !== previous || oldBusy !== busy || moved) {
             changed.Fire();
@@ -293,16 +298,27 @@ controller.create = function (deps) {
         dispatch({ type: "invalidate", server: srv, key, now: nowSeconds() });
     }
 
-    function show(props) {
-        if (!shared.hasGoal || !props.sessionId || state.target.session !== props.sessionId) {
-            return null;
+    // The session whose bar is open to its lists.
+    let opened = null;
+    let ticking = null;
+
+    function toggle(key) {
+        opened = opened === key ? null : key;
+        changed.Fire();
+    }
+
+    // Counts the time on while a running goal is on screen.
+    function tick() {
+        if (ticking !== null) {
+            return;
         }
-        const goal = machine.goal(state, keyFor(props.sessionId));
-        if (goal == null) {
-            return null;
-        }
-        const view = VIEWS[goal.status];
-        return { label: I18n.T(view.label), icon: view.icon, tone: view.tone };
+        ticking = task.delay(TICK_S, () => {
+            ticking = null;
+            const [, goal] = shown();
+            if (!shared.disposed && goal != null && goal.status === "active") {
+                changed.Fire();
+            }
+        });
     }
 
     // The goal the Edit dialog changes, and its words. They stay with it if the person opens another chat.
@@ -316,7 +332,6 @@ controller.create = function (deps) {
         }
         editing = { key, session, directory: target.directory };
         deps.objective.SetText(goal.objective);
-        Popover.Close();
         deps.Dialog.Open("edit");
         deps.objective.Focus();
     }
@@ -371,14 +386,12 @@ controller.create = function (deps) {
         if (machine.goal(state, skey) == null) {
             return false;
         }
-        Popover.Close();
         dispatch({ type: "command", key: skey, session: session.id, action: "clear" });
         return null;
     }
 
     return {
         I18n,
-        Popover,
         changed,
         VIEWS,
         readServer,
@@ -390,7 +403,9 @@ controller.create = function (deps) {
         attach,
         onServerConnected,
         onGoalChanged,
-        show,
+        toggle,
+        isOpen: (skey) => opened === skey,
+        tick,
         openEdit,
         saveEdit,
         closeEdit,

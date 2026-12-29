@@ -24,6 +24,28 @@ pub(super) fn scene(s: &mut App, n: usize, ask: bool) {
     }
 }
 
+/// The `goal*` scenes: the open session follows a goal, with `n` prompts queued.
+fn goal_scene(s: &mut App, n: usize, status: &str) {
+    scene(s, n, false);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0);
+    let goal = json!({
+        "sessionID": id,
+        "goal": {
+            "id": "goal",
+            "objective": "Build the shop: customers can log in, pay by card and get a receipt by email",
+            "status": status,
+            "reason": "Customers can't pay yet.",
+            "finished": ["Customers can sign up and log in", "The menu works on phones"],
+            "left": ["Customers can pay by card", "Receipts go out by email"],
+            "createdAt": now - 23.0 * 60_000.0,
+            "updatedAt": now,
+        },
+    });
+    // Its plugin starts after the first frame.
+    *s.fixture_run.playback = [(1.0, "rpc.hittab.goal.changed".into(), goal.clone()), (3.0, "rpc.hittab.goal.changed".into(), goal)].into();
+}
+
 /// `queue-quotes` and `queue-quotes-more`: queued rows with the quote, note and file-comment
 /// previews a live queue shows, plus their remaining quotes, comments and attachments.
 fn quotes_scene(s: &mut App, more: bool) {
@@ -199,6 +221,10 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     // `queue-question-morph` answers the question at 1.5 s and asks again at 2.5 s.
     ("queue", |s| scene(s, 1, false)),
     ("queue-3", |s| scene(s, 3, false)),
+    // The goal's bar over the composer, under two waiting prompts, and paused.
+    ("goal", |s| goal_scene(s, 0, "active")),
+    ("goal-queue", |s| goal_scene(s, 2, "active")),
+    ("goal-paused", |s| goal_scene(s, 0, "paused")),
     // Queued rows carrying quote, browser note and file-comment previews and their counts;
     // `queue-quotes` keeps the four main cases in view, `queue-quotes-more` adds three scrolling rows.
     ("queue-quotes", |s| quotes_scene(s, false)),

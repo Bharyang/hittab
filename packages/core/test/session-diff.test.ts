@@ -229,7 +229,7 @@ describe("Session.diff", () => {
               .pipe(Effect.andThen(SessionInbox.promote(database.db, bus, created.id, "steer")))
           yield* notice("Goal: edit both")
           yield* step(write("first.txt", "first by goal\n"), "recorded")
-          yield* notice("Goal, round 2")
+          yield* notice("Still to do: the second file. Carrying on.")
           yield* step(write("second.txt", "second by goal\n"), "recorded")
           yield* idle("succeeded")
           const rounds = [

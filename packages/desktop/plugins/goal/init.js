@@ -1,6 +1,6 @@
 // Desktop's built-in Goal plugin (`packages/gui-plugins/src/goal`): the session's `/goal` as a
-// pill above its composer with its own glyph, Following goal, Goal paused or Goal reached, and a
-// popover with the objective, the last reason and the actions that apply. The server's goal
+// bar joined to the top of its composer: the goal and how long it has run, with Delete, Pause or
+// Resume, and Edit beside it. A click opens it to what is done and what is still to do. The server's goal
 // plugin owns the goal and serves it over its RPC (`hittab.goal`): `get` reads it, `changed`
 // keeps it current, the actions run `/goal pause|resume|clear` as the session's command, and
 // Edit rewords it with `edit`.
@@ -26,7 +26,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const Server = ctx.GetService("Server");
     const Servers = ctx.GetService("Servers");
     const Toast = ctx.GetService("Toast");
-    const Popover = ctx.GetService("Popover");
     const Dialog = ctx.GetService("Dialog");
     // The words in the Edit dialog.
     const objective = ctx.CreateEditor("");
@@ -48,7 +47,6 @@ module.exports = plugin.defineWindow((ctx) => {
                 Server,
                 Servers,
                 Toast,
-                Popover,
                 Dialog,
                 objective,
                 changed,
@@ -92,15 +90,15 @@ module.exports = plugin.defineWindow((ctx) => {
         getController().onGoalChanged(event);
     });
 
-    ctx.AddComposerPill({
+    ctx.AddSlot({
         id: "goal",
-        show(props) {
-            if (!shared.hasGoal || !props.sessionId) {
+        at: "composer.before",
+        // Other plugins' content stays above it: the bar touches the composer.
+        order: 1000,
+        render(view, props) {
+            if (!shared.hasGoal || props.draft || !props.sessionId) {
                 return null;
             }
-            return getController().show(props);
-        },
-        renderMenu(view, props) {
             return getMenuMod().render(view, props, getController());
         },
     });

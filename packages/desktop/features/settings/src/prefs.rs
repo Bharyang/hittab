@@ -115,7 +115,7 @@ impl Worktree {
 choice! {
     /// What Enter does while the agent works (`general.followUpBehavior`); the alternate chord does
     /// the other.
-    FollowUp { Queue => "queue", "settings.general.row.followUpBehavior.queue", Steer => "steer", "settings.general.row.followUpBehavior.steer" } default Steer
+    FollowUp { Queue => "queue", "settings.general.row.followUpBehavior.queue", Steer => "steer", "settings.general.row.followUpBehavior.steer" } default Queue
 }
 
 choice! {

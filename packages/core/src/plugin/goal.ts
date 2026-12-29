@@ -44,6 +44,8 @@ const Verdict = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "blocked", "paused", "wait"]),
   reason: Schema.String,
   next_step: Schema.optionalKey(Schema.String),
+  finished: Schema.optionalKey(Schema.Array(Schema.String)),
+  left: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Work the user asked for along the way that the goal doesn't say yet. */
   added: Schema.optionalKey(Schema.Array(Schema.String)),
 })
@@ -91,7 +93,7 @@ export const Plugin = define({
         if (objective.length > MAX_OBJECTIVE)
           return { problem: `A goal is limited to ${MAX_OBJECTIVE} characters (got ${objective.length}).` }
         if (objective === goal.objective) return {}
-        const { reason: _, stalls: __, stopped: ___, ...kept } = goal
+        const { reason: _, stalls: __, stopped: ___, left: ____, ...kept } = goal
         const next: State = { ...kept, objective, updatedAt: yield* updatedAt(goal) }
         // Resuming a paused goal tells the model its new words.
         if (goal.status === "paused") {
@@ -139,7 +141,7 @@ export const Plugin = define({
       goal: State,
       status: "paused" | "complete",
       reason: string,
-      change: Partial<Pick<State, "objective" | "stopped">> = {},
+      change: Partial<Pick<State, "objective" | "stopped" | "finished" | "left">> = {},
     ) {
       yield* replace(sessionID, goal, { ...goal, ...change, status, reason, updatedAt: yield* updatedAt(goal) })
     })
@@ -302,21 +304,24 @@ export const Plugin = define({
         if (added.length > 0) yield* replace(sessionID, goal, { ...goal, objective, updatedAt: yield* updatedAt(goal) })
         return
       }
-      if (verdict.verdict === "done") return yield* settle(sessionID, goal, "complete", verdict.reason, { objective })
+      if (verdict.verdict === "done") return yield* settle(sessionID, goal, "complete", verdict.reason, { objective, ...parts(verdict), left: [] })
+      const progress = parts(verdict)
       if (verdict.verdict !== "continue")
         return yield* settle(sessionID, goal, "paused", verdict.reason, {
           objective,
+          ...progress,
           ...(verdict.verdict === "paused" && { stopped: true }),
         })
 
       const stalled = sameReason(goal.reason, verdict.reason) || !current.progress
       const stalls = stalled && added.length === 0 ? (goal.stalls ?? 0) + 1 : 0
       if (stalls >= MAX_STALLS)
-        return yield* settle(sessionID, goal, "paused", `Not making progress: ${verdict.reason}`, { objective })
+        return yield* settle(sessionID, goal, "paused", `Not making progress: ${verdict.reason}`, { objective, ...progress })
 
       const next = {
         ...goal,
         objective,
+        ...progress,
         rounds: goal.rounds + 1,
         stalls,
         reason: verdict.reason,
@@ -327,11 +332,14 @@ export const Plugin = define({
         sessionID,
         text: continuation(next, [
           added.length > 0 ? "The objective now includes what the user asked for along the way." : undefined,
-          verdict.reason, verdict.next_step && `Next step: ${verdict.next_step}`,
+          verdict.reason,
+          verdict.next_step && `Next step: ${verdict.next_step}`,
+          listed("Done so far", next.finished),
+          listed("Still to do", next.left),
         ]),
         metadata: { source: "goal", goalID: next.id },
         // People follow a long goal by what each round still has to do.
-        description: `${added.length > 0 ? `Added to the goal: ${truncate(added.join("; "), 160)}. ` : ""}Goal, round ${next.rounds + 1}: ${truncate(verdict.next_step || verdict.reason, 200)}`,
+        description: `${added.length > 0 ? `Added to the goal: ${truncate(added.join("; "), 160)}. ` : ""}${report(next, verdict.next_step || verdict.reason)}`,
       })
     })
 
@@ -352,7 +360,8 @@ export const Plugin = define({
     const before = Effect.fn("GoalPlugin.before")(function* (sessionID: Session.ID) {
       const waiting = (yield* sessions.inbox(sessionID)).flatMap((item) => (item.type === "user" ? [item.payload.text] : []))
       const said = yield* sessions.messages({ sessionID, order: "desc", limit: 100 })
-      const texts = [...waiting.reverse(), ...said.flatMap((x) => (x.type === "user" ? [x.text] : []))]
+      const last = yield* sessions.messages({ sessionID, order: "desc", limit: 1, type: "user" })
+      const texts = [...waiting.reverse(), ...last.flatMap((x) => (x.type === "user" ? [x.text] : []))]
       const asked = texts[0]?.trim()
       if (asked && asked.split(/\s+/).length > 3) return asked
       const answer = said
@@ -360,6 +369,23 @@ export const Plugin = define({
       if (answer?.type !== "assistant") return asked
       const text = answer.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n").trim()
       return `Finish what was agreed on last in this chat:\n${truncate(text, 1_000)}`
+    })
+
+    /** Someone who carries on with "the goal" when none is saved means what they asked for in this chat. */
+    const unfinished = Effect.fn("GoalPlugin.unfinished")(function* (sessionID: Session.ID, text: string) {
+      // Only their own messages: a long job has hundreds of the AI's between two of them.
+      const said = yield* sessions.messages({ sessionID, order: "desc", limit: 40, type: "user" })
+      const asked = said
+        .flatMap((x) => (x.type === "user" ? [x.text.trim()] : []))
+        .filter((x) => x.split(/\s+/).length > 4 && !GoalSpoken.continues(x))
+        .slice(0, 12)
+        .reverse()
+      if (asked.length === 0) return text.trim()
+      return [
+        "Finish everything the user asked for in this chat that isn't finished yet. First check which of it is already done. Their requests, oldest first:",
+        ...asked.map((x) => `- ${truncate(x, 250)}`),
+        `Now they wrote: ${truncate(text, 250)}`,
+      ].join("\n")
     })
 
     // A goal is often set in plain words, and one that paused by itself (a restart, an error, a question for the user)
@@ -370,16 +396,24 @@ export const Plugin = define({
         if (event.metadata?.source === "goal") return
         const spoken = GoalSpoken.objective(event.prompt.text)
         const goal = yield* read(sessionID)
-        if (spoken === undefined && goal?.status !== "paused") return
+        const carriesOn = GoalSpoken.continues(event.prompt.text)
+        if (spoken === undefined && !carriesOn && goal?.status !== "paused") return
         if ((yield* ctx.session.get({ sessionID })).parentID) return
-        const words = spoken === "" ? yield* before(sessionID) : spoken
-        if (goal && goal.status !== "complete") {
+        const isOpen = goal !== undefined && goal.status !== "complete"
+        const words =
+          carriesOn && !isOpen
+            ? yield* unfinished(sessionID, event.prompt.text)
+            : spoken?.earlier
+              ? [yield* before(sessionID), spoken.words].filter(Boolean).join("\n")
+              : spoken?.words
+        if (isOpen) {
           const added = words ? missing(goal.objective, [words]) : []
-          if (!words && isStopped(goal)) return
+          if (!words && !carriesOn && isStopped(goal)) return
           if (goal.status === "active" && added.length === 0) return
           return yield* write(sessionID, {
             id: goal.id,
             objective: extend(goal.objective, added),
+            ...standing(goal),
             status: "active",
             rounds: goal.status === "active" ? goal.rounds : 1,
             maxRounds: goal.maxRounds,
@@ -390,6 +424,7 @@ export const Plugin = define({
         // The message itself starts the goal, so taking it back takes the goal back. Sending it again changes nothing.
         if (!words || goal?.id === event.messageID) return
         event.metadata = { ...event.metadata, source: "goal", goalID: event.messageID }
+        const now = yield* Clock.currentTimeMillis
         yield* write(sessionID, {
           id: event.messageID,
           objective: words.slice(0, MAX_OBJECTIVE),
@@ -397,7 +432,8 @@ export const Plugin = define({
           rounds: 0,
           maxRounds: MAX_ROUNDS,
           boot: boot(),
-          updatedAt: yield* Clock.currentTimeMillis,
+          createdAt: now,
+          updatedAt: now,
         })
       }).pipe(
         (effect) => (event.metadata?.source === "goal" ? Effect.void : locks.withLock(event.sessionID)(effect)),
@@ -612,6 +648,7 @@ export const Plugin = define({
               const resumed: State = {
                 id: goal.id,
                 objective: goal.objective,
+                ...standing(goal),
                 status: "active",
                 // The resume continuation is the first round of the new budget.
                 rounds: 1,
@@ -639,6 +676,7 @@ export const Plugin = define({
               return yield* Effect.fail(
                 new Error(`A goal objective is limited to ${MAX_OBJECTIVE} characters (got ${text.length}).`),
               )
+            const now = yield* Clock.currentTimeMillis
             const created: State = {
               id: crypto.randomUUID(),
               objective: text,
@@ -646,7 +684,8 @@ export const Plugin = define({
               rounds: 0,
               maxRounds: MAX_ROUNDS,
               boot: boot(),
-              updatedAt: yield* Clock.currentTimeMillis,
+              createdAt: now,
+              updatedAt: now,
             }
             const session = yield* ctx.session.get({ sessionID: input.sessionID })
             // Titles come from the first user message, and a notice kickoff is not one, so name the Session here.
@@ -701,6 +740,34 @@ function extend(objective: string, requests: ReadonlyArray<string>) {
     const line = `${text.includes("\n\nAlso:\n- ") ? "\n- " : "\n\nAlso:\n- "}${truncate(request, 500)}`
     return text.length + line.length > MAX_OBJECTIVE ? text : text + line
   }, objective)
+}
+
+/** What the reviewer said is done and left. A verdict without them keeps the lists of the round before. */
+function parts(verdict: Verdict): Partial<Pick<State, "finished" | "left">> {
+  const tidy = (items: ReadonlyArray<string>) =>
+    items.flatMap((item) => (item.trim() ? [truncate(item.trim(), 140)] : [])).slice(0, 6)
+  return {
+    ...(verdict.finished && { finished: tidy(verdict.finished) }),
+    ...(verdict.left && { left: tidy(verdict.left) }),
+  }
+}
+
+const standing = (goal: State): Pick<State, "finished" | "left" | "createdAt"> => ({
+  ...(goal.createdAt && { createdAt: goal.createdAt }),
+  ...(goal.finished && { finished: goal.finished }),
+  ...(goal.left && { left: goal.left }),
+})
+
+function listed(title: string, items: ReadonlyArray<string> | undefined) {
+  return items?.length ? `${title}:\n${items.map((item) => `- ${item}`).join("\n")}` : undefined
+}
+
+/** The timeline's line between two rounds, for someone who follows the goal without reading code. */
+function report(goal: State, next: string) {
+  const line = (title: string, items: ReadonlyArray<string> | undefined) =>
+    items?.length ? `${title}: ${truncate(items.join("; "), 200)}. ` : ""
+  const left = line("Still to do", goal.left)
+  return `${line("Done so far", goal.finished)}${left || `Not finished yet: ${truncate(next, 200)} `}Carrying on.`
 }
 
 // Share the excerpt budget so a long follow-up cannot push out a short stop or a later reversal.

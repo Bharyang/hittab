@@ -9,7 +9,7 @@ import DESCRIPTION from "../todowrite.txt"
 export const name = "todowrite"
 
 export const Info = Schema.Struct({
-  content: Schema.String.annotate({ description: "Brief description of the task" }),
+  content: Schema.String.annotate({ description: "The task in a few everyday words, as a result the user will recognize, such as 'Customers can pay by card'" }),
   status: Schema.Literals(["pending", "in_progress", "completed", "cancelled"]).annotate({
     description: "Current status of the task: pending, in_progress, completed, cancelled",
   }),

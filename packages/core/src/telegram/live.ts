@@ -1,7 +1,13 @@
 export * as TelegramLive from "./live.js"
 
-import path from "node:path"
 import { TelegramFormat } from "./format.js"
+
+export interface Plan {
+  readonly goal?: string
+  readonly done: readonly string[]
+  readonly now?: string
+  readonly left: readonly string[]
+}
 
 /** What one chat is doing, as its message in Telegram tells it. */
 export interface State {
@@ -16,12 +22,14 @@ export interface State {
   at: number
   /** The steps before this one, oldest first. */
   past: string[]
-  /** Something the person wrote that the AI hasn't read yet. */
-  unread: boolean
+  /** What the work is made of: its task list, or else the goal's parts. */
+  plan: Plan
+  /** Messages that wait until the work before them is done. */
+  waiting: number
   /** The last thing the AI said. */
   said: string
-  readonly files: Set<string>
-  commands: number
+  /** Counts steps, to vary the words while it thinks. */
+  steps: number
   /** The names of calls whose input hasn't come yet. */
   readonly calls: Map<string, string>
 }
@@ -38,7 +46,6 @@ const THINKING = [
 export const thinking = (turn: number) => THINKING[turn % THINKING.length]!
 
 const text = (value: unknown) => (typeof value === "string" ? value : "")
-const file = (input: Readonly<Record<string, unknown>>) => path.basename(text(input.filePath) || text(input.path))
 const site = (url: string) => (URL.canParse(url) ? new URL(url).hostname : "")
 
 /** A step in the words of someone watching. A command can hold a password, so only its description is told. */
@@ -46,20 +53,20 @@ export function step(tool: string, input: Readonly<Record<string, unknown>> = {}
   const say = (words: string, about: string) => (about ? `${words} ${TelegramFormat.line(about, 80)}` : `${words}…`)
   switch (tool) {
     case "read":
-      return say("📖 Reading", file(input))
+      return "📖 Reading the project…"
     case "list":
     case "glob":
     case "grep":
-      return say("🔎 Looking through the code", input.pattern ? `for ${text(input.pattern)}` : "")
+      return "🔎 Looking through the project…"
     case "edit":
     case "patch":
-      return say("✏️ Editing", file(input))
+      return "✏️ Making the changes…"
     case "write":
-      return say("📝 Writing", file(input))
+      return "📝 Making something new…"
     case "shell":
-      return say("⚙️", text(input.description) || "Running a command")
+      return say("⚙️", text(input.description) || "Working on it")
     case "execute":
-      return "⚙️ Running a script…"
+      return "⚙️ Working on it…"
     case "websearch":
       return say("🌍 Searching the web", input.query ? `for ${text(input.query)}` : "")
     case "webfetch":
@@ -97,8 +104,6 @@ export function advance(state: State, now: string, at: number, detail = false) {
   state.at = at
 }
 
-const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`
-
 /** Seconds would change the message all the time, so they round to what a person cares about. */
 export function time(ms: number) {
   const seconds = Math.floor(ms / 1000)
@@ -109,17 +114,45 @@ export function time(ms: number) {
 
 export const first = (folder: string) => `🚀 On it, in ${folder}…`
 
+const LISTED = 5
+
+function list(title: string, items: readonly string[], keep: "first" | "last") {
+  if (items.length === 0) return ""
+  const shown = keep === "last" ? items.slice(-LISTED) : items.slice(0, LISTED)
+  const more = items.length - shown.length
+  return [
+    `${title}${items.length > 1 ? ` (${items.length})` : ""}`,
+    ...shown.map((x) => `• ${TelegramFormat.line(x, 120)}`),
+    ...(more > 0 ? [`• and ${more} more`] : []),
+  ].join("\n")
+}
+
+/** The task list of a `todowrite` call. */
+export function plan(input: Readonly<Record<string, unknown>>): Plan | undefined {
+  const todos = (Array.isArray(input.todos) ? input.todos : []).flatMap((x: unknown) =>
+    typeof x === "object" && x !== null && "content" in x && "status" in x && typeof x.content === "string"
+      ? [{ content: x.content, status: x.status }]
+      : [],
+  )
+  if (todos.length === 0) return undefined
+  const of = (status: string) => todos.flatMap((x) => (x.status === status ? [x.content] : []))
+  return { done: of("completed"), now: of("in_progress")[0], left: of("pending") }
+}
+
 export function render(state: State, now: number) {
   const waited = now - state.at
   return [
-    state.unread && "📨 Got your message. It reads it at its next step.",
-    state.past.map((x) => `✓ ${x}`).join("\n"),
+    state.plan.goal && `🎯 Goal: ${TelegramFormat.line(state.plan.goal, 140)}`,
+    list("✅ Done", state.plan.done, "last"),
+    state.plan.now && `🔨 Now: ${TelegramFormat.line(state.plan.now, 160)}`,
+    list("⬜ Still to do", state.plan.left, "first"),
+    // Without a plan, the last steps are all there is to follow it by.
+    state.plan.done.length + state.plan.left.length === 0 && state.past.map((x) => `✓ ${x}`).join("\n"),
     `${state.now}${waited >= 20_000 ? ` (${time(waited)})` : ""}`,
     state.said && `💬 ${TelegramFormat.cut(state.said, 600)}`,
     [
       now - state.since >= 10_000 && `⏱ ${time(now - state.since)}`,
-      state.files.size > 0 && `${count(state.files.size, "file")} changed`,
-      state.commands > 0 && count(state.commands, "command"),
+      state.waiting > 0 && `📥 ${state.waiting} waiting`,
       state.folder,
     ]
       .filter(Boolean)

@@ -8,6 +8,8 @@ ${objective}
 
 ${feedback}
 
-Take the next concrete step. Do not repeat work that is already done. Before you end the turn, verify the result against the objective and show the evidence: command output, test results or the relevant file contents.
+First tell the user where the goal stands, in a few short lines of everyday words: what is done so far, what is still to do, and that you are carrying on with it. No file names, commands or code. Then take the next concrete step. Do not repeat work that is already done, and keep your task list up to date if you have a tool for it.
+
+Before you end the turn, verify the result against the objective with your tools. The reviewer reads the tool results itself, so do not paste command output, test results or file contents into your message. Tell the user in everyday words what is done, what is still to do, and what you checked.
 
 If you are blocked and need something only the user can provide, such as a decision, credentials or a manual step, say so clearly and stop.

@@ -22,6 +22,7 @@ import type { Project } from "../project.js"
 import { Rpc } from "../rpc.js"
 import { Session } from "../session.js"
 import { SessionBackground } from "../session/background.js"
+import { SessionMessage } from "../session/message.js"
 import { TelegramFormat } from "./format.js"
 import { TelegramLive } from "./live.js"
 import type { TelegramRelay } from "./relay.js"
@@ -313,12 +314,30 @@ export const make = (deps: Deps) => {
       now: TelegramLive.thinking(message),
       at: now,
       past: [],
-      unread: false,
+      plan: { done: [], left: [] },
+      waiting: 0,
       said: "",
-      files: new Set(),
-      commands: 0,
+      steps: 0,
       calls: new Map(),
     })
+    yield* showPlan(session.id)
+  })
+
+  /** Goal, task list and waiting messages, as they are now. */
+  const showPlan = Effect.fnUntraced(function* (sessionID: Session.ID) {
+    const state = working.get(sessionID)
+    const session = state && (yield* get(sessionID))
+    if (!session) return
+    const goal = yield* goalOf(session)
+    const lined = yield* sessions.inbox(sessionID).pipe(Effect.orElseSucceed(() => []))
+    state.waiting = lined.filter((x) => x.type === "user" && x.delivery === "queue").length
+    if (goal?.status !== "active") return void (state.plan = { ...state.plan, goal: undefined })
+    const { now, done, left } = state.plan
+    // The task list is newer than the reviewer's, which only looks between rounds.
+    const isListed = done.length + left.length > 0 || now !== undefined
+    state.plan = isListed
+      ? { ...state.plan, goal: goal.objective }
+      : { goal: goal.objective, done: goal.finished ?? [], left: goal.left ?? [] }
   })
 
   /** Work that began on the computer, or a goal's next round, is told too. */
@@ -834,14 +853,30 @@ export const make = (deps: Deps) => {
     yield* follow(session.id)
     if (before && before !== session.id) yield* say(`💬 You're in ${name(session)} now.`, { session: session.id })
     const busy = yield* isRunning(session.id)
-    yield* sessions.prompt({
+    const admitted = yield* sessions.prompt({
       sessionID: session.id,
       text: message.text || "Look at this file.",
       ...(file && { files: [file] }),
+      // What it does now is finished first. They can still put this before it.
+      ...(busy && { delivery: "queue" as const }),
     })
     if (!busy || !working.has(session.id)) yield* showWorking(session, message.message)
-    const state = working.get(session.id)
-    if (busy && state) state.unread = true
+    yield* showPlan(session.id)
+    if (!busy) return
+    const waiting = working.get(session.id)?.waiting ?? 1
+    yield* say(
+      `📥 ${waiting > 1 ? `Number ${waiting} in line.` : "In line."} HitTab finishes what it's doing first, then does this by itself.`,
+      {
+        session: session.id,
+        replyTo: message.message,
+        buttons: [
+          [
+            { text: "⚡ Do it now", data: `q|${session.id}|${admitted.id}` },
+            { text: "🗑 Remove", data: `u|${session.id}|${admitted.id}` },
+          ],
+        ],
+      },
+    )
   })
 
   const field = (item: Asked) => item.form.fields[item.index]
@@ -1087,6 +1122,17 @@ export const make = (deps: Deps) => {
     if (kind === "c") return yield* openChat(sessionID)
     if (kind === "s") return yield* stop(sessionID)
     if (kind === "r") return yield* resume(sessionID)
+    if ((kind === "q" || kind === "u") && two) {
+      const inboxID = SessionMessage.ID.make(two)
+      const change = kind === "q" ? sessions.steerInbox : sessions.cancelInbox
+      const isChanged = yield* change({ sessionID, inboxID }).pipe(Effect.as(true), Effect.orElseSucceed(() => false))
+      yield* showPlan(sessionID)
+      if (!isChanged) return yield* edit(update.message, "HitTab already started on this.")
+      return yield* edit(
+        update.message,
+        kind === "q" ? "⚡ HitTab does this at its next step, then goes back to the rest." : "Removed. HitTab won't do this one.",
+      )
+    }
     if (kind === "e") {
       const session = yield* get(sessionID)
       const goal = session && (yield* goalOf(session))
@@ -1230,7 +1276,6 @@ export const make = (deps: Deps) => {
       Form.Event.Replied,
       Form.Event.Cancelled,
       SessionEvent.Step.Started,
-      SessionEvent.Step.Ended,
       SessionEvent.Text.Ended,
       SessionEvent.Reasoning.Started,
       SessionEvent.Tool.Input.Started,
@@ -1253,15 +1298,14 @@ export const make = (deps: Deps) => {
         const sessionID = event.data.sessionID
         if (event.type === "session.step.started")
           return doing(sessionID, (state) => {
-            state.unread = false
-            return TelegramLive.thinking(state.since + state.commands + state.files.size)
+            state.steps++
+            return TelegramLive.thinking(state.since + state.steps)
           }).pipe(
+            Effect.andThen(working.has(sessionID) ? quietly(showPlan(sessionID)) : Effect.void),
             Effect.andThen(Effect.sync(() => void stepped.add(sessionID))),
           )
         if (event.type === "session.reasoning.started")
-          return doing(sessionID, (state) => TelegramLive.thinking(state.since + state.commands + state.files.size))
-        if (event.type === "session.step.ended")
-          return doing(sessionID, (state) => void event.data.files?.forEach((x) => state.files.add(x)))
+          return doing(sessionID, (state) => TelegramLive.thinking(state.since + state.steps))
         if (event.type === "session.text.ended")
           return doing(sessionID, (state) => void (state.said = event.data.text.trim() || state.said))
         if (event.type === "session.tool.input.started")
@@ -1273,7 +1317,8 @@ export const make = (deps: Deps) => {
           return doing(sessionID, (state) => {
             const name = state.calls.get(event.data.id)
             state.calls.delete(event.data.id)
-            if (name === "shell") state.commands++
+            const plan = name === "todowrite" ? TelegramLive.plan(event.data.input) : undefined
+            if (plan) state.plan = { ...plan, goal: state.plan.goal }
             return name && TelegramLive.step(name, event.data.input)
           }, true)
         if (event.type === "session.tool.success") {

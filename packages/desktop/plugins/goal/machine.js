@@ -32,6 +32,10 @@ machine.new = function () {
     };
 };
 
+function words(list) {
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string" && x !== "") : [];
+}
+
 // `Goal.State` as the server sends it; null for `null` or anything unreadable.
 machine.parse = function (v) {
     if (v === null || typeof v !== "object") {
@@ -45,6 +49,10 @@ machine.parse = function (v) {
         objective: typeof v.objective === "string" ? v.objective : "",
         status,
         reason: typeof v.reason === "string" && v.reason !== "" ? v.reason : null,
+        finished: words(v.finished),
+        left: words(v.left),
+        createdAt: typeof v.createdAt === "number" ? v.createdAt : null,
+        updatedAt: typeof v.updatedAt === "number" ? v.updatedAt : 0,
     };
 };
 

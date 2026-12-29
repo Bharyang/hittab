@@ -6,19 +6,32 @@ const IS_GOAL = /\b(?:make|set)\s+(?:this|that|it|these)\s+(?:a|the|my|your|our)
 const TO_GOAL = /\b(?:add|put|include)\s+(?:this|that|it|these|them)(?:\s+too)?\s+(?:to|in|into)\s+(?:the|my|your|our)?\s*goals?\b/i
 // "add a goal to …", "new goal: …", "my goal is to …". The words after it are the goal, so all of it is kept.
 const STARTS =
-  /^\W*(?:(?:ok|okay|yes|please|also|and|now|then|can you|could you)[\s,]+)*(?:(?:add|set|create|start|make)\s+(?:a|another|new|the|this)\s+(?:new\s+)?goal\s*(?:to\b|for\b|of\b|:)|(?:my|the|our|new)\s+(?:new\s+)?goal\s*(?:is\b|:))/i
+  /(?:^|\n)[ \t"'*>-]*(?:(?:ok|okay|yes|please|also|and|now|then|can you|could you)[\s,]+)*(?:(?:add|set|create|start|make)\s+(?:a|another|new|the|this)\s+(?:new\s+)?goal\s*(?:to\b|for\b|of\b|:)|(?:(?:add|set|create)\s+)?(?:my|the|our|new)\s+(?:new\s+)?goal\s*(?:is\b|:)|(?:add|set)\s+goal\s*:)/i
 const NOT = /\b(?:don'?t|don’t|do not|never|without|instead of)\s+(?:\w+\s+){0,2}?(?:add|set|make|keep|save|use|mark|take|put|create|start)/i
-const ASKS = /^\W*(?:how|what|why|when|where|who|which|does|did|do|is|are|should)\b/i
+const ASKS = /^\W*(?:how|what|why|when|where|who|which|does|did|do|is|are|should)(?:['’]?s)?\b/i
+// "continue the remaining goals", "you forgot the previous goal", "get back to my goal".
+const CONTINUES =
+  /\b(?:continue|resume|finish|complete|keep\s+(?:working|going|improving)|(?:go|get|come)\s+back|return|forgot|forget|work\s+on)\b[^\n]{0,90}?\bgoals?\b/i
+const NOT_CONTINUES = /\b(?:don'?t|don’t|do not|never|stop|pause|without|instead of|remove|delete|clear|cancel)\b/i
+// What follows "add all this as a goal" and only makes sense with it: "and keep improving until it's final".
+const LEANS = /^\W*(?:and|until|till|then|so|but|with|again)\b/i
 const FILLER = /^(?:ok|okay|yes|yeah|please|also|and|now|then|so|just|can you|could you|too|as well|thanks|[\s,.!?:;-])*$/i
 
-/**
- * What someone wants as a goal when they say so in a message instead of using `/goal`. Empty when they point at
- * something said before, as in "add that as a goal". Undefined when the message sets no goal.
- */
-export function objective(text: string) {
+export interface Spoken {
+  readonly words: string
+  /** They point at something said before, as in "add that as a goal". */
+  readonly earlier: boolean
+}
+
+/** What someone wants as a goal when they say so in a message instead of using `/goal`. Undefined when it sets none. */
+export function objective(text: string): Spoken | undefined {
   if (NOT.test(text) || ASKS.test(text)) return undefined
   const said = [AS_GOAL, IS_GOAL, TO_GOAL].find((pattern) => pattern.test(text))
-  if (!said) return STARTS.test(text) ? text.trim() : undefined
+  if (!said) return STARTS.test(text) ? { words: text.trim(), earlier: false } : undefined
   const rest = text.replace(said, "").replace(/[ \t]{2,}/g, " ").trim()
-  return FILLER.test(rest) ? "" : rest
+  if (FILLER.test(rest)) return { words: "", earlier: true }
+  return { words: rest, earlier: LEANS.test(rest) && rest.split(/\s+/).length <= 15 }
 }
+
+/** They ask to carry on with a goal they set, or believe they set, before. */
+export const continues = (text: string) => !ASKS.test(text) && !NOT_CONTINUES.test(text) && CONTINUES.test(text)

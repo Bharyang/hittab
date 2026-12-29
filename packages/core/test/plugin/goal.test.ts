@@ -95,7 +95,7 @@ describe("goal plugin", () => {
       // Every round says in the timeline what it is for.
       expect(notices.map((message) => message.type === "synthetic" && message.description)).toEqual([
         "Goal: Make the test suite pass",
-        "Goal, round 2: Fix the date parser.",
+        "Not finished yet: Fix the date parser. Carrying on.",
       ])
       expect(notices[0]?.type === "synthetic" && notices[0].text).toContain(
         "<untrusted_objective>\nMake the test suite pass\n</untrusted_objective>",
@@ -1029,6 +1029,43 @@ describe("goal plugin", () => {
     }),
   )
 
+  it.live("works through the waiting messages one by one, then goes back to the goal", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const llm = yield* TestLLM.Test
+      const gate = yield* llm.gate()
+      const isAsked = (x: { messages: ReadonlyArray<Message> }, text: string) =>
+        x.messages.some((y) => Message.text(y) === text)
+      yield* sessions.command({ sessionID: session.id, command: "goal", text: "Make a website" })
+      yield* gate.started
+      yield* sessions.prompt({ sessionID: session.id, text: "Make a menu", delivery: "queue" })
+      yield* sessions.prompt({ sessionID: session.id, text: "Make a footer", delivery: "queue" })
+      yield* gate.release
+      yield* sessions.wait(session.id)
+      const requests = yield* llm.requests()
+      const menu = requests.findIndex((x) => isAsked(x, "Make a menu"))
+      const footer = requests.findIndex((x) => isAsked(x, "Make a footer"))
+      expect(menu).toBeGreaterThan(0)
+      expect(footer).toBeGreaterThan(menu)
+      const state = yield* goal(session.id)
+      expect(state?.objective).toContain("Make a website")
+      expect(requests.length).toBeGreaterThan(footer + 1)
+    }),
+  )
+
+  it.live("makes a goal of what was asked before when they carry on with one that was never saved", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      yield* sessions.prompt({ sessionID: session.id, text: "Build a booking page with a calendar" })
+      yield* sessions.wait(session.id)
+      yield* sessions.prompt({ sessionID: session.id, text: "Ok continue the remaining goal" })
+      yield* sessions.wait(session.id)
+      expect((yield* goal(session.id))?.objective).toContain("Build a booking page with a calendar")
+    }),
+  )
+
   it.live("without a goal, tells the model that a message sent while it works is an addition", () =>
     Effect.gen(function* () {
       const session = yield* project()
@@ -1062,7 +1099,25 @@ describe("goals in plain words", () => {
     ["Continue the goal", undefined],
     ["what is the goal", undefined],
   ] as const)
-    test(text, () => expect(GoalSpoken.objective(text)).toBe(objective))
+    test(text, () => expect(GoalSpoken.objective(text)?.words).toBe(objective))
+
+  test("a link before it and a leaning end don't hide the goal", () => {
+    expect(GoalSpoken.objective("https://example.com/skills\n\nMake a goal to turn it into a sales agent")?.earlier).toBe(false)
+    expect(GoalSpoken.objective("Add all of this as a goal and keep improving until its final")).toEqual({
+      words: "and keep improving until its final",
+      earlier: true,
+    })
+  })
+
+  for (const [text, continues] of [
+    ["Ok continue remaining task goal", true],
+    ["You forgot previous goal", true],
+    ["Continue improvement goals", true],
+    ["Whats remaining goal now", false],
+    ["stop working on the goal", false],
+    ["Continue", false],
+  ] as const)
+    test(`carries on: ${text}`, () => expect(GoalSpoken.continues(text)).toBe(continues))
 })
 
 const REVIEW_MARKER = "You are now the reviewer for the session's goal"

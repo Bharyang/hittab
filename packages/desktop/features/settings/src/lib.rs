@@ -319,6 +319,7 @@ impl Settings {
         m.insert("language".into(), json!(self.language));
         m.insert("workspaces".into(), json!({ "startIn": self.start_in.name(), "worktree": self.worktree.name(), "lastUsed": self.last_used }));
         m.insert("followUpBehavior".into(), json!(self.follow_up.name()));
+        m.insert("followUpSaved".into(), json!(true));
         m.insert("pinchZoom".into(), json!(self.pinch_zoom));
         m.insert("spellcheck".into(), json!(self.spellcheck));
         m.insert("spellcheckLanguages".into(), json!(self.spellcheck_languages));
@@ -406,7 +407,8 @@ impl Settings {
                         .collect()
                 })
                 .unwrap_or_default(),
-            follow_up: FollowUp::parse(v["followUpBehavior"].as_str()),
+            // Older versions wrote their default, Steer, for everyone, so only a value saved since counts.
+            follow_up: FollowUp::parse(v["followUpBehavior"].as_str().filter(|_| v["followUpSaved"] == true)),
             pinch_zoom: v["pinchZoom"].as_bool().unwrap_or(d.pinch_zoom),
             spellcheck: v["spellcheck"].as_bool().unwrap_or(d.spellcheck),
             close_to_tray: v["closeToTray"].as_bool().unwrap_or(d.close_to_tray),

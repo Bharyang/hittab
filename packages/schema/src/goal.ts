@@ -16,6 +16,9 @@ export const State = Schema.Struct({
   previous: optional(Schema.String),
   /** Why the goal last changed: the reviewer's reason, or what paused it. */
   reason: optional(Schema.String),
+  /** The parts the reviewer saw done, and those it still misses, in words for the user. */
+  finished: optional(Schema.Array(Schema.String)),
+  left: optional(Schema.Array(Schema.String)),
   /** The user stopped it. A goal that paused by itself carries on with their next message. */
   stopped: optional(Schema.Boolean),
   /** Continuations sent since the goal was set or last resumed. */
@@ -26,6 +29,7 @@ export const State = Schema.Struct({
   stalls: optional(Schema.Number),
   /** The server process that armed the goal. */
   boot: Schema.String,
+  createdAt: optional(Schema.Number),
   updatedAt: Schema.Number,
 }).annotate({ identifier: "Goal.State" })
 

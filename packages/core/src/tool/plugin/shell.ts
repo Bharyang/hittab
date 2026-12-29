@@ -81,7 +81,7 @@ export const Input = Schema.Struct({
   command: Schema.String.annotate({ description: "Shell command string to execute" }),
   description: Schema.optionalKey(Schema.String).annotate({
     description:
-      "Always give this. What the command is for, in 3 to 8 plain words that someone who doesn't write code understands, such as 'Run the login tests'. The person sees it instead of the command. Never put secrets in it.",
+      "Always give this. What the command is for, in 3 to 8 everyday words for someone who doesn't write code: its aim, not its parts, such as 'Check that login works', never 'Check company_id column in jobs table'. The person sees it instead of the command. Never put secrets in it.",
   }),
   workdir: Schema.optionalKey(Schema.String).annotate({
     description:
