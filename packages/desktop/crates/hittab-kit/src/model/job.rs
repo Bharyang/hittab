@@ -191,8 +191,10 @@ impl JobInfo {
     }
 
     /// Background work that keeps a session working after its execution ends.
+    /// Commands do not: one left running, such as a preview server, would mark an idle chat as
+    /// working for days. When one ends, its notice starts the session again by itself.
     pub fn is_working_background(&self) -> bool {
-        self.is_running() && matches!(self.kind, JobKind::CodeMode | JobKind::Shell { persistent: false, .. })
+        self.is_running() && self.is_codemode()
     }
 
     fn working_key(&self) -> Option<(&str, Option<i64>)> {

@@ -92,8 +92,14 @@ jobs:
           xdotool key ctrl+a; xdotool type --delay 30 "Write two notes and a title"; sleep 1; shot changes-9-edited
           xdotool key ctrl+Return; sleep 2; shot changes-9-saved
           type_in "Then add a title" 10; shot changes-10-waiting; sleep 8; shot changes-10-later
+          # A finished chat must look finished, also with a command left running.
+          type_in "Leave a preview running" 11; sleep 20; shot changes-11-left-running
+          type_in "Take your time" 12; sleep 6; type_in "Do this later" 12-later; type_in "Do this first" 12-first; shot changes-12-waiting
+          # Steer, on the second waiting message.
+          xdotool mousemove 1021 632 click 1; sleep 2; shot changes-12-steered; sleep 35; shot changes-12-end
           find "$HOME" -name 'hittab*.log' -exec cp {} shots/ \; || true
-          cat shots/model.log; grep -q "GOAL MET" shots/model.log; exit 0
+          cat shots/model.log; grep -q "GOAL MET" shots/model.log
+          test "$(grep -o 'DID [A-Z]*' shots/model.log | uniq | tr '\n' ' ')" = "DID FIRST DID LATER "; exit 0
           fi
           if [ "$PARTS" != agent ]; then
           use standin/stand-in browser "Check the browser" "$standin"

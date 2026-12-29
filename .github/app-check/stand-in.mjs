@@ -50,6 +50,14 @@ function changing(messages) {
     return reviews++ === 0
       ? { text: '{"verdict":"continue","reason":"The second note is missing.","next_step":"Write the second note."}' }
       : (log("GOAL MET"), { text: '{"verdict":"done","reason":"Both notes are there."}' })
+  // A command left running after the answer, then two messages that wait while a slow command runs.
+  const said = words(messages.findLast((message) => message.role === "user"))
+  const ran = last.role === "tool"
+  if (said.includes("Do this first")) return (log("DID FIRST"), { text: "That one came first." })
+  if (said.includes("Do this later")) return (log("DID LATER"), { text: "And this one came after it." })
+  if (said.includes("Leave a preview running"))
+    return ran ? { text: "The preview is running." } : { tool: "shell", input: { command: "sleep 900", background: true } }
+  if (said.includes("Take your time")) return ran ? { text: "That took a while." } : { tool: "shell", input: { command: "sleep 25" } }
   if (all.includes("A goal is now active")) {
     if (all.includes("changed second")) return { text: "Both notes are written." }
     if (all.includes("Write the second note")) return write("The first note is there, so now I'm writing the second one.", `await tools.write({ path: "second.txt", content: "two\\n" })`, "second")
