@@ -1,8 +1,8 @@
 //! Named `--scene` fixtures for the queued-prompt composer dock (`queue*`).
 
 use hittab_kit::model::{
-    CommentOrigin, Delivery, DiffSide, FileComment, InboxItem, NoteComment, PromptComment, Quote,
-    parse_inbox_item,
+    Assistant, CommentOrigin, Delivery, DiffSide, FileComment, InboxItem, Message, NoteComment,
+    Notice, NoticeKind, Part, PromptComment, Quote, ToolPayload, ToolStatus, parse_inbox_item,
 };
 use serde_json::{Value, json};
 
@@ -44,6 +44,25 @@ fn goal_scene(s: &mut App, n: usize, status: &str) {
     });
     // Its plugin starts after the first frame.
     *s.fixture_run.playback = [(1.0, "rpc.hittab.goal.changed".into(), goal.clone()), (3.0, "rpc.hittab.goal.changed".into(), goal)].into();
+}
+
+/// The `todos*` scenes: the agent at work with a task list, which must not show when it is from
+/// before the prompt that began the current work (`old`).
+fn todos_scene(s: &mut App, old: bool) {
+    crate::scenes::busy_scene(s);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let Some(t) = s.transcripts.get_mut(&id) else { return };
+    let input = json!({ "todos": [
+        { "content": "Customers can log in", "status": "completed" },
+        { "content": "Customers can pay by card", "status": "in_progress" },
+        { "content": "Receipts go out by email", "status": "pending" },
+    ] });
+    let call = Part::tool("call_scene_todos", "todowrite", ToolStatus::Completed, Vec::new(), ToolPayload::new("todowrite", input, json!({})));
+    t.messages.push(Message::Assistant(Assistant { id: "msg_zztodos0".into(), completed: None.into(), parts: vec![call].into(), ..Default::default() }));
+    if old {
+        t.messages.push(Message::Notice(Notice { id: "msg_zztodos1".into(), kind: NoticeKind::Idle(None) }));
+        t.messages.push(Message::User { id: "msg_zztodos2".into(), text: "Add a goal to build the admin menu".to_owned().into() });
+    }
 }
 
 /// `queue-quotes` and `queue-quotes-more`: queued rows with the quote, note and file-comment
@@ -225,6 +244,8 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("goal", |s| goal_scene(s, 0, "active")),
     ("goal-queue", |s| goal_scene(s, 2, "active")),
     ("goal-paused", |s| goal_scene(s, 0, "paused")),
+    ("todos", |s| todos_scene(s, false)),
+    ("todos-old", |s| todos_scene(s, true)),
     // Queued rows carrying quote, browser note and file-comment previews and their counts;
     // `queue-quotes` keeps the four main cases in view, `queue-quotes-more` adds three scrolling rows.
     ("queue-quotes", |s| quotes_scene(s, false)),

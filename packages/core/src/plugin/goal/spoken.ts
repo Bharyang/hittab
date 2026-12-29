@@ -15,22 +15,26 @@ const CONTINUES =
 const NOT_CONTINUES = /\b(?:don'?t|don’t|do not|never|stop|pause|without|instead of|remove|delete|clear|cancel)\b/i
 // What follows "add all this as a goal" and only makes sense with it: "and keep improving until it's final".
 const LEANS = /^\W*(?:and|until|till|then|so|but|with|again)\b/i
+const ALSO = /\b(?:also|too|as well)\b/i
 const FILLER = /^(?:ok|okay|yes|yeah|please|also|and|now|then|so|just|can you|could you|too|as well|thanks|[\s,.!?:;-])*$/i
 
 export interface Spoken {
   readonly words: string
   /** They point at something said before, as in "add that as a goal". */
   readonly earlier: boolean
+  /** They say it belongs to the goal there already is, as in "add this to the goal". */
+  readonly adds: boolean
 }
 
 /** What someone wants as a goal when they say so in a message instead of using `/goal`. Undefined when it sets none. */
 export function objective(text: string): Spoken | undefined {
   if (NOT.test(text) || ASKS.test(text)) return undefined
   const said = [AS_GOAL, IS_GOAL, TO_GOAL].find((pattern) => pattern.test(text))
-  if (!said) return STARTS.test(text) ? { words: text.trim(), earlier: false } : undefined
+  if (!said) return STARTS.test(text) ? { words: text.trim(), earlier: false, adds: ALSO.test(text) } : undefined
+  const adds = said === TO_GOAL || ALSO.test(text)
   const rest = text.replace(said, "").replace(/[ \t]{2,}/g, " ").trim()
-  if (FILLER.test(rest)) return { words: "", earlier: true }
-  return { words: rest, earlier: LEANS.test(rest) && rest.split(/\s+/).length <= 15 }
+  if (FILLER.test(rest)) return { words: "", earlier: true, adds }
+  return { words: rest, earlier: LEANS.test(rest) && rest.split(/\s+/).length <= 15, adds }
 }
 
 /** They ask to carry on with a goal they set, or believe they set, before. */

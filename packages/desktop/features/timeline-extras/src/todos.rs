@@ -11,7 +11,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 use std::time::Duration;
 
-use hittab_kit::model::{Message, Part, ToolPart, ToolStatus, Transcript};
+use hittab_kit::model::{Message, Part, ToolPart, ToolStatus, Transcript, run_start};
 use rune::{El, Icon, Shape, TextStyle, Tween, Tx, canvas, col, el, icon, row, text};
 use rune_knobs::Knobs;
 use serde_json::Value;
@@ -197,7 +197,8 @@ pub fn plan_cache_bytes() -> usize {
 /// The plan in a transcript: the latest completed `todowrite` call's todos, among the messages
 /// a staged revert at `boundary` leaves.
 pub fn session_todos(t: &Transcript, boundary: Option<&str>) -> Vec<Todo> {
-    latest_plan_tool(&t.messages[..t.visible_len(boundary)], 0)
+    let visible = &t.messages[..t.visible_len(boundary)];
+    latest_plan_tool(visible, run_start(visible))
         .map_or_else(Vec::new, |(_, tool)| parse(&tool.payload.input()))
 }
 
@@ -291,13 +292,14 @@ fn shown_todos_rc(host: &dyn TodosHost, id: &str) -> Rc<[Todo]> {
                 match changed_from {
                     Some(low) => {
                         let from = low.min(prev_vis).min(vis);
-                        if let Some(found) = latest_plan_tool(visible, from) {
+                        let start = run_start(visible);
+                        if let Some(found) = latest_plan_tool(visible, from.max(start)) {
                             cached.apply_tool(Some(found));
-                        } else if cached.at.is_some_and(|pos| pos >= from) {
-                            cached.apply_tool(latest_plan_tool(&visible[..from], 0));
+                        } else if cached.at.is_some_and(|pos| pos >= from || pos < start) {
+                            cached.apply_tool(latest_plan_tool(&visible[..from], start));
                         }
                     }
-                    None => cached.apply_tool(latest_plan_tool(visible, 0)),
+                    None => cached.apply_tool(latest_plan_tool(visible, run_start(visible))),
                 }
                 let out = cached.shown();
                 trim_plan_budget(entries);
@@ -309,7 +311,8 @@ fn shown_todos_rc(host: &dyn TodosHost, id: &str) -> Rc<[Todo]> {
             cached.all_ver = all_ver;
             cached.visible_len = vis;
             cached.revert = revert.map(str::to_owned);
-            cached.apply_tool(latest_plan_tool(&t.messages[..vis], 0));
+            let visible = &t.messages[..vis];
+            cached.apply_tool(latest_plan_tool(visible, run_start(visible)));
             let out = cached.shown();
             trim_plan_budget(entries);
             return out;
@@ -321,7 +324,8 @@ fn shown_todos_rc(host: &dyn TodosHost, id: &str) -> Rc<[Todo]> {
             visible_len: vis, revert: revert.map(str::to_owned), todos: empty_todos(),
             has_unfinished: false, at: None, tool_key: None,
         };
-        entry.apply_tool(latest_plan_tool(&t.messages[..vis], 0));
+        let visible = &t.messages[..vis];
+        entry.apply_tool(latest_plan_tool(visible, run_start(visible)));
         let out = entry.shown();
         entries.insert(0, entry);
         trim_plan_budget(entries);

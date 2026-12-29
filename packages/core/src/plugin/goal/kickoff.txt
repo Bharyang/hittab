@@ -8,6 +8,8 @@ ${objective}
 
 Start now. Treat the objective as your directive and do not stop to ask what to do next.
 
+Begin a new task list that holds only what this goal needs. Leave out items of earlier work it does not cover, even unfinished ones, and do not go back to that work.
+
 When you end a turn, a reviewer checks the conversation against the objective. If it is not met yet, you are asked to continue. The reviewer only trusts evidence it can see in your tool results, so verify your work with tools: run it, test it or read it back. A claim without evidence does not count. The reviewer reads those results itself, so do not paste command output or file contents into your message.
 
 Your messages are for the user, who may not write code. Whenever you report, say in everyday words what is done so far, what the goal still needs, and that you are carrying on.

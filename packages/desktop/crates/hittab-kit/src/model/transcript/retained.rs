@@ -98,6 +98,25 @@ impl Transcript {
     }
 }
 
+/// Where the current work began: the last prompt sent after the session had come to rest. A list
+/// from before it belongs to older work, so it never comes back when new work starts.
+pub fn run_start(messages: &[Message]) -> usize {
+    let mut prompt = None;
+    for (i, m) in messages.iter().enumerate().rev() {
+        match m {
+            Message::User { .. } => prompt = Some(i),
+            Message::Assistant(_) => prompt = None,
+            Message::Notice(n) if matches!(n.kind, NoticeKind::Idle(..)) => {
+                if let Some(at) = prompt {
+                    return at;
+                }
+            }
+            _ => {}
+        }
+    }
+    0
+}
+
 fn opt_cap(s: Option<&String>) -> usize {
     s.map_or(0, String::capacity)
 }

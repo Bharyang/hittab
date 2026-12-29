@@ -83,7 +83,6 @@ menu.render = function (view, props, deps) {
                     role: "button",
                     focusable: true,
                     label: `${title}: ${goal.objective}`,
-                    expanded: isOpen,
                     onPress: () => deps.toggle(skey),
                 },
                 [

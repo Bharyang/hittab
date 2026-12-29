@@ -1066,6 +1066,44 @@ describe("goal plugin", () => {
     }),
   )
 
+  it.live("leaves what they asked before their newest goal out of it", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const storage = yield* goals
+      const wanted = "Add a goal to add a separate admin menu for every module. Copy all features and work on this as a goal very deeply"
+      yield* sessions.prompt({ sessionID: session.id, text: "Turn the CRM into a whole sales agent" })
+      yield* sessions.wait(session.id)
+      yield* sessions.prompt({ sessionID: session.id, text: wanted })
+      yield* sessions.wait(session.id)
+      expect((yield* goal(session.id))?.objective).toBe(wanted)
+      // As in an older version, which never saved it.
+      yield* storage.remove(`session:${session.id}`)
+      yield* sessions.prompt({ sessionID: session.id, text: "Continue goal" })
+      yield* sessions.wait(session.id)
+      const again = (yield* goal(session.id))?.objective
+      expect(again).toContain("a separate admin menu")
+      expect(again).not.toContain("sales agent")
+    }),
+  )
+
+  it.live("starts a new goal in place of a paused one, unless it comes on top", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const storage = yield* goals
+      const paused = { id: "msg_old", objective: "Turn the CRM into a sales agent", status: "paused", rounds: 3, maxRounds: 50, boot: "old", createdAt: 1, updatedAt: 1 }
+      yield* storage.set(`session:${session.id}`, paused)
+      yield* sessions.prompt({ sessionID: session.id, text: "Also add a footer as part of it, add this to the goal" })
+      yield* sessions.wait(session.id)
+      expect((yield* goal(session.id))?.objective).toContain("sales agent")
+      yield* storage.set(`session:${session.id}`, paused)
+      yield* sessions.prompt({ sessionID: session.id, text: "Add a goal to build the admin menu" })
+      yield* sessions.wait(session.id)
+      expect((yield* goal(session.id))?.objective).toBe("Add a goal to build the admin menu")
+    }),
+  )
+
   it.live("without a goal, tells the model that a message sent while it works is an addition", () =>
     Effect.gen(function* () {
       const session = yield* project()
@@ -1106,6 +1144,7 @@ describe("goals in plain words", () => {
     expect(GoalSpoken.objective("Add all of this as a goal and keep improving until its final")).toEqual({
       words: "and keep improving until its final",
       earlier: true,
+      adds: false,
     })
   })
 

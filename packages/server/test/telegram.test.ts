@@ -431,6 +431,8 @@ it.live(
       yield* phone.shows("Pictures are off", from)
       from = phone.write("look at the picture again")
       yield* phone.shows("Here:", from)
+      // Its pictures would follow the text, so give them the time before they are turned on again.
+      yield* Effect.sleep("500 millis")
       from = phone.write("/pictures")
       yield* phone.shows("Pictures are on", from)
       const photos = phone.sent.filter((x) => x.method === "photo")

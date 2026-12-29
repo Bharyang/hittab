@@ -12,6 +12,7 @@ pub(crate) use self::streaming::store_bytes as streaming_store_bytes;
 pub use self::append_proof::TextAppendProof;
 pub use self::order::message_created;
 pub(super) use self::append_proof::{AppendEvent, TextAppendTracker};
+pub use self::retained::run_start;
 pub(super) use self::retained::shrink_messages_slack;
 
 use std::collections::{BTreeSet, HashSet};

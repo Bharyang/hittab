@@ -3,6 +3,7 @@ Create and update a todo list for the current session. The user follows it to kn
 Use it proactively when a task has 3 or more distinct steps, or when the user gives several tasks or asks for a todo list. Skip it for a single simple task or a purely conversational request. When in doubt, use it.
 
 - Send the full list on every call; it replaces the previous one.
-- Keep unfinished earlier requests in the list when the user asks for something new.
+- When the user adds something while you are still working, keep what is unfinished in the list.
+- When they ask for something new after you had stopped, or set a new goal, begin a new list with only that. Do not carry old items over.
 - Mark items `in_progress` when you start them and `completed` as soon as they're actually done.
 - Only call it when the list changes.

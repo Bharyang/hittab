@@ -375,9 +375,12 @@ export const Plugin = define({
     const unfinished = Effect.fn("GoalPlugin.unfinished")(function* (sessionID: Session.ID, text: string) {
       // Only their own messages: a long job has hundreds of the AI's between two of them.
       const said = yield* sessions.messages({ sessionID, order: "desc", limit: 40, type: "user" })
-      const asked = said
-        .flatMap((x) => (x.type === "user" ? [x.text.trim()] : []))
-        .filter((x) => x.split(/\s+/).length > 4 && !GoalSpoken.continues(x))
+      const texts = said.flatMap((x) => (x.type === "user" ? [x.text.trim()] : []))
+      // What they asked before their latest goal belongs to older work.
+      const start = texts.findIndex((x) => GoalSpoken.objective(x)?.earlier === false)
+      const asked = texts
+        .slice(0, start === -1 ? undefined : start + 1)
+        .filter((x) => GoalSpoken.objective(x) || (x.split(/\s+/).length > 4 && !GoalSpoken.continues(x)))
         .slice(0, 12)
         .reverse()
       if (asked.length === 0) return text.trim()
@@ -396,10 +399,13 @@ export const Plugin = define({
         if (event.metadata?.source === "goal") return
         const spoken = GoalSpoken.objective(event.prompt.text)
         const goal = yield* read(sessionID)
-        const carriesOn = GoalSpoken.continues(event.prompt.text)
+        // Someone naming a new goal may also write "work on this goal", which isn't about an older one.
+        const carriesOn = spoken === undefined && GoalSpoken.continues(event.prompt.text)
         if (spoken === undefined && !carriesOn && goal?.status !== "paused") return
         if ((yield* ctx.session.get({ sessionID })).parentID) return
-        const isOpen = goal !== undefined && goal.status !== "complete"
+        // A new goal takes the place of one that no longer runs, unless they say it comes on top.
+        const isReplaced = spoken !== undefined && !spoken.adds && goal?.status === "paused"
+        const isOpen = goal !== undefined && goal.status !== "complete" && !isReplaced
         const words =
           carriesOn && !isOpen
             ? yield* unfinished(sessionID, event.prompt.text)
