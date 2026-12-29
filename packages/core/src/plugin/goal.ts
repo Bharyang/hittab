@@ -279,7 +279,12 @@ export const Plugin = define({
       const shells = background.flatMap((work) =>
         work.kind === "shell" && work.sessionID === sessionID ? [work.command] : [],
       )
-      const verdict = yield* judge(sessionID, goal, shells, current.users)
+      const reviewed = yield* judge(sessionID, goal, shells, current.users)
+      // A reviewer can call a goal done and still list parts of it that aren't.
+      const verdict: typeof reviewed =
+        typeof reviewed === "object" && reviewed.verdict === "done" && reviewed.left?.some((item) => item.trim())
+          ? { ...reviewed, verdict: "continue", reason: `Not everything is done yet: ${reviewed.left.join("; ")}` }
+          : reviewed
       // A pause and resume can preserve the goal ID while invalidating the review.
       if (yield* SessionInbox.has(database.db, sessionID, "input")) return
       if (!sameRevision(yield* snapshot(sessionID), goal)) return
@@ -386,7 +391,7 @@ export const Plugin = define({
       if (asked.length === 0) return text.trim()
       return [
         "Finish everything the user asked for in this chat that isn't finished yet. First check which of it is already done. Their requests, oldest first:",
-        ...asked.map((x) => `- ${truncate(x, 250)}`),
+        ...asked.map((x) => `- ${truncate(GoalSpoken.objective(x)?.words || x, 250)}`),
         `Now they wrote: ${truncate(text, 250)}`,
       ].join("\n")
     })
@@ -633,7 +638,7 @@ export const Plugin = define({
         description: "keep working until an objective is met [pause|resume|clear]",
         execute: (input) =>
           Effect.gen(function* () {
-            const text = unquote(input.prompt.text.trim())
+            const text = GoalSpoken.work(unquote(input.prompt.text.trim()))
             const control = text.toLowerCase()
             const goal = yield* read(input.sessionID)
             if (text === "") return yield* Effect.fail(new Error(goal ? `${describe(goal)}\n${USAGE}` : USAGE))

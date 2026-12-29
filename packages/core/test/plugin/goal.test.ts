@@ -1076,7 +1076,7 @@ describe("goal plugin", () => {
       yield* sessions.wait(session.id)
       yield* sessions.prompt({ sessionID: session.id, text: wanted })
       yield* sessions.wait(session.id)
-      expect((yield* goal(session.id))?.objective).toBe(wanted)
+      expect((yield* goal(session.id))?.objective).toBe(wanted.replace("Add a goal to add", "Add"))
       // As in an older version, which never saved it.
       yield* storage.remove(`session:${session.id}`)
       yield* sessions.prompt({ sessionID: session.id, text: "Continue goal" })
@@ -1084,6 +1084,22 @@ describe("goal plugin", () => {
       const again = (yield* goal(session.id))?.objective
       expect(again).toContain("a separate admin menu")
       expect(again).not.toContain("sales agent")
+    }),
+  )
+
+  it.live("isn't done while the reviewer still lists parts of it", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const verdicts = reviewer(
+        '{"verdict":"done","reason":"A goal document was added.","finished":["The plan"],"left":["The bot itself"]}',
+        '{"verdict":"done","reason":"The bot answers.","finished":["The bot"],"left":[]}',
+      )
+      yield* serve(verdicts.respond)
+      yield* sessions.prompt({ sessionID: session.id, text: "Add a goal to build the bot" })
+      yield* sessions.wait(session.id)
+      expect(verdicts.asked()).toBe(2)
+      expect(yield* goal(session.id)).toMatchObject({ objective: "Build the bot", status: "complete", reason: "The bot answers." })
     }),
   )
 
@@ -1100,7 +1116,7 @@ describe("goal plugin", () => {
       yield* storage.set(`session:${session.id}`, paused)
       yield* sessions.prompt({ sessionID: session.id, text: "Add a goal to build the admin menu" })
       yield* sessions.wait(session.id)
-      expect((yield* goal(session.id))?.objective).toBe("Add a goal to build the admin menu")
+      expect((yield* goal(session.id))?.objective).toBe("Build the admin menu")
     }),
   )
 
@@ -1129,8 +1145,11 @@ describe("goals in plain words", () => {
     ["ok add this as a goal please", ""],
     ["also add this to the goal", ""],
     ["Fix the login. Make this the goal", "Fix the login."],
-    ["Add a goal to finish the shop", "Add a goal to finish the shop"],
-    ["my goal is to ship on Friday", "my goal is to ship on Friday"],
+    ["Add a goal to finish the shop", "Finish the shop"],
+    ["my goal is to ship on Friday", "Ship on Friday"],
+    ["New goal: a shop with card payments", "A shop with card payments"],
+    ["Add a goal to make our agent powerful, copy features from https://example.com/bot \n\nAdd a goal", "Make our agent powerful, copy features from https://example.com/bot"],
+    ["https://example.com/skills\n\nMake a goal to turn it into a sales agent", "https://example.com/skills\n\nturn it into a sales agent"],
     ["don't add this as a goal", undefined],
     ["how do I add this as a goal?", undefined],
     ["add goal edit option", undefined],
