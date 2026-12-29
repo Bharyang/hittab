@@ -51,8 +51,10 @@ function changing(messages) {
       ? { text: '{"verdict":"continue","reason":"The second note is missing.","next_step":"Write the second note."}' }
       : (log("GOAL MET"), { text: '{"verdict":"done","reason":"Both notes are there."}' })
   // A command left running after the answer, then two messages that wait while a slow command runs.
-  const said = words(messages.findLast((message) => message.role === "user"))
-  const ran = last.role === "tool"
+  // A steered message comes with a notice about the command it moved aside, so read everything since the last answer.
+  const recent = messages.slice(messages.findLastIndex((message) => message.role === "assistant") + 1).filter((message) => message.role === "user")
+  const said = recent.length > 0 ? recent.map(words).join("\n") : words(messages.findLast((message) => message.role === "user"))
+  const ran = recent.length === 0
   if (said.includes("Do this first")) return (log("DID FIRST"), { text: "That one came first." })
   if (said.includes("Do this later")) return (log("DID LATER"), { text: "And this one came after it." })
   if (said.includes("Leave a preview running"))
