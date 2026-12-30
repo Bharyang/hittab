@@ -79,12 +79,14 @@ function outside() {
       if (body.tools?.length && text.includes("<background-result")) return new Response(`${say({ role: "assistant", content: "That search ended." })}${say({}, "stop")}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
       if (body.tools?.length && last.role === "user" && text.includes("search in the background"))
         return new Response(`${call("shell", { command: "sleep 3", description: "Search", background: true })}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
-      if (body.tools?.length && text.includes("wait here")) await new Promise<void>((resolve) => (release = resolve))
+      if (body.tools?.length && /wait here/i.test(text)) await new Promise<void>((resolve) => (release = resolve))
       const answer =
         !body.tools?.length || last.role === "tool"
           ? say({ role: "assistant", content: last.role === "tool" ? (said.includes("look at the picture") ? "Here: ![shot](shot.png) ![other](../secret.png)" : `Tool said ${text}`) : "A title" }) + say({}, "stop")
           : text.includes("change a file")
             ? call("write", { path: "hello.txt", content: "one\ntwo\n" })
+          : text.includes("leave a step open")
+            ? call("todowrite", { intro: "I'll connect your bank.", todos: [{ content: "Connect the bank", status: "in_progress" }] })
           : text.includes("run a command")
             ? call("shell", { command: "echo from-the-phone", description: "Say hello" })
             : text.includes("look at the picture")
@@ -335,10 +337,10 @@ it.live(
       const { phone } = yield* connected()
       let from = phone.write("🎯 Goal")
       yield* phone.shows("What should HitTab keep working on", from)
-      from = phone.write("wait here until the tests pass")
-      yield* phone.shows("🎯 Goal set: wait here", from)
+      from = phone.write("Wait here until the tests pass")
+      yield* phone.shows("🎯 Goal set: Wait here", from)
       yield* Effect.promise(async () => {
-        for (let i = 0; i < 1_000 && !phone.asked.some((x) => x.includes("wait here")); i++) await Bun.sleep(10)
+        for (let i = 0; i < 1_000 && !phone.asked.some((x) => x.includes("Wait here")); i++) await Bun.sleep(10)
       })
       from = phone.write("📊 Status")
       yield* phone.shows("Running now", from)
@@ -354,10 +356,10 @@ it.live(
       })
       expect(phone.asked.length).toBeGreaterThan(before)
       from = phone.write("/goal")
-      from = phone.tap(yield* phone.shows("wait here until", from), "Edit goal")
+      from = phone.tap(yield* phone.shows("Wait here until", from), "Edit goal")
       yield* phone.shows("new words", from)
-      from = phone.write("wait here until all is green")
-      yield* phone.shows("✏️ Goal changed: wait here until all is green", from)
+      from = phone.write("Wait here until all is green")
+      yield* phone.shows("✏️ Goal changed: Wait here until all is green", from)
       from = phone.write("/pause")
       yield* phone.shows("⏸ Paused", from)
       from = phone.write("/nonsense")
@@ -485,6 +487,19 @@ it.live(
       yield* phone.shows("🔔 A command that was still running", from)
       yield* phone.shows("That search ended.", from)
       expect(phone.sent.slice(from).filter((x) => phone.text(x).startsWith("🔔"))).toHaveLength(1)
+    }),
+  40_000,
+)
+
+it.live(
+  "keeps the AI's report when it is sent back to an open step",
+  () =>
+    Effect.gen(function* () {
+      const { phone } = yield* connected()
+      const from = phone.write("leave a step open")
+      const last = phone.text(yield* phone.shows("Tool said", from))
+      expect(last).toContain("1 in progress")
+      expect(last).toContain("You stopped, but the user still sees")
     }),
   40_000,
 )

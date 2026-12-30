@@ -1,0 +1,10 @@
+<system-update>
+You stopped, but the user still sees open steps:
+${steps}
+Go through the open ones:
+- Done and tried? Tick it off.
+- Not done? Do it now, then tick it off. Saying what is left is not enough.
+- No longer needed, or the user asked you to stop? Mark it cancelled.
+- Waiting for the user, or for something that runs in the background? Leave it open and say in one line what you are waiting for.
+The user has read your last message, so don't repeat it. If you only ticked steps off, end with one short line. If you did more work, end with your report, brought up to date.
+</system-update>

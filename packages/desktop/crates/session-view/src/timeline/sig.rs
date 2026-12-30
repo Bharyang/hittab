@@ -33,6 +33,7 @@ struct SpecSigHost<'a> {
     model_name: &'a dyn Fn(&ModelRef) -> String,
     model_speed_switch: &'a dyn Fn(&ModelRef, &ModelRef) -> Option<Option<String>>,
     code_blocks_version: &'a dyn Fn() -> u64,
+    steps_stamp: &'a dyn Fn(usize) -> u64,
 }
 
 /// Returns `true` when a subagent step is still running or awaiting user attention.
@@ -636,6 +637,7 @@ fn spec_sig_inner(
                 *sources,
                 keep_copy,
                 extra.to_bits(),
+                (host.steps_stamp)(*anchor as usize),
             )
                 .hash(&mut h);
             if let Some(ri) = reply.map(|i| i as usize) {
@@ -713,6 +715,9 @@ pub(in super::super) fn spec_sig<S: TimelineHost>(
             model_name: &|m| s.model_name(m),
             model_speed_switch: &|m, pr| s.model_speed_switch(m, pr),
             code_blocks_version: &|| s.code_blocks_version(),
+            steps_stamp: &|anchor| {
+                super::super::steps::stamp(s, t, super::super::steps::Turn::Finished { anchor })
+            },
         },
     )
 }

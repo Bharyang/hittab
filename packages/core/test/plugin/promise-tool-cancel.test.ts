@@ -163,6 +163,7 @@ const stop = Effect.fn(function* (
       recoverContinuation: true,
       recoverOverflow: Effect.succeed(false),
       recoverSignature: Effect.succeed(false),
+      recoverNotes: Effect.succeed(false),
     })
     .pipe(Effect.forkChild({ startImmediately: true }))
   const signal = yield* Deferred.await(started)

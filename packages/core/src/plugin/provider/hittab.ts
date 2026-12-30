@@ -584,15 +584,12 @@ export const HittabPlugin = define<
       editor.method.update({ integrationID: "hittab", method: { type: "key", label: "API key (service account)" } })
     })
 
-    snapshot = yield* load()
-    yield* publish(snapshot)
-    yield* ctx.provider.transform((providers) => {
-      if (integrated) ConfigProviderPlugin.integrate(providers, integrated)
-    })
+    // The public catalog lists models this sign-in's server doesn't have. Until the server has said which ones it can
+    // answer with, none is offered, or a message sent right after signing in would go to one that isn't there.
+    let asked = false
     yield* ctx.model.transform((models) => {
       const item = models.provider.get(Provider.ID.hittab)
-      // A HitTab server says which models it can answer with; the public catalog lists others it doesn't have.
-      const offered = snapshot.connection && snapshot.remote?.providers?.hittab?.models
+      const offered = asked ? snapshot.connection && snapshot.remote?.providers?.hittab?.models : {}
       if (!item || !offered) return
       for (const model of models.list(item.provider.id)) {
         if (offered[model.id]) continue
@@ -600,6 +597,13 @@ export const HittabPlugin = define<
           draft.enabled = false
         })
       }
+    })
+
+    snapshot = yield* load()
+    asked = true
+    yield* publish(snapshot)
+    yield* ctx.provider.transform((providers) => {
+      if (integrated) ConfigProviderPlugin.integrate(providers, integrated)
     })
     // The Console's config selects its provider only when the workspace enabled hosted search and the member's policy
     // allows it; otherwise its searches fail, so the provider is offered only then. The selection still merges as
@@ -617,6 +621,7 @@ export const HittabPlugin = define<
 
     const apply = Effect.fn("HittabPlugin.apply")(function* (next: typeof snapshot) {
       snapshot = next
+      asked = true
       yield* publish(next)
       yield* guard(next)
       yield* Effect.all(
@@ -743,7 +748,13 @@ export const HittabPlugin = define<
         { onlyIfMissing: true },
       )
     })
-    yield* ProviderRefresh.onSwitch("hittab", refresh().pipe(Effect.andThen(poll())))
+    yield* ProviderRefresh.onSwitch(
+      "hittab",
+      Effect.suspend(() => {
+        asked = false
+        return ctx.provider.reload()
+      }).pipe(Effect.andThen(refresh()), Effect.andThen(poll())),
+    )
     yield* poll()
   }),
 })

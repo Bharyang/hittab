@@ -11,34 +11,14 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 use std::time::Duration;
 
-use hittab_kit::model::{Message, Part, ToolPart, ToolStatus, Transcript, run_start};
+use hittab_kit::model::{ToolPart, Transcript, latest_plan_tool, plan_steps, run_start};
+pub use hittab_kit::model::{Todo, TodoStatus as Status, current_todo as current};
 use rune::{El, Icon, Shape, TextStyle, Tween, Tx, canvas, col, el, icon, row, text};
 use rune_knobs::Knobs;
-use serde_json::Value;
 use session_view::focus::FocusExt;
 use session_view::palette::Pal;
 use session_view::style::UI;
 use session_view::virtual_key::format_index_key;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Status {
-    Pending,
-    InProgress,
-    Completed,
-    Cancelled,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Todo {
-    pub content: String,
-    pub status: Status,
-}
-
-impl Todo {
-    pub fn finished(&self) -> bool {
-        matches!(self.status, Status::Completed | Status::Cancelled)
-    }
-}
 
 /// Object-safe host boundary for the todo pill and floating plan list over the composer.
 pub trait TodosHost: hittab_kernel::AppEnv {
@@ -47,6 +27,8 @@ pub trait TodosHost: hittab_kernel::AppEnv {
     /// Whether the active session route belongs to the currently checked-out server.
     fn active_route_matches_server(&self) -> bool { true }
     fn is_session_running(&self, id: &str) -> bool;
+    /// Whether session `id`'s chat stands at its end, where the run's own step list shows.
+    fn shows_steps(&self, _id: &str) -> bool { false }
     /// Transcript for session `id` (untracked read preferred to avoid unrelated rebuilds).
     fn transcript(&self, id: &str) -> Option<&Transcript>;
     /// Monotonic version of `id`'s transcript family for plan caching.
@@ -119,7 +101,7 @@ impl CachedPlan {
                     .is_some_and(|(cid, ch)| *cid == tool.id && *ch == input_hash);
                 self.at = Some(pos);
                 if !same_tool {
-                    let parsed: Rc<[Todo]> = Rc::from(parse(&tool.payload.input()));
+                    let parsed: Rc<[Todo]> = Rc::from(plan_steps(&tool.payload.input()));
                     self.has_unfinished = parsed.iter().any(|t| !t.finished());
                     self.todos = parsed;
                     self.tool_key = Some((tool.id.clone(), input_hash));
@@ -199,53 +181,7 @@ pub fn plan_cache_bytes() -> usize {
 pub fn session_todos(t: &Transcript, boundary: Option<&str>) -> Vec<Todo> {
     let visible = &t.messages[..t.visible_len(boundary)];
     latest_plan_tool(visible, run_start(visible))
-        .map_or_else(Vec::new, |(_, tool)| parse(&tool.payload.input()))
-}
-
-/// The latest completed `todowrite` call among `messages[from..]`: its message index and tool
-/// part, without decompressing or materializing `tool.payload.input()`.
-fn latest_plan_tool(messages: &[Message], from: usize) -> Option<(usize, &ToolPart)> {
-    let slice = messages.get(from..)?;
-    for (offset, m) in slice.iter().enumerate().rev() {
-        let Message::Assistant(a) = m else { continue };
-        for p in a.parts.iter().rev() {
-            if let Part::Tool(t) = p
-                && t.status == ToolStatus::Completed
-                && t.name == "todowrite"
-            {
-                return Some((from + offset, t.as_ref()));
-            }
-        }
-    }
-    None
-}
-
-fn parse(input: &Value) -> Vec<Todo> {
-    let Some(items) = input["todos"].as_array() else { return Vec::new() };
-    items
-        .iter()
-        .filter_map(|item| {
-            let content = item["content"].as_str().filter(|c| !c.is_empty())?;
-            let status = match item["status"].as_str() {
-                Some("in_progress") => Status::InProgress,
-                Some("completed") => Status::Completed,
-                Some("cancelled") => Status::Cancelled,
-                _ => Status::Pending,
-            };
-            Some(Todo { content: content.to_owned(), status })
-        })
-        .collect()
-}
-
-/// The todo the agent is on: the one in progress, else the next pending one, else the last
-/// finished one.
-pub fn current(todos: &[Todo]) -> Option<&Todo> {
-    todos
-        .iter()
-        .find(|t| t.status == Status::InProgress)
-        .or_else(|| todos.iter().find(|t| t.status == Status::Pending))
-        .or_else(|| todos.iter().rev().find(|t| t.status == Status::Completed))
-        .or(todos.first())
+        .map_or_else(Vec::new, |(_, tool)| plan_steps(&tool.payload.input()))
 }
 
 fn empty_todos() -> Rc<[Todo]> {
@@ -257,7 +193,7 @@ fn empty_todos() -> Rc<[Todo]> {
 
 /// Shared-slice fast path for [`shown_todos`], avoiding per-poll and per-frame `Vec<Todo>` clones.
 fn shown_todos_rc(host: &dyn TodosHost, id: &str) -> Rc<[Todo]> {
-    if !host.is_session_running(id) {
+    if !host.is_session_running(id) || host.shows_steps(id) {
         return empty_todos();
     }
     let Some(t) = host.transcript(id) else { return empty_todos() };
@@ -334,7 +270,7 @@ fn shown_todos_rc(host: &dyn TodosHost, id: &str) -> Rc<[Todo]> {
 }
 
 /// The plan the pill shows: only while the session runs and work is left, so a finished or
-/// abandoned plan never lingers.
+/// abandoned plan never lingers, and only once the reader is far up the chat, whose end shows it.
 pub fn shown_todos(host: &dyn TodosHost, id: &str) -> Vec<Todo> {
     shown_todos_rc(host, id).to_vec()
 }
@@ -464,7 +400,7 @@ pub fn sync(host: &mut dyn TodosHost, now: f64, tx: &mut Tx) -> bool {
     if !host.active_route_matches_server() { strike::clear_host(addr); return false; }
     let Some(id_ref) = host.active_session_id() else { strike::clear_host(addr); return false };
     let scope_ref = host.server_scope();
-    let running = host.is_session_running(id_ref);
+    let running = host.is_session_running(id_ref) && !host.shows_steps(id_ref);
     let (has_t, t_ver, revert_ref) = if running {
         (host.transcript(id_ref).is_some(), host.transcript_summary_version(id_ref), host.session_revert(id_ref))
     } else {

@@ -4,6 +4,8 @@ import { TelegramFormat } from "./format.js"
 
 export interface Plan {
   readonly goal?: string
+  /** What the AI said it would do when it wrote its steps. */
+  readonly intro?: string
   readonly done: readonly string[]
   readonly now?: string
   readonly left: readonly string[]
@@ -64,9 +66,8 @@ export function step(tool: string, input: Readonly<Record<string, unknown>> = {}
     case "write":
       return "📝 Making something new…"
     case "shell":
-      return say("⚙️", text(input.description) || "Working on it")
     case "execute":
-      return "⚙️ Working on it…"
+      return text(input.description) ? say("⚙️", text(input.description)) : "⚙️ Working on it…"
     case "websearch":
       return say("🌍 Searching the web", input.query ? `for ${text(input.query)}` : "")
     case "webfetch":
@@ -136,13 +137,15 @@ export function plan(input: Readonly<Record<string, unknown>>): Plan | undefined
   )
   if (todos.length === 0) return undefined
   const of = (status: string) => todos.flatMap((x) => (x.status === status ? [x.content] : []))
-  return { done: of("completed"), now: of("in_progress")[0], left: of("pending") }
+  return { intro: text(input.intro).trim() || undefined, done: of("completed"), now: of("in_progress")[0], left: of("pending") }
 }
 
 export function render(state: State, now: number) {
   const waited = now - state.at
   return [
-    state.plan.goal && `🎯 Goal: ${TelegramFormat.line(state.plan.goal, 140)}`,
+    state.plan.goal
+      ? `🎯 Goal: ${TelegramFormat.line(state.plan.goal, 140)}`
+      : state.plan.intro && `🗒 ${TelegramFormat.line(state.plan.intro, 200)}`,
     list("✅ Done", state.plan.done, "last"),
     state.plan.now && `🔨 Now: ${TelegramFormat.line(state.plan.now, 160)}`,
     list("⬜ Still to do", state.plan.left, "first"),

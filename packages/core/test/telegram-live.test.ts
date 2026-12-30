@@ -6,6 +6,10 @@ test("says each step in plain words, and never shows a command itself", () => {
   expect(TelegramLive.step("read", { path: "C:\\work\\src\\parser.ts" })).toBe("📖 Reading the project…")
   expect(TelegramLive.step("shell", { command: "login --password hunter2", description: "Sign in" })).toBe("⚙️ Sign in")
   expect(TelegramLive.step("shell", { command: "login --password hunter2" })).not.toContain("hunter2")
+  expect(TelegramLive.step("execute", { code: "login('hunter2')", description: "Find the slowest pages" })).toBe(
+    "⚙️ Find the slowest pages",
+  )
+  expect(TelegramLive.step("execute", { code: "login('hunter2')" })).toBe("⚙️ Working on it…")
   expect(TelegramLive.step("webfetch", { url: "https://example.com/?token=secret" })).toBe("🌍 Opening example.com")
   expect(
     TelegramLive.inner({ toolCalls: [{ tool: "read", status: "completed" }, { tool: "edit", status: "running", input: { path: "a/b.ts" } }] }),
@@ -41,6 +45,7 @@ test("keeps the last steps in view, without thinking or half-known ones", () => 
 
 test("tells the goal, what is done and what is left instead of single steps", () => {
   const plan = TelegramLive.plan({
+    intro: "I'll let customers pay and send them receipts.",
     todos: [
       { content: "Customers can log in", status: "completed" },
       { content: "Customers can pay", status: "in_progress" },
@@ -54,6 +59,8 @@ test("tells the goal, what is done and what is left instead of single steps", ()
   expect(TelegramLive.render(state, 7)).toBe(
     "🎯 Goal: Open the shop\n\n✅ Done\n• Customers can log in\n\n🔨 Now: Customers can pay\n\n⬜ Still to do\n• Send receipts\n\n⚙️ Check that payment works\n\n📥 2 waiting · shop",
   )
+  // Without a goal, the AI's own words say what the steps are for.
+  expect(TelegramLive.render({ ...state, plan }, 7)).toStartWith("🗒 I'll let customers pay and send them receipts.\n\n✅ Done")
 })
 
 test("a diff's fence outlasts the backticks in it", () => {

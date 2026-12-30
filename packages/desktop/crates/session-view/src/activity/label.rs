@@ -1,90 +1,62 @@
-//! A group's label, named by what the agent did (`context-group.tsx`'s `activityLabel` and
-//! `workEvents`): its main mode, then what its other calls did. "Edited 2 files · 3 reads,
-//! 1 command", "Explored 4 files, 2 searches", "Started 1 shell · finished 1 shell". Subagents
-//! never count: each is a row of its own (upstream#64017). Every count comes from the
+//! What the agent did between two messages, said in one quiet line anyone can read: "Created 2 files +119, ran 6
+//! commands". Subagents never count: each is a row of its own (upstream#64017). Every count comes from the
 //! steps' parts, never from the rows drawn (`timeline/facts.ts`' `summarize`, #65012).
 
 use std::collections::{HashMap, HashSet};
+
+use hittab_kit::model::{FileChangeStatus, ToolStatus, ToolSummary};
 
 use super::events::{self, Event, Kind, Verb};
 use super::rules::{self, Layout, Mode};
 use crate::turns::Step;
 
-/// The label's words: the verb in muted ink, optional namespace chips, what it touched in base
-/// ink, and the rest (plus optional `used <chips>`) after a dot (`activity-label.ts`, `hittab#67341`).
-/// One semantically stable clause in an activity label (e.g. `read`, `search`, `command`,
-/// `edit`), keeping its node identity across mode promotions (`Explored -> Ran -> Edited`) so
-/// surviving clauses glide horizontally instead of tearing down and remounting the whole row.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Clause {
-    pub id: String,
-    pub count: Option<usize>,
-    pub text: String,
-}
-
-/// One self-verbed train car (`Edited a.rs, b.rs`, `Ran 2 commands`, `Read 2 files, 1 search`).
-/// Every car keeps its own verb and never renames its clauses when a higher-priority car inserts
-/// in front of it, so surviving cars glide smoothly right as 100% rigid blocks.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Car {
-    pub id: String,
+/// One thing the line says was done: "Created 2 files +119".
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Part {
+    /// The kind of work, which keeps its place on screen while its count grows.
+    pub id: &'static str,
+    /// The words before the count: "Created".
     pub verb: String,
-    pub chips: Vec<String>,
-    pub clauses: Vec<Clause>,
+    /// The count and what was counted: "2 files", or "a file" for one.
+    pub what: String,
+    pub count: usize,
+    /// Lines added and removed.
+    pub lines: (u64, u64),
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Activity {
-    pub verb: String,
-    pub chips: Vec<String>,
-    pub main: String,
-    pub main_clauses: Vec<Clause>,
-    pub others: Vec<String>,
-    pub other_clauses: Vec<Clause>,
-    pub other_chips: Vec<String>,
-    pub other_chips_verb: Option<String>,
-    /// Priority-ordered self-verbed train cars (`Edit -> Run -> Tool -> Explore -> Shells`).
-    pub cars: Vec<Car>,
-}
+impl Part {
+    /// `phrase` ("Created 2 files") cut where its count stands, or after its first word where it has none.
+    fn new(id: &'static str, count: usize, lines: (u64, u64), phrase: &str) -> Self {
+        let at = phrase.find(|c: char| c.is_ascii_digit()).or_else(|| phrase.find(' ')).unwrap_or(phrase.len());
+        let (verb, what) = phrase.split_at(at);
+        Self { id, verb: verb.trim().to_owned(), what: what.trim().to_owned(), count, lines }
+    }
 
-impl Activity {
-    /// The whole label, as its button names it.
-    /// Written into one pre-sized `String` (no intermediate head/tail `Vec`s or joins).
-    pub fn text(&self) -> String {
-        let words = |v: &[String]| v.iter().map(|s| s.len() + 2).sum::<usize>();
-        let chips = words(&self.chips) + words(&self.others) + words(&self.other_chips);
-        let cap = self.verb.len() + self.main.len() + chips + self.other_chips_verb.as_ref().map_or(0, |v| v.len() + 1) + 6;
-        let mut out = String::with_capacity(cap);
-        let verb = (!self.verb.is_empty()).then_some(self.verb.as_str());
-        let main = (!self.main.is_empty()).then_some(self.main.as_str());
-        let head = verb.into_iter().chain(self.chips.iter().map(String::as_str)).chain(main);
-        push_joined(&mut out, head, " ");
-        if self.others.is_empty() && self.other_chips.is_empty() {
-            return out;
-        }
-        out.push_str(" · ");
-        push_joined(&mut out, self.others.iter().map(String::as_str), ", ");
-        if !self.other_chips.is_empty() {
-            if !self.others.is_empty() {
-                out.push_str(", ");
-            }
-            if let Some(v) = &self.other_chips_verb {
-                out.push_str(v);
-                out.push(' ');
-            }
-            push_joined(&mut out, self.other_chips.iter().map(String::as_str), " ");
-        }
-        out
+    /// "+119", or nothing when no line went in.
+    pub fn added(&self) -> Option<String> {
+        (self.lines.0 > 0).then(|| format!("+{}", self.lines.0))
+    }
+
+    /// "−4", or nothing when no line went out.
+    pub fn removed(&self) -> Option<String> {
+        (self.lines.1 > 0).then(|| format!("\u{2212}{}", self.lines.1))
+    }
+
+    fn text(&self) -> String {
+        let words = [Some(self.verb.clone()), Some(self.what.clone()), self.added(), self.removed()];
+        words.into_iter().flatten().filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
     }
 }
 
-/// Appends `parts` to `out` separated by `sep` (`join` without the intermediate `Vec`/`String`).
-fn push_joined<'a>(out: &mut String, parts: impl Iterator<Item = &'a str>, sep: &str) {
-    for (i, part) in parts.enumerate() {
-        if i > 0 {
-            out.push_str(sep);
-        }
-        out.push_str(part);
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Activity {
+    pub parts: Vec<Part>,
+}
+
+impl Activity {
+    /// The whole line, as its button names it.
+    pub fn text(&self) -> String {
+        self.parts.iter().map(Part::text).collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -194,200 +166,115 @@ pub fn work_events(steps: &[Step]) -> Vec<Event> {
     out
 }
 
-/// The most consequential work names a group: changing files over running commands, and both
-/// over reading (`modePriority`).
-const PRIORITY: [Mode; 4] = [Mode::Edit, Mode::Run, Mode::Tool, Mode::Explore];
-
-/// Single-pass counts gathered across a group's direct calls and (under `full_codemode`) every
-/// nested `execute` call, avoiding O(N²) read deduplication and intermediate call vectors.
+/// What a group's calls did, whether made directly or by a script.
 #[derive(Default)]
 struct Counts<'s> {
-    files: Vec<&'s str>,
-    seen_files: HashSet<&'s str>,
+    /// Each changed file, with what became of it and the lines that went in and out.
+    files: HashMap<&'s str, (FileChangeStatus, (u64, u64))>,
     reads: HashSet<&'s str>,
-    direct_namespaces: Vec<&'s str>,
-    seen_namespaces: HashSet<&'s str>,
-    used: Vec<&'s str>,
-    seen_used: HashSet<&'s str>,
-    searches: u32,
-    web_searches: u32,
-    pages: u32,
-    skills: u32,
-    runs: u32,
-    model_calls: u32,
-    flags: u8,
+    runs: usize,
+    used: usize,
+    asked: usize,
+    searches: usize,
+    web: usize,
+    pages: usize,
+    skills: usize,
 }
 
-#[cfg(target_pointer_width = "64")]
-const _: () = assert!(std::mem::size_of::<Counts<'_>>() <= 296);
-
 impl<'s> Counts<'s> {
-    const FLAG_EDIT: u8 = 1 << 0;
-    const FLAG_RUN: u8 = 1 << 1;
-    const FLAG_TOOL: u8 = 1 << 2;
-    const FLAG_EXPLORE: u8 = 1 << 3;
-    const FLAG_UNKNOWN_TOOL: u8 = 1 << 4;
-
-    #[inline]
-    fn set_flag(&mut self, bit: u8) { self.flags |= bit; }
-
-    #[inline]
-    const fn has_flag(&self, bit: u8) -> bool { (self.flags & bit) != 0 }
-
-    fn add_file(&mut self, p: &'s str) {
-        if self.seen_files.insert(p) {
-            self.files.push(p);
+    /// One change to `path`. A file made here stays made, however often it is edited after.
+    fn change(&mut self, path: &'s str, status: Option<FileChangeStatus>, (added, removed): (u64, u64)) {
+        let now = status.unwrap_or(FileChangeStatus::Modified);
+        let (was, lines) = self.files.entry(path).or_insert((now, (0, 0)));
+        if *was != FileChangeStatus::Added || now != FileChangeStatus::Modified {
+            *was = now;
         }
+        *lines = (lines.0.saturating_add(added), lines.1.saturating_add(removed));
     }
 
-    /// Counts tool `title` as used, or as some other tool when it has no title of its own.
-    fn use_tool(&mut self, title: &'s str, unknown: bool) {
-        if unknown {
-            self.set_flag(Self::FLAG_UNKNOWN_TOOL);
-        } else if self.seen_used.insert(title) {
-            self.used.push(title);
-        }
-    }
-
-    fn record_summary(&mut self, raw_name: &'s str, summary: &'s hittab_kit::model::ToolSummary, rule: rules::Rule, script_steps: bool) {
-        match rule.mode {
-            Mode::Edit => {
-                self.set_flag(Self::FLAG_EDIT);
-                let mut any = false;
+    fn call(&mut self, name: &str, summary: &'s ToolSummary, rule: rules::Rule) {
+        // A call still being written has no path yet, and is one file all the same.
+        let path = summary.input.path().unwrap_or_default();
+        match (rule.mode, rule.name) {
+            (Mode::Edit, _) if summary.files().is_empty() => self.change(path, None, (0, 0)),
+            (Mode::Edit, _) => {
                 for f in summary.files() {
-                    self.add_file(&f.file);
-                    any = true;
-                }
-                if !any && let Some(p) = summary.input.path() {
-                    self.add_file(p);
+                    self.change(&f.file, f.status, (f.additions, f.deletions));
                 }
             }
-            Mode::Run => {
-                self.set_flag(Self::FLAG_RUN);
-                bump(&mut self.runs, 1);
+            (Mode::Run, _) => self.runs += 1,
+            (_, "read") => {
+                self.reads.insert(path);
             }
-            Mode::Tool => {
-                self.set_flag(Self::FLAG_TOOL);
-                let name = rules::current_name(raw_name);
-                if name == crate::turns::codemode::CODEMODE_LLM_TOOL {
-                    bump(&mut self.model_calls, 1);
-                } else if let Some((ns, _)) = crate::turns::codemode::split_tool_namespace(name) {
-                    if self.seen_namespaces.insert(ns) {
-                        self.direct_namespaces.push(ns);
-                    }
-                } else {
-                    let title = crate::turns::tool_title(name);
-                    self.use_tool(title, script_steps && title == name);
-                }
-            }
-            Mode::Explore => self.set_flag(Self::FLAG_EXPLORE),
-        }
-        match rule.name {
-            "read" => {
-                if let Some(p) = summary.input.path() {
-                    self.reads.insert(p);
-                }
-            }
-            "glob" | "grep" | "list" | "codemode_search" => bump(&mut self.searches, 1),
-            "websearch" => bump(&mut self.web_searches, 1),
-            "webfetch" => bump(&mut self.pages, 1),
-            "skill" => bump(&mut self.skills, 1),
-            _ => {}
+            (_, "glob" | "grep" | "list") => self.searches += 1,
+            (_, "websearch") => self.web += 1,
+            (_, "webfetch") => self.pages += 1,
+            (_, "skill") => self.skills += 1,
+            _ if rules::current_name(name) == crate::turns::codemode::CODEMODE_LLM_TOOL => self.asked += 1,
+            _ => self.used += 1,
         }
     }
 
-    /// Expands an `execute` script's pre-extracted `metadata.toolCalls` facts directly into `self`
-    /// (`stepFacts`, `packages/session-ui/src/timeline/facts.ts:307-350`, `hittab#66650`).
-    fn record_script_summary(&mut self, summary: &'s hittab_kit::model::ToolSummary) -> bool {
-        let Some(exec) = summary.execute() else { return false };
-        let g = &exec.group;
-        if !g.any {
-            return false;
-        }
-        let modes = [(g.has_edit, Self::FLAG_EDIT), (g.has_explore, Self::FLAG_EXPLORE), (g.runs > 0, Self::FLAG_RUN), (g.model_calls > 0, Self::FLAG_TOOL)];
-        for (_, bit) in modes.into_iter().filter(|&(on, _)| on) {
-            self.set_flag(bit);
-        }
-        for r in &g.reads {
-            self.reads.insert(r.as_ref());
-        }
-        for (n, by) in [(&mut self.runs, g.runs), (&mut self.model_calls, g.model_calls), (&mut self.searches, g.searches)] {
-            bump(n, by);
-        }
-        for (n, by) in [(&mut self.web_searches, g.web_searches), (&mut self.pages, g.pages), (&mut self.skills, g.skills)] {
-            bump(n, by);
-        }
-        for tool in &g.tools {
-            self.set_flag(Self::FLAG_TOOL);
-            let title = crate::turns::tool_title(tool);
-            self.use_tool(title, title == tool.as_ref());
-        }
+    /// A script as the calls it made (`stepFacts`, `packages/session-ui/src/timeline/facts.ts:307-350`,
+    /// `hittab#66650`), or false when it made none. The files it changed are steps of their own.
+    fn script(&mut self, summary: &'s ToolSummary) -> bool {
+        let Some(made) = summary.execute().map(|e| &e.group).filter(|g| g.any) else { return false };
+        self.reads.extend(made.reads.iter().map(|r| &**r));
+        self.runs += made.runs;
+        self.used += made.tools.iter().filter(|name| !rules::rule_bg(name, false).hidden).count();
+        self.asked += made.model_calls;
+        self.searches += made.searches;
+        self.web += made.web_searches;
+        self.pages += made.pages;
+        self.skills += made.skills;
         true
     }
 
-    fn has_mode(&self, m: Mode) -> bool {
-        match m {
-            Mode::Edit => self.has_flag(Self::FLAG_EDIT),
-            Mode::Run => self.has_flag(Self::FLAG_RUN),
-            Mode::Tool => self.has_flag(Self::FLAG_TOOL),
-            Mode::Explore => self.has_flag(Self::FLAG_EXPLORE),
-        }
+    /// How many files ended up `status`, and the lines that went in and out of them.
+    fn changed(&self, status: FileChangeStatus) -> (usize, (u64, u64)) {
+        self.files.values().filter(|(is, _)| *is == status).fold((0, (0, 0)), |(n, (added, removed)), (_, lines)| {
+            (n + 1, (added.saturating_add(lines.0), removed.saturating_add(lines.1)))
+        })
     }
 }
 
-/// Adds `by` to count `n`, saturating at `u32::MAX`.
-fn bump(n: &mut u32, by: usize) {
-    *n = n.saturating_add(u32::try_from(by).unwrap_or(u32::MAX));
-}
-
-fn clause(id: impl Into<String>, count: Option<usize>, text: String) -> Clause {
-    Clause { id: id.into(), count, text }
-}
-
-fn car(id: impl Into<String>, verb: &str, chips: Vec<String>, clauses: Vec<Clause>) -> Car {
-    Car { id: id.into(), verb: verb.to_owned(), chips, clauses }
-}
-
-/// A shell bucket's clause, reading `text`.
-fn shell_clause(b: &events::Bucket, text: String) -> Clause {
-    clause(format!("shell-{:?}", b.verb), Some(b.count), text)
-}
-
-/// A shell bucket's own self-verbed car (`Started 1 shell`).
-fn shell_car(b: &events::Bucket) -> Car {
-    let text = hittab_i18n::plural!("ui.timeline.event.shells", b.count);
-    car(format!("shell-{:?}", b.verb), events::verb_word(b.verb), Vec::new(), vec![shell_clause(b, text)])
-}
-
-/// The verb a mode names a group with.
-fn mode_verb(mode: Mode) -> &'static str {
-    match mode {
-        Mode::Explore => hittab_i18n::t!("ui.timeline.activity.explored"),
-        Mode::Edit => hittab_i18n::t!("ui.timeline.activity.edited"),
-        Mode::Run => hittab_i18n::t!("ui.timeline.activity.ran"),
-        Mode::Tool => hittab_i18n::t!("ui.timeline.activity.used"),
+/// "Ran 6 commands", or "Ran a command" for one.
+fn phrase(id: &str, n: usize) -> String {
+    use hittab_i18n::plural;
+    match id {
+        "created" => plural!("rune.work.created", n),
+        "edited" => plural!("rune.work.edited", n),
+        "deleted" => plural!("rune.work.deleted", n),
+        "ran" => plural!("rune.work.ran", n),
+        "asked" => plural!("rune.work.asked", n),
+        "read" => plural!("rune.work.read", n),
+        "searched" => plural!("rune.work.searched", n),
+        "web" => plural!("rune.work.web", n),
+        "pages" => plural!("rune.work.pages", n),
+        "skills" => plural!("rune.work.skills", n),
+        "started" => plural!("rune.work.started", n),
+        "finished" => plural!("rune.work.finished", n),
+        "stopped" => plural!("rune.work.stopped", n),
+        "missed" => plural!("rune.work.missed", n),
+        _ => plural!("rune.work.used", n),
     }
 }
 
-/// A group's activity label, or `None` for one with neither calls nor work that runs on.
-pub fn activity<'s>(steps: &[Step<'s>]) -> Option<Activity> {
-    activity_with(steps, false)
+/// `phrase` as it reads after another one: "ran 6 commands".
+fn continued(phrase: &str) -> String {
+    let mut rest = phrase.chars();
+    rest.next().into_iter().flat_map(char::to_lowercase).chain(rest).collect()
 }
 
-/// Like [`activity`]; with `script_steps` (`full_codemode`, `hittab#66650`), a script counts
-/// as the calls it made rather than as itself, and an edit step leads only once its files have
-/// landed (`activity-label.ts:53-59`).
-pub fn activity_with<'s>(steps: &[Step<'s>], script_steps: bool) -> Option<Activity> {
-    let work = work_events(steps);
-    activity_with_work(steps, &work, script_steps)
-}
-
-/// Like [`activity_with`], reusing precomputed `work_events(steps)`.
-pub fn activity_with_work<'s>(steps: &[Step<'s>], work: &[Event], script_steps: bool) -> Option<Activity> {
-    use hittab_i18n::{plural, t};
+/// A group's line, or `None` for one with neither calls nor work that runs on. With `script_steps`
+/// (`full_codemode`, `hittab#66650`), a script counts as the calls it made rather than as itself.
+pub fn activity_with(steps: &[Step], script_steps: bool) -> Option<Activity> {
     let mut counts = Counts::default();
-    let mut fallback_scripts: Vec<&str> = Vec::new();
-    let mut non_fallback_calls = false;
+    // Scripts that made no calls: each counts as itself, but only when nothing else in its group does
+    // beside its own file changes (`withoutFallbacks`, `timeline/facts.ts:313-323`, `hittab#67428`).
+    let mut bare: Vec<&str> = Vec::new();
+    // `missed`: commands that haven't started, or never did, and edits that failed. Nothing came of them yet.
+    let (mut scripts, mut missed, mut alone) = (0, 0, true);
     for st in steps {
         let Some(t) = st.tool_ref() else { continue };
         let sum = t.summary();
@@ -395,150 +282,72 @@ pub fn activity_with_work<'s>(steps: &[Step<'s>], work: &[Event], script_steps: 
         if rule.layout == Layout::Event {
             continue;
         }
-        if rule.name == "shell" && !sum.from_execute() && !rules::shell_started(t.status, sum) {
+        let waiting = rule.name == "shell" && !sum.from_execute() && !rules::shell_started(t.status, sum);
+        if waiting || (rule.mode == Mode::Edit && *t.status == ToolStatus::Error && sum.files().is_empty()) {
+            missed += 1;
             continue;
         }
         // A flattened error describes the calls alongside it, not an extra command.
         if (script_steps || sum.script_error()) && rule.name == "execute" {
-            if counts.record_script_summary(sum) {
-                non_fallback_calls = true;
+            scripts += 1;
+            if counts.script(sum) {
+                alone = false;
             } else {
-                // A stepless script counts as itself only when nothing else in its group counts,
-                // other than its own script file changes (`withoutFallbacks`,
-                // `packages/session-ui/src/timeline/facts.ts:313-323`, `hittab#67428`).
-                fallback_scripts.push(t.id);
+                bare.push(t.id);
             }
             continue;
         }
-        non_fallback_calls = true;
-        counts.record_summary(t.name, sum, rule, script_steps);
+        alone = false;
+        counts.call(t.name, sum, rule);
     }
-    let (buckets, _) = events::summarize_shells(work);
-    let launched: Vec<String> = buckets.iter().map(|b| events::launch_count(b.verb, b.count)).collect();
-    // The files a script changed count as files where they are placed in the group, after direct
-    // edits (`activityFacts`), and name the group as edits do.
-    let mut other_script_files = false;
     for st in steps {
-        if let &Step::Change { script, file, .. } = st
-            && !file.file.is_empty()
-        {
-            counts.add_file(&file.file);
-            if !fallback_scripts.contains(&script) {
-                other_script_files = true;
-            }
+        let &Step::Change { script, file, .. } = st else { continue };
+        if !file.file.is_empty() {
+            counts.change(&file.file, file.status, (file.additions, file.deletions));
+            alone &= bare.contains(&script);
         }
     }
-    if !fallback_scripts.is_empty() && !non_fallback_calls && !other_script_files && buckets.is_empty() {
-        counts.set_flag(Counts::FLAG_RUN);
-        bump(&mut counts.runs, fallback_scripts.len());
+    let (buckets, _) = events::summarize_shells(&work_events(steps));
+    if alone && buckets.is_empty() {
+        counts.runs += bare.len();
     }
-    // Counting a script's steps, an edit step leads only once its files have landed
-    // (`packages/session-ui/src/timeline-next/tools/activity-label.ts:53-59`).
-    let edits = |m: Mode| m == Mode::Edit && !counts.files.is_empty();
-    let Some(mode) = PRIORITY.into_iter().find(|&m| edits(m) || (!(m == Mode::Edit && script_steps) && counts.has_mode(m))) else {
-        let first = buckets.first()?;
-        let main = plural!("ui.timeline.event.shells", first.count);
-        return Some(Activity {
-            verb: events::verb_word(first.verb).to_owned(),
-            chips: Vec::new(),
-            main_clauses: vec![shell_clause(first, main.clone())],
-            main,
-            others: launched[1..].to_vec(),
-            other_clauses: buckets[1..].iter().zip(&launched[1..]).map(|(b, text)| shell_clause(b, text.clone())).collect(),
-            other_chips: Vec::new(),
-            other_chips_verb: None,
-            cars: buckets.iter().map(shell_car).collect(),
-        });
-    };
-    let files = &counts.files;
-    // Reads count as files where exploring names the group, and as reads beside other work.
-    let explore = |main: bool| -> Vec<Clause> {
-        let n = counts.reads.len();
-        let [searches, web_searches, pages, skills] = [counts.searches, counts.web_searches, counts.pages, counts.skills].map(|n| n as usize);
-        [
-            ("read", n, if main { plural!("ui.timeline.activity.files", n) } else { plural!("ui.timeline.activity.reads", n) }),
-            ("search", searches, plural!("ui.timeline.activity.searches", searches)),
-            ("web-search", web_searches, plural!("ui.timeline.activity.webSearches", web_searches)),
-            ("page", pages, plural!("ui.timeline.activity.pages", pages)),
-            ("skill", skills, plural!("ui.timeline.activity.skills", skills)),
-        ]
-        .into_iter()
-        .filter(|&(_, n, _)| n > 0)
-        .map(|(id, n, text)| clause(id, Some(n), text))
-        .collect()
-    };
-    // Commands are counted, never quoted: a command can be any length.
-    let runs = counts.runs as usize;
-    let commands: Vec<Clause> = (runs > 0).then(|| clause("command", Some(runs), plural!("ui.timeline.activity.commands", runs))).into_iter().collect();
-    let calls = counts.model_calls as usize;
-    let mut used: Vec<Clause> = (calls > 0).then(|| clause("model-call", Some(calls), plural!("ui.timeline.activity.modelCalls", calls))).into_iter().collect();
-    let unknown_tool = counts.has_flag(Counts::FLAG_UNKNOWN_TOOL);
-    used.extend(counts.used.into_iter().map(|u| clause(format!("tool-{u}"), None, u.to_owned())));
-    if unknown_tool {
-        let other = t!("ui.timeline.activity.otherTool");
-        if counts.seen_used.insert(other) {
-            used.push(clause("tool-other", None, other.to_owned()));
+    let shells = |verb: Verb| buckets.iter().find(|b| b.verb == verb).map_or(0, |b| b.count);
+    let of = |n: usize| (n, (0u64, 0u64));
+    // What changed comes first, then what ran, then what was only looked at.
+    let done = [
+        ("created", counts.changed(FileChangeStatus::Added)),
+        ("edited", counts.changed(FileChangeStatus::Modified)),
+        ("deleted", counts.changed(FileChangeStatus::Deleted)),
+        ("ran", of(counts.runs + shells(Verb::Ran))),
+        ("used", of(counts.used)),
+        ("asked", of(counts.asked)),
+        ("read", of(counts.reads.len())),
+        ("searched", of(counts.searches)),
+        ("web", of(counts.web)),
+        ("pages", of(counts.pages)),
+        ("skills", of(counts.skills)),
+        ("started", of(shells(Verb::Started))),
+        ("finished", of(shells(Verb::Finished))),
+        ("stopped", of(shells(Verb::Stopped))),
+    ];
+    let mut parts: Vec<Part> = Vec::new();
+    for (id, (n, lines)) in done {
+        if n == 0 {
+            continue;
         }
+        let said = phrase(id, n);
+        let said = if parts.is_empty() { said } else { continued(&said) };
+        parts.push(Part::new(id, n, lines, &said));
     }
-    let others_of = |m: Mode| -> Vec<Clause> {
-        match m {
-            Mode::Explore => explore(false),
-            Mode::Edit if !files.is_empty() => vec![clause("edit", Some(files.len()), plural!("ui.timeline.activity.editedFiles", files.len()))],
-            Mode::Edit => Vec::new(),
-            Mode::Run => commands.clone(),
-            Mode::Tool => used.clone(),
-        }
+    if !parts.is_empty() {
+        return Some(Activity { parts });
+    }
+    let open = |st: &Step| st.tool_ref().is_some_and(|t| matches!(t.status, ToolStatus::Pending | ToolStatus::Running));
+    let said = match (scripts, missed) {
+        (0, 0) => return None,
+        (0, _) if steps.iter().any(open) => hittab_i18n::t!("rune.live.command").to_owned(),
+        (0, _) => phrase("missed", missed),
+        _ => phrase("ran", scripts),
     };
-    // Up to two edited files are named, more are counted.
-    let edit_clauses = || -> Vec<Clause> {
-        if files.len() > 2 {
-            return vec![clause("edit", Some(files.len()), plural!("ui.timeline.activity.files", files.len()))];
-        }
-        files
-            .iter()
-            .map(|p| {
-                let name = crate::tools::file_name(p).to_owned();
-                clause(format!("edit-file-{name}"), None, name)
-            })
-            .collect()
-    };
-    let main_clauses: Vec<Clause> = match mode {
-        Mode::Edit => edit_clauses(),
-        Mode::Run => commands.clone(),
-        Mode::Tool => used.clone(),
-        Mode::Explore => explore(true),
-    };
-    let mut main = String::with_capacity(main_clauses.iter().map(|c| c.text.len() + 2).sum());
-    push_joined(&mut main, main_clauses.iter().map(|c| c.text.as_str()), ", ");
-    let launched_clauses = buckets.iter().zip(&launched).map(|(b, text)| shell_clause(b, text.clone()));
-    let other_clauses: Vec<Clause> = PRIORITY.into_iter().filter(|m| *m != mode).flat_map(others_of).chain(launched_clauses).collect();
-    let others = other_clauses.iter().map(|c| c.text.clone()).collect();
-    let direct_namespaces: Vec<String> = counts.direct_namespaces.into_iter().map(str::to_owned).collect();
-    let (chips, other_chips) = if mode == Mode::Tool {
-        (direct_namespaces, Vec::new())
-    } else {
-        (Vec::new(), direct_namespaces)
-    };
-    let other_chips_verb = (!other_chips.is_empty()).then(|| t!("ui.timeline.activity.usedOther").to_owned());
-    // Build self-verbed priority-ordered train cars: Edit -> Run -> Tool -> Explore -> Shells.
-    // Crucially, Explore keeps "Read 2 files, 1 search" (or "Explored 1 search" when 0 reads)
-    // untouched when Ran or Edited promotes in front — zero renames, zero verb swaps!
-    let mut cars: Vec<Car> = Vec::new();
-    if !files.is_empty() {
-        cars.push(car("edit", mode_verb(Mode::Edit), Vec::new(), edit_clauses()));
-    }
-    if !commands.is_empty() {
-        cars.push(car("run", mode_verb(Mode::Run), Vec::new(), commands.clone()));
-    }
-    let ns_chips = if mode == Mode::Tool { chips.clone() } else { other_chips.clone() };
-    if !used.is_empty() || !ns_chips.is_empty() {
-        cars.push(car("tool", mode_verb(Mode::Tool), ns_chips, used.clone()));
-    }
-    let explore_clauses = explore(true);
-    if !explore_clauses.is_empty() {
-        let verb = if counts.reads.is_empty() { mode_verb(Mode::Explore) } else { t!("rune.activity.read") };
-        cars.push(car("explore", verb, Vec::new(), explore_clauses));
-    }
-    cars.extend(buckets.iter().map(shell_car));
-    Some(Activity { verb: mode_verb(mode).to_owned(), chips, main, main_clauses, others, other_clauses, other_chips, other_chips_verb, cars })
+    Some(Activity { parts: vec![Part::new("ran", 1, (0, 0), &said)] })
 }

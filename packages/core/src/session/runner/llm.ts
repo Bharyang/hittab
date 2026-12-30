@@ -30,6 +30,7 @@ import { SessionMessageTable } from "../sql.js"
 import { SessionTitle } from "../title.js"
 import { MediaLimit } from "../media-limit.js"
 import { ThinkingSignature } from "../thinking-signature.js"
+import { ProgressNotes } from "../progress-notes.js"
 import { toSessionError } from "../to-session-error.js"
 import { DrainResult, reach, Service, type Interface, type Position } from "./index.js"
 import { Snapshot } from "../../snapshot.js"
@@ -51,6 +52,9 @@ const MAX_STEPS_PROMPT =
 
 const CONTINUE_AFTER_OUTPUT_LIMIT =
   "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
+
+const CONTINUE_AFTER_THINKING_LIMIT =
+  "Your last response ran out of room while you were still thinking (stop reason: length), so none of it was kept and nothing got done. Think briefly this time, and don't draft files or answers in your thinking. Take one small step now, such as writing one file, and leave the rest for the steps after it."
 
 const CONTINUE_AFTER_EMPTY_RESPONSE =
   "Your previous response had no visible output. Continue and produce a visible response."
@@ -83,6 +87,7 @@ const layer = Layer.effect(
     const repl = yield* CodeModeRepl.Service
     const mediaLimits = yield* MediaLimit.Service
     const signatures = yield* ThinkingSignature.Service
+    const notes = yield* ProgressNotes.Service
     const usage = yield* UsageLimits.Service
     // Title generation starts once input is visible and must not delay model execution.
     const titles = yield* FiberMap.make<SessionSchema.ID, void, never>()
@@ -320,6 +325,7 @@ const layer = Layer.effect(
       let recoverOverflow = true
       let mediaRecoveries = MAX_MEDIA_RECOVERIES
       let recoverSignature = true
+      let recoverNotes = true
       let recoverContinuation = true
       let retryAttempt: number | undefined
       let compactedSinceStep = false
@@ -372,7 +378,7 @@ const layer = Layer.effect(
           .primary({
             session: loaded.session,
             agent: loaded.agent.id,
-            model: loaded.model,
+            model: notes.apply(loaded.model),
             tools: loaded.tools,
             system: transcript.system,
             messages: stepLimitReached
@@ -459,6 +465,11 @@ const layer = Layer.effect(
               signatures.reject(loaded.model)
               return true
             }),
+            recoverNotes: Effect.sync(() => {
+              if (!recoverNotes) return false
+              notes.reject(loaded.model)
+              return true
+            }),
           })
           .pipe(Effect.provideService(Environment.CurrentWorkingDirectory, activeCwd))
         retryAttempt = undefined
@@ -521,11 +532,21 @@ const layer = Layer.effect(
               return yield* new StepFailedError({
                 error: {
                   type: "output-limit",
-                  message: "Response still truncated after two output token limit continuations",
+                  message:
+                    "The AI's answers got too long and were cut off three times in a row. Ask for a smaller part first, or choose another model.",
                 },
               })
             if (outcome.needsContinuation) return true
-            yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_OUTPUT_LIMIT })
+            const cutoff = (yield* store.context(sessionID)).findLast((message) => message.type === "assistant")
+            yield* bus.publish(SessionEvent.Synthetic, {
+              sessionID,
+              text:
+                cutoff === undefined || hasVisibleAssistantOutput(cutoff)
+                  ? CONTINUE_AFTER_OUTPUT_LIMIT
+                  : CONTINUE_AFTER_THINKING_LIMIT,
+            })
+            // Each of these answers can take minutes, so a waiting message joins now instead of after the last one.
+            if (yield* SessionInbox.has(db, sessionID, "steer")) return true
             assistantMessageID = SessionMessage.ID.create()
           }),
           EmptyResponse: Effect.fn("SessionRunner.continueEmptyResponse")(function* () {
@@ -543,10 +564,11 @@ const layer = Layer.effect(
               return yield* new StepFailedError({
                 error: {
                   type: "empty-response",
-                  message: "Response remained empty after two continuations",
+                  message: "The AI gave no answer three times in a row. Try again, or choose another model.",
                 },
               })
             yield* bus.publish(SessionEvent.Synthetic, { sessionID, text: CONTINUE_AFTER_EMPTY_RESPONSE })
+            if (yield* SessionInbox.has(db, sessionID, "steer")) return true
             assistantMessageID = SessionMessage.ID.create()
           }),
           Compacted: Effect.fnUntraced(function* () {
@@ -560,6 +582,9 @@ const layer = Layer.effect(
           }),
           RequireSignature: Effect.fnUntraced(function* () {
             recoverSignature = false
+          }),
+          WithoutNotes: Effect.fnUntraced(function* () {
+            recoverNotes = false
           }),
           RecoverFull: Effect.fnUntraced(function* () {
             recoverContinuation = false
@@ -652,6 +677,7 @@ export const node = makeLocationNode({
     SessionTitle.node,
     MediaLimit.node,
     ThinkingSignature.node,
+    ProgressNotes.node,
     UsageLimits.node,
     Snapshot.node,
     PersistentPty.node,

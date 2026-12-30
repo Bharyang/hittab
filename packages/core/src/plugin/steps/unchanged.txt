@@ -1,0 +1,5 @@
+<system-update>
+The user still sees these steps, and none was ticked off for a while:
+${steps}
+If one is done, tick it off now and start the next. If you are doing something else by now, change the list so it says that. If it is still right, carry on and leave it as it is.
+</system-update>

@@ -1,0 +1,3 @@
+<system-update>
+The user can't see what you are doing yet: this request has no steps. If you are only about to answer, just answer. Otherwise write its steps with todowrite now, together with your next tool call, and tick off what you have already done.
+</system-update>

@@ -56,6 +56,10 @@ impl TodosHost for App {
         self.running.contains(id)
     }
 
+    fn shows_steps(&self, id: &str) -> bool {
+        steps_in_view(self, id)
+    }
+
     fn transcript(&self, id: &str) -> Option<&Transcript> {
         rune::Tracked::untracked(&self.transcripts).get(id)
     }
@@ -103,6 +107,12 @@ impl TodosHost for App {
     fn todo_chip(&self, p: &Pal, key: &str, label: String, open: bool) -> El {
         crate::subagents::chip(self, p, key, label, open)
     }
+}
+
+/// Whether session `id`'s chat stands at its end, where the run's own step list shows, so the pill
+/// over the composer only comes up once the reader is far above it.
+pub(crate) fn steps_in_view(s: &App, id: &str) -> bool {
+    !rune::Tracked::untracked(&s.timeline_fx.ends).is_far_untracked(id)
 }
 
 impl App {

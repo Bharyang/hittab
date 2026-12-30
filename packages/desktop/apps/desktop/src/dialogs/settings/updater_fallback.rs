@@ -202,7 +202,7 @@ fn view(app: &App, p: &Pal) -> El {
             "autoCheck.description",
             "Check when HitTab starts and every 10 minutes while it runs",
         );
-        let mut auto_sw = rune_kit::Switch::new(auto_on)
+        let mut auto_sw = rune_kit::Switch::new(auto_on).track_on_color(p.contrast)
             .disabled(pref_disabled)
             .build(&hittab_ui::palette::kit(p))
             .key("auto-check-switch")
@@ -230,7 +230,7 @@ fn view(app: &App, p: &Pal) -> El {
                 "installOnQuit.description",
                 "Automatically install downloaded updates when you quit HitTab",
             );
-            let mut quit_sw = rune_kit::Switch::new(quit_on)
+            let mut quit_sw = rune_kit::Switch::new(quit_on).track_on_color(p.contrast)
                 .disabled(quit_disabled)
                 .build(&hittab_ui::palette::kit(p))
                 .key("install-on-quit-switch")

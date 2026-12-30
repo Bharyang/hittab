@@ -191,6 +191,9 @@ Break the objective into smaller goals and report which are completed, which are
 ### Active
 - [goals currently being worked on; otherwise "(none)"]
 
+### Not Started
+- [everything else the user asked for that isn't done yet, in their own words, oldest first; otherwise "(none)"]
+
 ### Blocked
 - [anything blocking progress, and why; otherwise "(none)"]
 
@@ -209,6 +212,7 @@ const SUMMARY_RULES = `Rules:
 - Keep each section concise. Use terse, single-line bullets, not prose paragraphs or nested lists.
 - Prefer short references over detailed restatement. It is fine to leave out information the next agent can recover from the code or the files listed above.
 - Preserve exact file paths, symbols, commands, error strings, URLs, and identifiers.
+- Go through every message of the user, from the oldest on, before you write Work State. A newer message does not end an older request unless the user said so: whatever isn't finished belongs under Active, Not Started or Blocked.
 - Carry forward only user questions or requests that remain unanswered or require further action. Do not repeat ones that newer history has answered or resolved. Preserve exact wording when carrying one forward.
 - Preserve consequential workflow state, including whether changes are uncommitted, committed, pushed, under review, or merged.
 - Do not mention the summary process or that context was compacted.`

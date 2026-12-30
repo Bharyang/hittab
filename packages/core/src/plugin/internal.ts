@@ -125,6 +125,7 @@ import { PlanPlugin } from "./plan.js"
 import { GoalPlugin } from "./goal.js"
 import { LeanPlugin } from "./lean.js"
 import { ProgressPlugin } from "./progress.js"
+import { StepsPlugin } from "./steps.js"
 import { ModelsDevPlugin } from "./models-dev.js"
 import { McpCodeModeDefaultsPlugin } from "./mcp-codemode-defaults.js"
 import { ProviderPlugins } from "./provider.js"
@@ -241,6 +242,8 @@ const pre = [
   CommandPlugin.Plugin,
   GoalPlugin.Plugin,
   ProgressPlugin.Plugin,
+  // After the goal, which looks after its own work once a chat stops.
+  StepsPlugin.Plugin,
   SkillPlugin.Plugin,
   VcsHgPlugin.Plugin,
   ModelsDevPlugin,

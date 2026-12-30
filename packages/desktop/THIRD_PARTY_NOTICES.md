@@ -39,6 +39,83 @@ SOFTWARE.
 
 ---
 
+## Affect UI (MIT)
+
+Parts of HitTab's look (colors, menus, tooltips, switches, buttons, message bubbles and the thinking loader) are adapted from the free components of Affect UI.
+
+- **affectui** — MIT — https://github.com/flohoeller/affectui
+
+### Affect UI MIT License
+
+```text
+MIT License
+
+Copyright (c) 2026 Florian Höller (adfects)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
+## Instructions for the AI (Apache License 2.0 / MIT)
+
+Parts of the instructions HitTab gives its AIs (keeping at a job until it is done, writing and following steps, fixing the cause, and checking the result) are adapted from the open source projects below. HitTab changed and shortened the wording.
+
+- **OpenAI Codex** — Apache License 2.0
+  - `OpenAI Codex`
+  - `Copyright 2025 OpenAI`
+- **Anthropic: cwc-long-running-agents** — Apache License 2.0
+  - `Copyright 2026 Anthropic PBC`
+- **Anthropic: claude-plugins-official** — Apache License 2.0
+- **Anthropic: claude-quickstarts** — MIT
+  - `Copyright (c) 2023 Anthropic`
+
+The text of the Apache License 2.0 is reproduced in section 3 below.
+
+### claude-quickstarts MIT License
+
+```text
+MIT License
+
+Copyright (c) 2023 Anthropic
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
 ## 1. UI & Terminal Fonts (SIL OFL 1.1 / MIT)
 
 Standalone license files also ship alongside the font assets in `apps/desktop/assets/fonts/` (and `fonts/` in browser builds). The full SIL Open Font License, Version 1.1 text appears in [Section 2](#sil-open-font-license-version-11).

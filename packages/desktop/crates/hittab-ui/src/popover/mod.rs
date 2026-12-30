@@ -54,9 +54,9 @@ pub struct Look {
     pub head: f32,
 }
 
-/// Desktop's `menu-v2`: a 2 pt inset, 6 pt corners, 28 pt rows with 4 pt corners, 12 pt before
-/// the label and the check at the end.
-pub const MENU: Look = Look { inset: 2.0, row_radius: 4.0, row_h: 28.0, row_gap: 0.0, pad_l: 12.0, pad_r: 6.0, gap: 8.0, head: 16.0 };
+/// A menu, after Affect UI's (MIT): a 4 pt inset, 12 pt corners, 32 pt rows with 8 pt corners,
+/// 12 pt before the label and the check at the end.
+pub const MENU: Look = Look { inset: 4.0, row_radius: 8.0, row_h: 32.0, row_gap: 0.0, pad_l: 12.0, pad_r: 6.0, gap: 8.0, head: 16.0 };
 
 /// Touch row height for compact [`MENU`] popovers (`40 pt` under `touch_controls()`).
 pub const TOUCH_MENU_ROW_H: f32 = 40.0;
@@ -64,7 +64,7 @@ pub const TOUCH_MENU_ROW_H: f32 = 40.0;
 /// Desktop's model dialog (`select-dialog.css`, #64216): a 6 pt inset, 32 pt rows 2 pt apart
 /// with 6 pt corners, 8 pt before a row's check slot and 3 after its end, and a group's title
 /// 16 pt below what's above it.
-pub const LIST: Look = Look { inset: 6.0, row_radius: 6.0, row_h: 32.0, row_gap: 2.0, pad_l: 8.0, pad_r: 3.0, gap: 6.0, head: 16.0 };
+pub const LIST: Look = Look { inset: 6.0, row_radius: 8.0, row_h: 32.0, row_gap: 2.0, pad_l: 8.0, pad_r: 3.0, gap: 6.0, head: 16.0 };
 
 /// The search row's height: the field keeps Desktop's 28 pt.
 pub const SEARCH_H: f32 = 28.0;

@@ -326,6 +326,7 @@ export async function session(snapshots: "on" | "off", ttft: number) {
           recoverContinuation: false,
           recoverOverflow: Effect.succeed(false),
           recoverSignature: Effect.succeed(false),
+          recoverNotes: Effect.succeed(false),
         })
       }
     }).pipe(

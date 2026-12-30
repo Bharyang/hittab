@@ -173,7 +173,7 @@ pub struct Settings {
     /// Keep screen active as the app kept it before the Pairing plugin: read once to move it into
     /// the plugin's store.
     pub keep_screen_active: bool,
-    /// Preferences › Timeline: what of a turn's work shows (`chatSteps`), the
+    /// Preferences › Timeline: what of a turn's work shows (`chatLines`), the
     /// column (`timelineWidth`), where background work shows (`backgroundActivity`) and
     /// whether a finished turn lists its changed files (`showChangedFiles`; every profile once saved
     /// `showTurnDiffs` as off without being asked, so that key is no longer read).
@@ -329,7 +329,7 @@ impl Settings {
         m.insert("sounds".into(), self.sounds.to_json());
         m.insert("keybinds".into(), json!(self.keybinds));
         m.insert("keepScreenActive".into(), json!(self.keep_screen_active));
-        m.insert("chatSteps".into(), self.timeline_detail.to_json());
+        m.insert("chatLines".into(), self.timeline_detail.to_json());
         m.insert("timelineWidth".into(), json!(self.timeline_width.name()));
         m.insert("backgroundActivity".into(), json!(self.background_activity.name()));
         m.insert("showChangedFiles".into(), json!(self.turn_diffs));
@@ -778,25 +778,20 @@ pub fn poll(host: &mut dyn SettingsHost, now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// How much of the work the chat shows. Compact was the default until 1.0.8 and every profile saved it unasked, so
-/// a profile from then that has it gets today's default. 1.0.8 and 1.0.9 did the same with commands and edits open.
+/// How much of the work the chat shows. Every release before this one saved its default unasked, so a profile that
+/// has one of those, with commands and edits closed or open, gets today's default. Anything else was chosen.
 fn saved_detail(v: &Value) -> hittab_runtime::detail::Detail {
     use hittab_runtime::detail::{Activity, Category, Detail};
-    if v["chatSteps"].is_object() {
-        return Detail::from_json(&v["chatSteps"]);
+    if v["chatLines"].is_object() {
+        return Detail::from_json(&v["chatLines"]);
     }
-    if v["chatDetail"].is_object() {
-        let before = Detail::from_json(&v["chatDetail"]);
-        let mut closed = before;
-        for c in [Category::Shell, Category::Edit] {
-            closed.set(c, Activity { expanded: false, ..before.get(c) });
-        }
-        let opened = before.expanded(Category::Shell) && before.expanded(Category::Edit);
-        return if opened && closed == Detail::default() { closed } else { before };
-    }
-    if !v["timelineDetail"].is_object() {
+    let Some(old) = ["chatSteps", "chatDetail", "timelineDetail"].into_iter().find(|k| v[*k].is_object()) else {
         return Detail::default();
+    };
+    let before = Detail::from_json(&v[old]);
+    let mut closed = before;
+    for c in [Category::Shell, Category::Edit] {
+        closed.set(c, Activity { expanded: false, ..before.get(c) });
     }
-    let before = Detail::from_json(&v["timelineDetail"]);
-    if before.preset() == Some(2) { Detail::default() } else { before }
+    if matches!(closed.preset(), Some(1 | 2)) { Detail::default() } else { before }
 }

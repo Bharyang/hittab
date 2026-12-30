@@ -131,6 +131,7 @@ for (const fixture of [
           recoverContinuation: true,
           recoverOverflow: Effect.succeed(false),
           recoverSignature: Effect.succeed(false),
+          recoverNotes: Effect.succeed(false),
         })
         .pipe(Effect.exit)
       expect(Exit.isSuccess(result)).toBe(fixture.finish === "stop")
@@ -230,6 +231,7 @@ it.effect("records the cost the endpoint reports instead of the catalog price", 
       recoverContinuation: true,
       recoverOverflow: Effect.succeed(false),
       recoverSignature: Effect.succeed(false),
+      recoverNotes: Effect.succeed(false),
     })
 
     const message = yield* db
@@ -330,6 +332,7 @@ const stopTwoTools = (how: {
         recoverContinuation: true,
         recoverOverflow: Effect.succeed(false),
         recoverSignature: Effect.succeed(false),
+        recoverNotes: Effect.succeed(false),
       })
       .pipe(Effect.forkChild({ startImmediately: true }))
     yield* Deferred.await(listening)
@@ -483,6 +486,7 @@ it.live("stops a running sibling tool when another tool's permission is declined
         recoverContinuation: true,
         recoverOverflow: Effect.succeed(false),
         recoverSignature: Effect.succeed(false),
+        recoverNotes: Effect.succeed(false),
       })
       .pipe(Effect.exit, Effect.timeoutOption("2 seconds"))
     // The decline arrives while the sibling runs, so the step must stop it instead of waiting for it.
@@ -585,6 +589,7 @@ const interruptOneOfTwoTools = (how: { handoff: boolean }) =>
         recoverContinuation: true,
         recoverOverflow: Effect.succeed(false),
         recoverSignature: Effect.succeed(false),
+        recoverNotes: Effect.succeed(false),
       })
       .pipe(Effect.forkChild({ startImmediately: true }))
     yield* Deferred.await(siblingStarted)
@@ -710,6 +715,7 @@ const failTools = (locationClosed: boolean, ...errors: SessionModelRequest.Execu
         recoverContinuation: true,
         recoverOverflow: Effect.succeed(false),
         recoverSignature: Effect.succeed(false),
+        recoverNotes: Effect.succeed(false),
       })
       .pipe(Effect.exit)
     const [message] = yield* SessionHistory.withParts(
@@ -905,6 +911,7 @@ for (const finish of ["stop", "content-filter"] as const) {
             recoverContinuation: true,
             recoverOverflow: Effect.succeed(false),
             recoverSignature: Effect.succeed(false),
+            recoverNotes: Effect.succeed(false),
           })
           .pipe(Effect.exit)
         expect(Exit.isSuccess(result)).toBe(finish === "stop")
@@ -982,6 +989,7 @@ it.effect("returns Outcome.EmptyResponse for a stop response without visible tex
           recoverContinuation: true,
           recoverOverflow: Effect.succeed(false),
           recoverSignature: Effect.succeed(false),
+          recoverNotes: Effect.succeed(false),
         })
       })
 

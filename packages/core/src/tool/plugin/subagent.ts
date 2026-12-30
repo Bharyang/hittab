@@ -35,7 +35,10 @@ export const Input = Schema.Struct({
     description:
       "The type of specialized agent to use for this task. If the user asks for a subagent by a name that is not one of the available subagents, they most likely mean a model: pick a suitable agent and pass the name through the model parameter instead.",
   }),
-  description: Schema.String.annotate({ description: "A short 3-5 word label for the task, displayed to the user" }),
+  description: Schema.String.annotate({
+    description:
+      "What the task is for, in 3 to 5 everyday words for someone who doesn't write code. The user sees it while the subagent works.",
+  }),
   prompt: Schema.String.annotate({ description: "The task for the subagent to perform" }),
   model: Schema.optionalKey(Schema.String).annotate({
     description:

@@ -556,6 +556,7 @@ fn todo_pill_stamp(s: &App, id: &str) -> Option<(u64, bool)> {
     let _paused = rune::tracked::Paused::new();
     if !rune::Tracked::untracked(&s.running).contains(id)
         || !rune::Tracked::untracked(&s.transcripts).contains_key(id)
+        || crate::todos::steps_in_view(s, id)
     {
         return None;
     }

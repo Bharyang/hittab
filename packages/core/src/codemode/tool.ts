@@ -264,9 +264,18 @@ const description = (full: boolean, repl: boolean) =>
       : []),
   ].join("\n")
 
+// The description goes first, so it is there to show while the code is still being written.
+export const Input = Schema.Struct({
+  description: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "Always give this. What the script is for, in 3 to 8 everyday words for someone who doesn't write code: its aim, not its parts, such as 'Find the slowest pages', never 'Loop over route files'. The person sees it instead of the code. Never put secrets in it.",
+  }),
+  ...CodeMode.Input.fields,
+})
+
 // Mirrors the shell tool's `timeout` and `background`; only with `full_codemode`, where every script runs as a job.
 export const FullInput = Schema.Struct({
-  ...CodeMode.Input.fields,
+  ...Input.fields,
   timeout: Schema.optionalKey(PositiveInt).annotate({
     description: `Optional time in milliseconds to wait for the script before moving it to the background (default ${2 * 60 * 1_000}). The script keeps running in the background after that; it is never stopped. With \`background: true\` the call returns immediately instead.`,
   }),
@@ -1071,7 +1080,7 @@ export const create = (options: {
   const created = {
     name: "execute",
     description: description(options.mode.full, options.mode.full && options.mode.repl === true),
-    input: options.mode.full ? FullInput : CodeMode.Input,
+    input: options.mode.full ? FullInput : Input,
     freeform: { type: "text", field: "code" },
     output: ExecuteOutput,
     // Typed by what wait settles, which the phases' generic result type widens.

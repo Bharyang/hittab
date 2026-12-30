@@ -79,6 +79,9 @@ pub struct Working {
     pub(crate) retry_wake: crate::line_reveal::wake::WakeCell,
     /// Last retry `(attempt, at_ms, countdown_secs)` drawn on this window's open session (`turn_errors::poll`).
     pub(crate) retry_shown: Option<(u32, i64, i64)>,
+    pub(crate) run_wake: crate::line_reveal::wake::WakeCell,
+    /// How long the open session's job has run (`run_clock::poll`).
+    pub(crate) run_clock: Option<crate::run_clock::RunClock>,
     /// Monotonic counter incremented on global `relabel` transitions.
     transitions: u64,
     /// Per-session transition counters so background streaming never invalidates another tab's tail.
@@ -254,7 +257,7 @@ impl Working {
             self.transition_gen_for(session),
             is_shown.then(|| self.shown.as_ref().map(|(_, w)| *w)),
             is_shown.then_some(matches!(self.relabeled, Relabel::Finishing { .. })),
-            is_shown.then_some(self.retry_shown),
+            (is_shown.then_some(self.retry_shown), self.run_secs(session)),
             self.last_activity.as_ref().filter(|(s, _)| s == session).map(|(_, a)| *a),
             handoff,
             self.steady.borrow().session_stamp(session),
@@ -274,6 +277,10 @@ impl Working {
     /// from then.
     pub fn since(&self, session: &str) -> Option<f64> {
         self.since.get(session).copied()
+    }
+    /// Whole seconds `session`'s job has run, while it is the open one.
+    pub(crate) fn run_secs(&self, session: &str) -> Option<i64> {
+        self.run_clock.as_ref().filter(|c| c.session == session).map(|c| c.secs)
     }
     /// Shows `label` from `now` on (app clock).
     pub fn relabel(&mut self, label: &'static str, now: f64) {
@@ -483,12 +490,12 @@ fn row_impl<S: TimelineHost>(s: &S, p: &Pal, session: &str, live: bool, words: &
     row_with_face(p, live, quiet, words, drum_key, &|w, is_live| label_str(s, p, session, live, is_live, w))
 }
 
-/// Desktop's Working lane under a turn (`h-9 pt-3`): its row is the bottom 24 of 36.
+/// Desktop's Working lane under a turn (`h-9 pt-3`): its row is the bottom 28 of 36.
 /// Official's `StatusLane` (`timeline-next.css:523-541`) lays the 16 pt label flush at its top
-/// gap without the extra 4 pt centering of a 24 pt box (`LANE_TEXT_TOP`).
-pub const LANE_PAD: f32 = 12.0;
+/// gap without the extra centering of its box (`LANE_TEXT_TOP`).
+pub const LANE_PAD: f32 = 8.0;
 pub const LANE_TEXT_TOP: f32 = 11.0;
-pub const H: f32 = 24.0;
+pub const H: f32 = 28.0;
 pub const LANE: f32 = LANE_PAD + H;
 /// The status line's height (`--line-height-compact`).
 pub const LINE: f32 = 16.0;

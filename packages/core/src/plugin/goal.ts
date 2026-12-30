@@ -21,7 +21,6 @@ import KICKOFF from "./goal/kickoff.txt"
 import REMINDER from "./goal/reminder.txt"
 import { GoalSpoken } from "./goal/spoken.js"
 import STOPPED from "./goal/stopped.txt"
-import UNFINISHED from "./goal/unfinished.txt"
 
 export const MAX_OBJECTIVE = 4_000
 export const MAX_ROUNDS = 50
@@ -456,14 +455,14 @@ export const Plugin = define({
       ),
     )
 
-    // Models tend to take the newest message as the whole job. Told right before it, they keep the earlier work too.
+    // Models tend to take the newest message as the whole job. Told right before it, they keep the goal in view too.
+    // Without a goal, `StepsPlugin` does the same for the open steps.
     const noted = new Map<Session.ID, string>()
     yield* ctx.session.hook("experimental.step", (event) =>
       Effect.gen(function* () {
         const sessionID = event.sessionID
-        const items = (yield* sessions.inbox(sessionID)).filter(
-          (item) => item.type === "user" && (event.first || item.delivery === "steer"),
-        )
+        const next = yield* SessionInbox.boundary(database.db, sessionID, event.first ? "input" : "steer")
+        const items = next._tag === "Promote" ? next.items.filter((item) => item.type === "user") : []
         const last = items.at(-1)
         if (!last || noted.get(sessionID) === last.id) return
         if ((yield* ctx.session.get({ sessionID })).parentID) return
@@ -474,13 +473,9 @@ export const Plugin = define({
             ? render(isNew ? KICKOFF : ADDITION, {
                 objective: escape(isNew ? goal.objective : truncate(goal.objective, 400)),
               })
-            : goal?.status === "paused" && isStopped(goal)
-              ? event.first
-                ? render(STOPPED, { objective: objectiveBlock(goal.objective) })
-                : UNFINISHED
-              : event.first
-                ? undefined
-                : UNFINISHED
+            : event.first && goal?.status === "paused" && isStopped(goal)
+              ? render(STOPPED, { objective: objectiveBlock(goal.objective) })
+              : undefined
         noted.set(sessionID, last.id)
         if (!text) return
         event.messages.push({

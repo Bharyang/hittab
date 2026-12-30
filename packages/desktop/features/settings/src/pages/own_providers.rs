@@ -391,7 +391,7 @@ fn input<H: SettingsHost + 'static>(form: &Form, p: &Pal, field: Field, saving: 
         Field::Name => ("own-provider-name", t!("rune.settings.ownProviders.name"), t!("rune.settings.ownProviders.name.hint")),
         Field::Url => ("own-provider-url", t!("rune.settings.ownProviders.url"), match form.api {
             Api::OpenAi => "https://api.example.com/v1",
-            Api::Anthropic => "https://api.example.com",
+            Api::Anthropic => "https://api.example.com/v1",
         }),
         Field::Key => ("own-provider-key", t!("rune.settings.ownProviders.key"), if form.id.is_some() { t!("rune.settings.ownProviders.key.keep") } else { t!("rune.settings.ownProviders.key.hint") }),
         Field::Models => ("own-provider-models", t!("rune.settings.ownProviders.models"), match form.api {
@@ -465,7 +465,7 @@ fn form_view<H: SettingsHost + 'static>(form: &Form, p: &Pal, saving: bool) -> E
     e.children(failed).child(row().w_full().gap(8.0).child(spacer()).child(cancel).child(save))
 }
 
-fn own_row<H: SettingsHost + 'static>(p: &Pal, own: &Own, stage: &Stage) -> El {
+fn own_row<H: SettingsHost + 'static>(p: &Pal, own: &Own, stage: &Stage, refused: bool) -> El {
     let id = own.id.clone();
     let key = |part: &str| format!("own-provider-{part}-{}", own.id);
     let controls = match stage {
@@ -486,7 +486,8 @@ fn own_row<H: SettingsHost + 'static>(p: &Pal, own: &Own, stage: &Stage) -> El {
         .child(
             col().grow(1.0).shrink().min_w(0.0).gap(2.0)
                 .child(text(own.name.clone()).font(NAME).color(p.text).truncate())
-                .child(text(own.url.clone()).font(BODY).color(p.muted).truncate()),
+                .child(text(own.url.clone()).font(BODY).color(p.muted).truncate())
+                .children(refused.then(|| text(t!("rune.settings.ownProviders.refused")).key("refused").font(BODY).color(p.danger).wrap())),
         )
         .child(row().gap(4.0).center_y().children(controls))
 }
@@ -500,7 +501,10 @@ pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
         _ => (None, false),
     };
     let changing = form.and_then(|f| f.id.as_deref());
-    let mut rows: Vec<El> = listed(s).iter().filter(|o| Some(o.id.as_str()) != changing).map(|o| own_row::<H>(p, o, stage)).collect();
+    // The server marks a saved key the provider turned down as needing a new one.
+    let refused = |id: &str| s.integrations(None).unwrap_or_default().iter()
+        .any(|i| i.id == id && i.connections.iter().any(|c| c.credential && c.status.is_some()));
+    let mut rows: Vec<El> = listed(s).iter().filter(|o| Some(o.id.as_str()) != changing).map(|o| own_row::<H>(p, o, stage, refused(&o.id))).collect();
     rows.push(match form {
         Some(form) => form_view::<H>(form, p, saving),
         None => row().key("own-provider-add-row").w_full().py(16.0).gap(16.0).center_y()

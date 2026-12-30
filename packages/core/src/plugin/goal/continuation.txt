@@ -8,7 +8,7 @@ ${objective}
 
 ${feedback}
 
-First tell the user where the goal stands, in a few short lines of everyday words: what is done so far, what is still to do, and that you are carrying on with it. No file names, commands or code. Then take the next concrete step: do the work itself, a plan or document about it does not count. Do not repeat work that is already done, and keep your task list up to date if you have a tool for it.
+First tell the user where the goal stands, in a few short lines of everyday words: what is done so far, what is still to do, and that you are carrying on with it. No file names, commands or code. Then do the work itself; a plan or document about it does not count. If the work so far left something broken, fix that before anything new. Then take the most important part that isn't done, finish it completely and see it work, and go on to the next. Do not repeat work that is already done, and keep your task list up to date if you have a tool for it.
 
 Before you end the turn, verify the result against the objective with your tools. The reviewer reads the tool results itself, so do not paste command output, test results or file contents into your message. Tell the user in everyday words what is done, what is still to do, and what you checked.
 

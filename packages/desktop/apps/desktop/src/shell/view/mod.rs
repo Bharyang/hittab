@@ -224,11 +224,17 @@ pub fn app(s: &App, cx: &mut Cx<App>) -> El {
     let tip_font = hittab_ui::tooltip::compact_text_style(tip.text_style());
     let tip_key_font = rune::TextStyle { family: tip_font.family, ..hittab_ui::keycap::LABEL_SM };
     let (tip_px, tip_py) = hittab_ui::tooltip::COMPACT_PADDING;
+    // Dark on a light window and light on a dark one, after Affect UI's tooltip (MIT).
+    let (tip_fill, tip_ink) = (p.v2.bg_inverse, p.v2.text_inverse);
     cx.help_look(
         tip.padding(tip_px, tip_py)
             .font(tip_font)
+            .fill(tip_fill)
+            .ink(tip_ink)
+            .border(0.0, tip_fill)
+            .radius(6.0)
             .help_look()
-            .keycaps(hittab_ui::keycap::fill(p, hittab_ui::keycap::Tone::Row), p.muted, tip_key_font, true)
+            .keycaps(tip_ink.alpha(0.14), tip_ink.alpha(0.7), tip_key_font, true)
             .keycap_shape(15.0, 4.0, 3.5, 2.5, 6.0),
     );
     // A quote's source stays lit in the timeline while its comment is written.

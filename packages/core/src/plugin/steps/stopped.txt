@@ -1,0 +1,6 @@
+<system-update>
+The user pressed Stop before you had finished what they asked before, then sent the next message.
+${steps}
+- If it corrects that work, adds to it or asks you to go on, change what has to change and finish both. Start with one or two short sentences to the user: what you understood, what you do now, and what you go back to afterwards. Keep every open step, word for word, and add the new ones where they fit.
+- If they want something else instead, do only that, with new steps. Don't go back to the stopped work by yourself, but don't forget it either: end by saying in one line what is still unfinished and that you can carry on with it.
+</system-update>

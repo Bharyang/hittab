@@ -30,7 +30,13 @@ pub(super) fn status_exit(growing_thought: bool) -> f32 {
 pub(crate) enum Activity {
     #[default]
     Empty,
-    Label { words: &'static str, heading: Option<String>, retry: Option<(String, String)> },
+    Label {
+        words: &'static str,
+        heading: Option<String>,
+        retry: Option<(String, String)>,
+        /// Seconds the job has run.
+        ran: Option<i64>,
+    },
 }
 
 /// The tray label and the arriving cards share the existing launch and slot clip.

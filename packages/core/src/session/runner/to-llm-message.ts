@@ -21,6 +21,7 @@ import { SessionMessage } from "../message.js"
 import { SessionCompactionBackground } from "../compaction-background.js"
 import { SessionCompactionSubagents } from "../compaction-subagents.js"
 import { SessionHistory } from "../history.js"
+import { ProgressNotes } from "../progress-notes.js"
 import { SessionRecentText } from "../recent-text.js"
 import type { FileAttachment, Prompt } from "@hittab/schema/prompt"
 
@@ -287,14 +288,16 @@ const assistant = (
       )
     : kept
   const content = items.flatMap((item, index): Array<AssistantMessage["content"][number]> => {
-    if (item.type === "text")
+    if (item.type === "text") {
+      if (!canReplay || item === tail) return [{ type: "text", text: item.text }]
       return [
         {
-          type: "text",
+          type: ProgressNotes.isNote(item) ? "reasoning" : "text",
           text: item.text,
-          native: canReplay && item !== tail ? nativeMetadata(metadataKey, item.native) : undefined,
+          native: nativeMetadata(metadataKey, item.native),
         },
       ]
+    }
     // Let the destination adapter handle readable reasoning after a model/provider switch.
     if (item.type === "reasoning") {
       if (

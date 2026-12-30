@@ -5,7 +5,6 @@ use std::ops::Range;
 
 use rune::{Anim, Color, El, Icon, LocalTime, TextHighlight, TextStyle, col, el, icon};
 use rune_kit::MarkdownStyle;
-use rune_theme_opencode::icons as ic;
 
 use crate::palette::Pal;
 
@@ -141,9 +140,9 @@ pub const CONTENT_W: f32 = 696.0;
 pub const DOCK_SIDE: f32 = 12.0;
 pub const DOCK_W: f32 = CONTENT_W + 2.0 * DOCK_SIDE;
 
-/// The composer box's corner radius: Desktop's form is `rounded-xl`, 10 px (`editor.tsx:254`).
+/// The composer box's corner radius.
 /// The new-session Easter egg's paddle grows out of the composer from this radius.
-pub const COMPOSER_RADIUS: f32 = 10.0;
+pub const COMPOSER_RADIUS: f32 = 14.0;
 
 /// The composer surface's background fill: `layer1` in dark mode, `bg_base` in light mode.
 pub fn composer_fill(p: &Pal) -> Color {
@@ -346,18 +345,21 @@ pub const DICTATION_HEARD: &str = "dictation-heard";
 /// What a reply's file-naming inline code links to: this, then the code as written.
 pub const CODE_LINK: &str = "hittab-code-path:";
 
-/// Desktop's disclosure triangle (`Collapsible.Arrow`, `collapsible.tsx:39`): `fill-triangle-down`
-/// at default 16 pt (`5×6` glyph), pointing right while shut, in the colour its arrows inherit.
+/// The arrow of anything that opens in the chat: a thin chevron, pointing right while shut.
 pub fn arrow(p: &Pal, open: bool) -> El {
-    icon(if open { &ic::FILL_TRIANGLE_DOWN } else { &TRIANGLE_RIGHT }, 16.0).key("chevron").color(p.v1_text_base)
+    icon(if open { &CHEVRON_DOWN } else { &CHEVRON_RIGHT }, 16.0).key("chevron").color(p.v1_text_base)
 }
 
-/// `fill-triangle-down` turned a quarter left, as Desktop's CSS turns a shut arrow, drawn so
-/// rather than rotated so it needs no layer of its own.
-static TRIANGLE_RIGHT: Icon = Icon {
-    name: "oc-fill-triangle-right",
+/// Drawn both ways rather than turned, so a shut arrow needs no layer of its own.
+static CHEVRON_RIGHT: Icon = Icon {
+    name: "chat-chevron-right",
     view: 16.0,
-    body: r#"<path d="M6.75194 10.62376C6.41861 10.81816 6 10.57776 6 10.19186V5.8079C6 5.422 6.41861 5.1816 6.75194 5.376L10.5096 7.56797C10.8404 7.76091 10.8404 8.23881 10.5096 8.43175L6.75194 10.62376Z" fill="currentColor"/>"#,
+    body: r#"<path d="M6.5 4.75L9.75 8L6.5 11.25" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>"#,
+};
+static CHEVRON_DOWN: Icon = Icon {
+    name: "chat-chevron-down",
+    view: 16.0,
+    body: r#"<path d="M4.75 6.5L8 9.75L11.25 6.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
 
 /// Text people can select and copy, as Desktop's content is (`user-select: text`); the chrome
@@ -678,10 +680,9 @@ pub fn tab_busy_glyph(k: &rune_kit::Kit, size: f32) -> El {
     if settled_software() { crate::spark::still(size, busy_ink(k)) } else { busy_glyph(k, size) }
 }
 
-/// The busy glyph's ink: the teal of HitTab's mark, darker on light themes so it stays legible.
+/// The busy glyph's ink: the theme's accent.
 pub fn busy_ink(k: &rune_kit::Kit) -> Color {
-    let teal = if k.dark { "#2dd4bf" } else { "#0d9488" };
-    rune::color::hex(teal).unwrap_or(k.c.icon_accent)
+    k.c.icon_accent
 }
 
 /// A session state a navigation row marks with a dot.

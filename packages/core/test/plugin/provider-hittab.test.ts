@@ -751,6 +751,45 @@ describe("HittabPlugin", () => {
     ),
   )
 
+  it.live("offers no model of a new sign-in until its server has listed them", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const asked = Promise.withResolvers<void>()
+        const answer = Promise.withResolvers<void>()
+        const server = Bun.serve({
+          port: 0,
+          fetch: async () => {
+            asked.resolve()
+            await answer.promise
+            return Response.json({ providers: { hittab: { models: { served: {} } } } })
+          },
+        })
+        return { asked, answer, server }
+      }),
+      ({ asked, answer, server }) =>
+        Effect.gen(function* () {
+          const credentials = yield* Credential.Service
+          const providers = yield* Provider.Service
+          const models = yield* Model.Service
+          const listed = models.available().pipe(Effect.map((all) => all.map((model) => String(model.id))))
+          yield* providers.transform((editor) => {
+            editor.update(Provider.ID.hittab, () => {})
+            editor.models.update(Provider.ID.hittab, Model.ID.make("catalog-only"), () => {})
+          })
+          yield* addPlugin()
+          yield* credentials.create({
+            integrationID: Integration.ID.make("hittab"),
+            value: Credential.Key.make({ type: "key", key: "secret", metadata: { server: server.url.origin } }),
+          })
+          yield* Effect.promise(() => asked.promise)
+          expect(yield* listed).toEqual([])
+          answer.resolve()
+          expect(yield* eventually(listed, (ids) => ids.length > 0)).toEqual(["served"])
+        }),
+      ({ server }) => Effect.promise(() => server.stop(true)),
+    ),
+  )
+
   it.live("builds Console reasoning variants after provider and model package normalization", () =>
     Effect.acquireUseRelease(
       Effect.sync(() =>

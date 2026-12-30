@@ -1,7 +1,7 @@
 name: desktop-look
 
 # Builds the desktop app without optimisation and photographs the named scenes in dark and light, to look at a change
-# before a release.
+# before a release. The code check runs beside the build, so a mistake shows early.
 
 on:
   workflow_dispatch:
@@ -14,13 +14,22 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: desktop-look-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   look:
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [check, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
+      JOB: ${{ matrix.job }}
       SCENES: ${{ inputs.scenes }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -33,23 +42,52 @@ jobs:
           sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq xvfb xauth mesa-vulkan-drivers \
             libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev
           bash packages/desktop/scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode desktop
+      - name: Get the last build's work
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            packages/desktop/target
+          key: look-${{ matrix.job }}-${{ github.run_id }}
+          restore-keys: look-${{ matrix.job }}-
+      - name: Mark what changed since
+        working-directory: packages/desktop
+        # Cargo tells a changed file by its time, which a checkout sets anew.
+        run: |
+          mkdir -p target
+          git ls-files -s . | sort > "$RUNNER_TEMP/files"
+          git ls-files -z . | xargs -0 touch -h -d 2020-01-01
+          find . -path ./target -prune -o -type d -print0 | xargs -0 touch -d 2020-01-01
+          if [ -f target/look-files ]; then comm -13 target/look-files "$RUNNER_TEMP/files" | cut -f2 | xargs -r -d '\n' touch; fi
       - name: Build the app
         working-directory: packages/desktop
         run: |
           rustup toolchain install
-          cargo build --locked --keep-going -p hittab-desktop
+          cargo "$JOB" --locked --keep-going -p hittab-desktop
+          cp "$RUNNER_TEMP/files" target/look-files
+      - if: ${{ !cancelled() }}
+        name: Keep this build's work
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            packages/desktop/target
+          key: look-${{ matrix.job }}-${{ github.run_id }}
       - name: Photograph the scenes
+        if: matrix.job == 'build'
         working-directory: packages/desktop
         run: |
           mkdir -p "$RUNNER_TEMP/look"
+          n=100
           for scene in $SCENES; do
-            at=1.0; case "$scene" in *@*) at="${scene#*@}";; esac
-            for theme in dark light; do
-              timeout 300 xvfb-run -a target/debug/hittab-desktop --fixture apps/desktop/assets/fixture.json --scene "${scene%@*}" \
-                --size 1280x1000 --scale 2 --theme "$theme" --at "$at" --snap "$RUNNER_TEMP/look/$scene-$theme.png"
-            done
-          done
-      - if: ${{ !cancelled() }}
+            for theme in dark light; do n=$((n + 1)); echo "$n $scene $theme"; done
+          done | xargs -P 3 -L 1 bash -c '
+            at=1.0; case "$1" in *@*) at="${1#*@}";; esac
+            timeout 300 xvfb-run -n "$0" target/debug/hittab-desktop --fixture apps/desktop/assets/fixture.json --scene "${1%@*}" \
+              --size 1280x1000 --scale 2 --theme "$2" --at "$at" --snap "$RUNNER_TEMP/look/$1-$2.png"'
+      - if: ${{ !cancelled() && matrix.job == 'build' }}
         uses: actions/upload-artifact@v4
         with:
           name: look

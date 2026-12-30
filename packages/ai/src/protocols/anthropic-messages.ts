@@ -35,6 +35,7 @@ import {
   supportsThinkingBlockBinding,
   THINKING_BINDING_BETA,
   THINKING_TITLES_BETA,
+  THINKING_UPDATES_BETA,
 } from "./utils/claude-model.js"
 import { Lifecycle } from "./utils/lifecycle.js"
 import { ToolStream } from "./utils/tool-stream.js"
@@ -1586,6 +1587,7 @@ function requiredBetaHeaders(
   if (thinking && !isThinkingOff(thinking)) {
     if (thinking.block_binding) betas.push(THINKING_BINDING_BETA)
     if (thinking.display === "titles") betas.push(THINKING_TITLES_BETA)
+    if (thinking.display === "updates") betas.push(THINKING_UPDATES_BETA)
   }
   return betas
 }

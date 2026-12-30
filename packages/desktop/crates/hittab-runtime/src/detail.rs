@@ -111,10 +111,10 @@ pub fn preset_description(id: &str) -> &'static str {
 }
 
 impl Default for Detail {
-    /// Detailed: every command and edit shows as it happens, so people can follow the work. They stay closed
-    /// until pressed, so code doesn't bury what the AI says.
+    /// Compact: all the work between two messages is one quiet line that opens when pressed, so what the AI
+    /// says is what people read. The live line and the steps card tell what it is doing now.
     fn default() -> Self {
-        PRESETS[1].2
+        PRESETS[2].2
     }
 }
 

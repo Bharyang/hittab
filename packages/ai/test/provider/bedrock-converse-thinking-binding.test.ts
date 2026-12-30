@@ -108,7 +108,7 @@ describe("Bedrock Converse thinking block binding", () => {
     }),
   )
 
-  it.effect("adds the thinking-titles beta only when display is titles", () =>
+  it.effect("adds the thinking-titles and thinking-updates betas only for the display that needs them", () =>
     Effect.gen(function* () {
       expect(
         yield* fields(
@@ -125,6 +125,14 @@ describe("Bedrock Converse thinking block binding", () => {
       ).toEqual({
         thinking: { type: "adaptive", display: "titles" },
         anthropic_beta: ["thinking-display-titles-2026-12-01"],
+      })
+      expect(
+        yield* fields(
+          bedrock("global.anthropic.claude-opus-5-6", { thinking: { type: "adaptive", display: "updates" } }),
+        ),
+      ).toEqual({
+        thinking: { type: "adaptive", display: "updates", block_binding: binding },
+        anthropic_beta: ["thinking-binding-controls-2026-08-01", "thinking-display-updates-2026-08-18"],
       })
       expect(
         yield* fields(

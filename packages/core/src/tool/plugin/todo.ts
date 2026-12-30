@@ -9,7 +9,9 @@ import DESCRIPTION from "../todowrite.txt"
 export const name = "todowrite"
 
 export const Info = Schema.Struct({
-  content: Schema.String.annotate({ description: "The task in a few everyday words, as a result the user will recognize, such as 'Customers can pay by card'" }),
+  content: Schema.String.annotate({
+    description: "The step in a few everyday words the user will recognize, such as 'Let customers pay by card'",
+  }),
   status: Schema.Literals(["pending", "in_progress", "completed", "cancelled"]).annotate({
     description: "Current status of the task: pending, in_progress, completed, cancelled",
   }),
@@ -17,7 +19,11 @@ export const Info = Schema.Struct({
 export type Info = typeof Info.Type
 
 export const Input = Schema.Struct({
-  todos: Schema.Array(Info).annotate({ description: "The updated todo list" }),
+  intro: Schema.optionalKey(Schema.String).annotate({
+    description:
+      "One short sentence telling the user what you are about to do for this request, shown over the steps. Send it with a new list.",
+  }),
+  todos: Schema.Array(Info).annotate({ description: "All the steps, in the order you do them" }),
 })
 
 export const Output = Schema.Struct({

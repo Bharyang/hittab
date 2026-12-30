@@ -278,15 +278,3 @@ pub fn subagent_status(e: &Event) -> &'static str {
 pub fn agent_name(agent: Option<&str>) -> Option<String> {
     agent.map(str::trim).filter(|a| !a.is_empty() && !a.eq_ignore_ascii_case("general")).map(hittab_kit::model::capitalize)
 }
-
-/// How a group's label counts background shells beside its other calls: "started 1 shell"
-/// (`launchKeys`).
-pub fn launch_count(verb: Verb, n: usize) -> String {
-    use hittab_i18n::plural;
-    match verb {
-        Verb::Started | Verb::Updated => plural!("ui.timeline.activity.startedShells", n),
-        Verb::Ran => plural!("ui.timeline.activity.commands", n),
-        Verb::Finished => plural!("ui.timeline.activity.finishedShells", n),
-        Verb::Stopped => plural!("ui.timeline.activity.stoppedShells", n),
-    }
-}

@@ -1,40 +1,61 @@
-//! HitTab's busy glyph: a six-rayed spark of round dots that blooms outward from its centre, each
-//! ray a beat behind the one before it. Every spark on screen shares the wall clock's phase.
+//! HitTab's busy glyph: eight thin rays that fade one after another, so it turns without rotating,
+//! after Affect UI's thinking loader (MIT). Every glyph on screen shares the wall clock's phase.
 
 use rune::{Color, Cycle, DotCycle, DotCycleDot, El, el};
 
 /// The square box the dots are placed in.
 const VIEW: f32 = 16.0;
-/// Seconds from one bloom to the next.
-const PERIOD: f32 = 1.6;
+/// Seconds for the light to go once round.
+const PERIOD: f32 = 0.8;
 const FPS: f32 = 30.0;
-/// A dot's opacity through one bloom: it lights fast, then dims away.
-const BLOOM: &[(f32, f32)] = &[(0.0, 0.2), (0.16, 1.0), (0.42, 0.72), (0.78, 0.24), (1.0, 0.2)];
+/// A ray's opacity through one round: it lights at once, then fades until its next turn.
+const FADE: &[(f32, f32)] = &[(0.0, 1.0), (1.0, 0.2)];
 
-/// A round dot by its top left corner; `still` is its opacity at rest, `phase` when it lights.
-const fn dot(x: f32, y: f32, size: f32, still: f32, phase: f32) -> DotCycleDot {
-    DotCycleDot { x, y, size, radius: size / 2.0, still, cycle: Some(Cycle { period: PERIOD, phase, stops: BLOOM, still, fps: FPS }) }
+/// One round dot of ray `ray`, by its top left corner; `still` is its opacity at rest.
+const fn dot(x: f32, y: f32, ray: u8) -> DotCycleDot {
+    let still = 0.3 + 0.1 * ray as f32;
+    let cycle = Some(Cycle { period: PERIOD, phase: ray as f32 / 8.0 * PERIOD, stops: FADE, still, fps: FPS });
+    DotCycleDot { x, y, size: 1.2, radius: 0.6, still, cycle }
 }
 
-/// The centre, then the inner and the outer dot of each ray, clockwise from 12 o'clock.
-const DOTS: [DotCycleDot; 13] = [
-    dot(6.70, 6.70, 2.6, 1.0, 0.0),
-    dot(6.90, 3.80, 2.2, 0.85, 0.12),
-    dot(9.58, 5.35, 2.2, 0.85, 0.15),
-    dot(9.58, 8.45, 2.2, 0.85, 0.18),
-    dot(6.90, 10.00, 2.2, 0.85, 0.21),
-    dot(4.22, 8.45, 2.2, 0.85, 0.24),
-    dot(4.22, 5.35, 2.2, 0.85, 0.27),
-    dot(7.15, 1.05, 1.7, 0.5, 0.26),
-    dot(12.43, 4.10, 1.7, 0.5, 0.29),
-    dot(12.43, 10.20, 1.7, 0.5, 0.32),
-    dot(7.15, 13.25, 1.7, 0.5, 0.35),
-    dot(1.87, 10.20, 1.7, 0.5, 0.38),
-    dot(1.87, 4.10, 1.7, 0.5, 0.41),
+/// Eight thin rays, clockwise from 12 o'clock, each drawn as four overlapping dots.
+const DOTS: [DotCycleDot; 32] = [
+    dot(7.40, 4.00, 0),
+    dot(7.40, 3.10, 0),
+    dot(7.40, 2.20, 0),
+    dot(7.40, 1.30, 0),
+    dot(9.80, 5.00, 1),
+    dot(10.44, 4.36, 1),
+    dot(11.08, 3.72, 1),
+    dot(11.71, 3.09, 1),
+    dot(10.80, 7.40, 2),
+    dot(11.70, 7.40, 2),
+    dot(12.60, 7.40, 2),
+    dot(13.50, 7.40, 2),
+    dot(9.80, 9.80, 3),
+    dot(10.44, 10.44, 3),
+    dot(11.08, 11.08, 3),
+    dot(11.71, 11.71, 3),
+    dot(7.40, 10.80, 4),
+    dot(7.40, 11.70, 4),
+    dot(7.40, 12.60, 4),
+    dot(7.40, 13.50, 4),
+    dot(5.00, 9.80, 5),
+    dot(4.36, 10.44, 5),
+    dot(3.72, 11.08, 5),
+    dot(3.09, 11.71, 5),
+    dot(4.00, 7.40, 6),
+    dot(3.10, 7.40, 6),
+    dot(2.20, 7.40, 6),
+    dot(1.30, 7.40, 6),
+    dot(5.00, 5.00, 7),
+    dot(4.36, 4.36, 7),
+    dot(3.72, 3.72, 7),
+    dot(3.09, 3.09, 7),
 ];
 
 /// The same spark holding still, which wakes no frames.
-const STILL: [DotCycleDot; 13] = {
+const STILL: [DotCycleDot; 32] = {
     let mut dots = DOTS;
     let mut i = 0;
     while i < dots.len() {

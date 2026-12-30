@@ -167,10 +167,13 @@ impl Submit {
 impl App {
     pub(crate) fn hold_for_catalog(&mut self, mode: SubmitMode, tx: &mut Tx) {
         // Network retries can run indefinitely. Never send an old draft on a later reconnect.
-        const LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
+        const LIMIT: f64 = 2.0;
+        // Setting up the free try takes a few requests.
+        const TRY_LIMIT: f64 = 20.0;
+        let limit = if crate::account::try_coming(self) { TRY_LIMIT } else { LIMIT };
         let event = Event::WaitingForCatalog {
             mode,
-            deadline: *self.clock + LIMIT.as_secs_f64(),
+            deadline: *self.clock + limit,
             draft: self.composer.text.clone(),
             route: (*self.route).clone(),
             directory: self.draft_dir().to_owned(),
@@ -244,7 +247,7 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 choices_failed(s);
                 return true;
             }
-            if choices == DraftChoices::Loading || rune::Tracked::untracked(&s.opening).is_some() {
+            if choices == DraftChoices::Loading || rune::Tracked::untracked(&s.opening).is_some() || crate::account::try_coming(s) {
                 sync_wake(s, tx);
                 return false;
             }

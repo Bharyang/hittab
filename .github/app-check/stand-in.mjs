@@ -1,6 +1,6 @@
 // A stand-in for an AI and for the pages it visits, so the app check needs no account and spends nothing.
 // 5998 speaks the chat-completions protocol and plays a fixed script; 5999 serves a page that is very slow the first
-// time and one that moves.
+// time and one that moves; 5997 is hittab.com for someone new on a slow connection.
 import { createServer } from "node:http"
 import { appendFileSync } from "node:fs"
 
@@ -39,6 +39,18 @@ createServer((request, response) => {
   setTimeout(() => response.writeHead(200, { "content-type": "text/html" }).end(page), Math.max(0, started + SLOW - Date.now()))
 }).listen(5999, "127.0.0.1")
 
+// The free try takes three seconds to start, and its model three more to be listed.
+createServer((request, response) => {
+  const path = new URL(request.url, "http://127.0.0.1").pathname
+  log("hittab.com", request.method, path)
+  const json = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body))
+  if (path === "/console/auth/trial") return setTimeout(() => json(200, { key: "first-minute" }), 3000)
+  if (path !== "/console/api/v2/config") return json(404, { error: "Not here" })
+  const model = { name: "Free try", capabilities: { tools: true, input: ["text"], output: ["text"] }, limit: { context: 100_000, output: 10_000 } }
+  const hittab = { name: "HitTab", package: "@hittab/ai/providers/openai-compatible", settings: { baseURL: "http://127.0.0.1:5998/v1" }, models: { try: model } }
+  setTimeout(() => json(200, { model: "hittab/try", providers: { hittab } }), 3000)
+}).listen(5997, "127.0.0.1")
+
 // Changes files after a prompt, then works on a goal in two rounds, slowly enough to be photographed.
 const words = (message) => (typeof message?.content === "string" ? message.content : JSON.stringify(message?.content ?? ""))
 let reviews = 0
@@ -75,6 +87,7 @@ function answer(body) {
   const tools = (body.tools ?? []).map((tool) => tool.function?.name)
   const results = (body.messages ?? []).filter((message) => message.role === "tool")
   if (results.length > 0) log("result", results.length, JSON.stringify(results.at(-1).content).slice(0, 1500))
+  if (body.model === "try") return { text: "FIRST MESSAGE ANSWERED" }
   if (body.model === "changes" && tools.includes("execute")) return changing(body.messages)
   if (body.model === "changes" && words(body.messages.at(-1)).includes("You are now the reviewer")) return changing(body.messages)
   if (tools.includes("execute")) {

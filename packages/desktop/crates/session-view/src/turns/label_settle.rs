@@ -54,8 +54,8 @@ const SEEN_GROUPS_CAP: usize = 512;
 type SeenGroupsCache = crate::timeline::lru::SessionLru<(u64, usize), GroupMotion, SEEN_GROUPS_CAP>;
 
 thread_local! {
-    /// Group keys already painted once, so initial mount lands at rest while subsequent train cars
-    /// and clauses reveal smoothly on live updates. Also tracks per-group settle deadlines so a
+    /// Group keys already painted once, so initial mount lands at rest while the parts that join a
+    /// line after it reveal smoothly on live updates. Also tracks per-group settle deadlines so a
     /// freshly closed group finishes any in-flight odometer roll or `InlineSwap` before switching
     /// to `PaintKeep`-reusable static text. Stored in a bounded 512-entry LRU (zero heap strings).
     static SEEN_GROUPS: RefCell<SeenGroupsCache> = RefCell::new(crate::timeline::lru::SessionLru::new());
@@ -71,18 +71,7 @@ fn seen_group_key(key: &str) -> (u64, usize) {
 
 pub(super) fn hash_activity(a: &activity::Activity) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    a.cars.len().hash(&mut h);
-    for car in &a.cars {
-        car.id.hash(&mut h);
-        car.verb.hash(&mut h);
-        car.chips.hash(&mut h);
-        car.clauses.len().hash(&mut h);
-        for c in &car.clauses {
-            c.id.hash(&mut h);
-            c.count.hash(&mut h);
-            c.text.hash(&mut h);
-        }
-    }
+    a.hash(&mut h);
     h.finish()
 }
 

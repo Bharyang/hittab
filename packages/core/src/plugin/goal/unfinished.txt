@@ -1,6 +1,0 @@
-<system-update>
-The user sent the next message while you were still working on what they asked before. Unless they clearly say to stop or to do this instead, it is an addition: both have to be done.
-
-- Keep a task list with what was still open and the new request. Drop nothing from it.
-- After the new request, go back to the earlier work and finish it. Before you end the turn, check that nothing they asked for is left. If something is, carry on, or say plainly what is left and why.
-</system-update>

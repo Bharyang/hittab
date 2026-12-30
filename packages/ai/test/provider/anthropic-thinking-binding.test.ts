@@ -72,13 +72,18 @@ it.effect("preserves explicit thinking settings and combines required beta heade
   }),
 )
 
-it.effect("adds the thinking-titles beta header only when display is titles", () =>
+it.effect("adds the thinking-titles and thinking-updates beta headers only for the display that needs them", () =>
   Effect.gen(function* () {
     for (const [id, display, expected] of [
       [
         "claude-opus-5-6",
         "titles",
         "interleaved-thinking-2025-05-14,thinking-binding-controls-2026-08-01,thinking-display-titles-2026-12-01",
+      ],
+      [
+        "claude-opus-5-6",
+        "updates",
+        "interleaved-thinking-2025-05-14,thinking-binding-controls-2026-08-01,thinking-display-updates-2026-08-18",
       ],
       ["claude-opus-5-6", "summarized", "interleaved-thinking-2025-05-14,thinking-binding-controls-2026-08-01"],
       ["claude-opus-5-6", "omitted", "interleaved-thinking-2025-05-14,thinking-binding-controls-2026-08-01"],

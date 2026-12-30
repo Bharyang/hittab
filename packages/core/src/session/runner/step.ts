@@ -12,6 +12,7 @@ import { StepFailedError } from "../error.js"
 import { SessionEvent } from "../event.js"
 import { SessionMessage } from "../message.js"
 import { SessionModelRequest } from "../model-request.js"
+import { ProgressNotes } from "../progress-notes.js"
 import { SessionSchema } from "../schema.js"
 import { legacyNames, toSessionError } from "../to-session-error.js"
 import { SessionUsage } from "../usage.js"
@@ -30,6 +31,7 @@ export type Outcome = Data.TaggedEnum<{
   Compacted: {}
   TrimMedia: {}
   RequireSignature: {}
+  WithoutNotes: {}
   OutputLimit: { readonly needsContinuation: boolean }
   EmptyResponse: {}
 }>
@@ -66,6 +68,8 @@ interface Input {
   readonly recoverMedia?: (failure: AIError, request: LLMRequest) => Effect.Effect<boolean>
   /** Records that the route rejects empty thinking signatures, so the retry drops unsigned thinking. */
   readonly recoverSignature: Effect.Effect<boolean>
+  /** Records that the route can't give the model's notes to the user, so the retry asks for its thinking again. */
+  readonly recoverNotes: Effect.Effect<boolean>
 }
 
 const TOOLS_INTERRUPTED = { type: "aborted", message: "Tool execution interrupted" } as const
@@ -143,9 +147,11 @@ export const make = Effect.gen(function* () {
     // A local execution starts only after its Tool.Called publication completes.
     // Read to the end, not just the finish event, so the next request can reuse this response.
     // The span covers only the provider stream, so model time separates from tools, which run in this consumer.
-    const providerStream = llm.stream(input.prepared.request, input.prepared.options).pipe(
+    const events = llm.stream(input.prepared.request, input.prepared.options).pipe(
       Stream.provideContext(input.prepared.context ?? Context.empty()),
       Stream.withSpan("LLM.stream", { attributes: modelAttributes }),
+    )
+    const providerStream = (ProgressNotes.asked(input.prepared.request) ? ProgressNotes.toMessages(events) : events).pipe(
       Stream.runForEach((event) =>
         Effect.gen(function* () {
           if (publisher.providerFailed()) return
@@ -285,6 +291,23 @@ export const make = Effect.gen(function* () {
           })
           return Outcome.RequireSignature()
         }
+
+        if (
+          !recorded.outputStarted &&
+          streamFailure instanceof AIError &&
+          streamFailure.reason._tag === "InvalidRequest" &&
+          ProgressNotes.asked(input.prepared.request) &&
+          (yield* restore(input.recoverNotes))
+        ) {
+          yield* Effect.logWarning("provider rejected a request for progress notes; asking for thinking summaries", {
+            sessionID: input.sessionID,
+            provider: input.model.ref.providerID,
+            model: input.model.ref.id,
+            message: streamFailure.message,
+          })
+          return Outcome.WithoutNotes()
+        }
+
         const contentFiltered =
           Exit.isSuccess(stream) && recorded.finish?.finish === "content-filter" ? recorded.failure : undefined
         const unknownFinish =

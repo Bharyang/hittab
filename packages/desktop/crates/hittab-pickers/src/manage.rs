@@ -672,7 +672,7 @@ fn build_manage_row<S: ManageHost>(p: &Pal, m: &Model, shown: bool) -> El {
         .touch_drag_axis(true)
         .on_press(toggle.clone())
         .child(
-            rune_kit::Switch::new(shown)
+            rune_kit::Switch::new(shown).track_on_color(p.contrast)
                 .label(m.name.to_string())
                 .hide_label()
                 .on_toggle_tx(toggle)

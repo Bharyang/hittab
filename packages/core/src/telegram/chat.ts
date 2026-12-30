@@ -126,6 +126,8 @@ export const make = (deps: Deps) => {
   const stuck = new Set<Session.ID>()
   const showing = new Map<Session.ID, Showing>()
   const started = new Map<Session.ID, number>()
+  /** The latest script that said what it is for, which tells more than each thing it does. */
+  const named = new Map<Session.ID, string>()
   const stepped = new Set<Session.ID>()
   /** Refusing an action ends the turn, which would leave a message sent at that moment unread. */
   const refused = new Set<Session.ID>()
@@ -646,14 +648,21 @@ export const make = (deps: Deps) => {
   })
 
   const lastAnswer = Effect.fnUntraced(function* (sessionID: Session.ID) {
-    const [last] = yield* sessions
-      .messages({ sessionID, type: "assistant", order: "desc", limit: 1 })
+    const latest = yield* sessions
+      .messages({ sessionID, order: "desc", limit: 50 })
       .pipe(Effect.orElseSucceed(() => []))
-    if (last?.type !== "assistant") return ""
-    return last.content
-      .flatMap((part) => (part.type === "text" ? [part.text] : []))
-      .join("\n\n")
-      .trim()
+    const said = latest.map((x) =>
+      x.type === "assistant"
+        ? x.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n").trim()
+        : undefined,
+    )
+    const last = said.find((x) => x !== undefined) ?? ""
+    // Sent back to steps it left open, the AI often only adds a line to the report it had just given.
+    const back = latest.findIndex((x) => x.type === "user" || (x.type === "synthetic" && x.metadata?.source === "steps" && x.description))
+    if (latest[back]?.type !== "synthetic") return last
+    const prompt = latest.findIndex((x) => x.type === "user")
+    const report = said.slice(back, prompt < 0 ? undefined : prompt).find(Boolean) ?? ""
+    return report.length > last.length ? [report, last].filter(Boolean).join("\n\n") : last
   })
 
   const openChat = Effect.fnUntraced(function* (sessionID: Session.ID) {
@@ -1318,7 +1327,8 @@ export const make = (deps: Deps) => {
             const name = state.calls.get(event.data.id)
             state.calls.delete(event.data.id)
             const plan = name === "todowrite" ? TelegramLive.plan(event.data.input) : undefined
-            if (plan) state.plan = { ...plan, goal: state.plan.goal }
+            if (plan) state.plan = { ...plan, intro: plan.intro ?? state.plan.intro, goal: state.plan.goal }
+            if (name === "execute" && event.data.input.description) named.set(sessionID, event.data.id)
             return name && TelegramLive.step(name, event.data.input)
           }, true)
         if (event.type === "session.tool.success") {
@@ -1326,7 +1336,9 @@ export const make = (deps: Deps) => {
           return picture?.type === "file" ? looked(sessionID, picture.uri, picture.mime).pipe(Effect.ignoreCause) : Effect.void
         }
         if (event.type === "session.tool.progress")
-          return doing(sessionID, () => TelegramLive.inner(event.data.metadata))
+          return named.get(sessionID) === event.data.id
+            ? Effect.void
+            : doing(sessionID, () => TelegramLive.inner(event.data.metadata))
         if (event.type === "session.retry.scheduled")
           return quietly(waiting(sessionID, event.data.attempt, event.data.at, event.data.error.message))
         if (event.type === "session.execution.started")
@@ -1335,6 +1347,7 @@ export const make = (deps: Deps) => {
           )
         const since = started.get(sessionID)
         started.delete(sessionID)
+        named.delete(sessionID)
         stuck.delete(sessionID)
         const ran = stepped.delete(sessionID)
         // Whoever was asked can't be answered once the work ended.

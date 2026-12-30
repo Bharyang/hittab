@@ -1,5 +1,4 @@
 import { describe, expect } from "bun:test"
-import { CodeMode } from "@hittab/codemode"
 import { Agent } from "@hittab/core/agent"
 import { ServerHandoff } from "@hittab/core/codemode/handoff-signal"
 import { CodeModeJob } from "@hittab/core/codemode/job"
@@ -94,10 +93,10 @@ const harness = Effect.gen(function* () {
 })
 
 describe("execute timeout and background", () => {
-  it.effect("has only code without full_codemode", () =>
+  it.effect("has only a description and code without full_codemode", () =>
     Effect.sync(() => {
-      expect(tool(false).input).toBe(CodeMode.Input)
-      expect(Object.keys(tool(false).input.fields)).toEqual(["code"])
+      expect(Object.keys(tool(false).input.fields)).toEqual(["description", "code"])
+      expect(Schema.decodeUnknownSync(tool(false).input)({ code: "1" })).toEqual({ code: "1" })
       expect(tool(false).description).not.toContain("background")
       expect(() =>
         Schema.decodeUnknownSync(tool(false).input, { onExcessProperty: "error" })({ code: "1", background: true }),
@@ -107,7 +106,7 @@ describe("execute timeout and background", () => {
 
   it.effect("adds timeout and background with full_codemode", () =>
     Effect.sync(() => {
-      expect(Object.keys(tool(true).input.fields)).toEqual(["code", "timeout", "background"])
+      expect(Object.keys(tool(true).input.fields)).toEqual(["description", "code", "timeout", "background"])
       expect(Schema.decodeUnknownSync(CodeModeTool.FullInput)({ code: "1", timeout: 3000, background: true })).toEqual({
         code: "1",
         timeout: 3000,

@@ -1,0 +1,5 @@
+<system-update>
+Earlier messages were just shortened. These are your steps for the user's request, exactly as the user sees them:
+${steps}
+Carry on with the first open one, keep the same words, and keep ticking them off.
+</system-update>

@@ -160,7 +160,7 @@ const fakeIdentity = identity("fake", "fake-model")
 const replacementIdentity = identity("fake", "replacement")
 const gptIdentity = identity("openai", "gpt-5")
 const replacementModel = testModel("replacement")
-const compactModel = testModel("compact", { context: 4_000, output: 50 })
+const compactModel = testModel("compact", { context: 5_600, output: 50 })
 const fullOutputModel = testModel("full-output", { context: 262_144, output: 262_144 })
 const unknownContextModel = testModel("unknown-context", { context: 0, output: 32_000 })
 const undersizedContextModel = testModel("undersized-context", { context: 1, output: 1_000 })
@@ -4302,6 +4302,89 @@ describe("SessionRunnerLLM", () => {
     expect(yield* s.context).toMatchObject([{ type: "compaction" }, { type: "assistant", finish: "stop" }])
   })
 
+  const claude = () =>
+    languageModel({
+      id: "claude-opus-5-6",
+      provider: "anthropic",
+      api: Messages.with({ baseURL: "https://api.anthropic.com/v1", metadataKey: "anthropic" }),
+      options: { native: { thinking: { type: "adaptive", display: "summarized" } } },
+    })
+
+  scenario("shows the notes Claude writes between tool calls as messages", function* (s) {
+    s.currentModel = claude()
+    const signed = (signature: string) => ({ anthropic: { signature } })
+    yield* s.llm.push(
+      TestLLM.toolCalls(
+        StreamEvent.reasoningStart({ id: "reasoning-0", native: signed("") }),
+        StreamEvent.reasoningEnd({ id: "reasoning-0", native: signed("sig-thinking") }),
+        StreamEvent.reasoningStart({ id: "reasoning-1", native: signed("") }),
+        StreamEvent.reasoningDelta({ id: "reasoning-1", text: "The menu works now. " }),
+        StreamEvent.reasoningDelta({ id: "reasoning-1", text: "Next is the footer." }),
+        StreamEvent.reasoningEnd({ id: "reasoning-1", native: signed("sig-note") }),
+        ...TestLLM.toolCall("call-echo", "echo", { text: "hello" }).slice(0, -1),
+      ),
+      TestLLM.text("All done", "text-done"),
+    )
+    yield* s.runPrompt("Fix the menu")
+
+    expect(yield* s.context).toMatchObject([
+      { type: "user" },
+      {
+        type: "assistant",
+        content: [
+          { type: "reasoning", text: "", native: { signature: "sig-thinking" } },
+          { type: "reasoning", text: "" },
+          { type: "text", text: "The menu works now. Next is the footer.", native: { signature: "sig-note" } },
+          { type: "tool", name: "echo" },
+        ],
+      },
+      { type: "assistant", content: [{ type: "text", text: "All done" }] },
+    ])
+    // The model gets each block back as it was, or the API refuses it.
+    expect((yield* compileRequest(s.requests[1]!)).body).toMatchObject({
+      thinking: { type: "adaptive", display: "updates" },
+      messages: [
+        { role: "user" },
+        {
+          role: "assistant",
+          content: [
+            { type: "thinking", thinking: "", signature: "sig-thinking" },
+            { type: "thinking", thinking: "The menu works now. Next is the footer.", signature: "sig-note" },
+            { type: "tool_use", name: "echo" },
+          ],
+        },
+        { role: "user" },
+      ],
+    })
+  })
+
+  scenario("asks for Claude's thinking again where its notes are refused", function* (s) {
+    s.currentModel = claude()
+    yield* s.llm.push(
+      TestLLM.failAfter(
+        new AIError({
+          reason: new AIError.InvalidRequest({ message: "thinking.display: Input should be 'summarized' or 'omitted'" }),
+        }),
+      ),
+      TestLLM.text("First answer", "text-1"),
+      TestLLM.text("Second answer", "text-2"),
+    )
+    yield* s.runPrompt("First")
+    yield* s.runPrompt("Second")
+
+    expect(s.requests.map((request) => request.model.options?.native?.thinking)).toMatchObject([
+      { display: "updates" },
+      { display: "summarized" },
+      { display: "summarized" },
+    ])
+    expect(yield* s.context).toMatchObject([
+      { type: "user" },
+      { type: "assistant", finish: "stop" },
+      { type: "user" },
+      { type: "assistant", finish: "stop" },
+    ])
+  })
+
   scenario("requires thinking signatures on a route that rejected an empty one", function* (s) {
     s.currentModel = languageModel({
       id: "glm-4.6",
@@ -7491,7 +7574,9 @@ describe("SessionRunnerLLM", () => {
   for (const type of ["text", "reasoning"] as const) {
     scenario(`continues ${type} after an output token limit`, function* (s) {
       const nudge =
-        "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
+        type === "text"
+          ? "Your last response hit the output token limit (stop reason: length). Do not apologize, recap, or repeat yourself. Break the remaining work into smaller pieces."
+          : "Your last response ran out of room while you were still thinking (stop reason: length), so none of it was kept and nothing got done. Think briefly this time, and don't draft files or answers in your thinking. Take one small step now, such as writing one file, and leave the rest for the steps after it."
       const partial =
         type === "text"
           ? [
@@ -7526,6 +7611,34 @@ describe("SessionRunnerLLM", () => {
         Expected.assistant({ finish: "stop" }, [Expected.text("Finished")]),
       ])
       expect(yield* recordedEventTypes(sessionID)).not.toContain("session.retry.scheduled.1")
+    })
+  }
+
+  for (const reason of ["length", "stop"] as const) {
+    scenario(`hands over a waiting message once an answer only held thinking (${reason})`, function* (s) {
+      yield* s.llm.push(
+        TestLLM.complete(
+          { reason },
+          StreamEvent.reasoningStart({ id: "thought" }),
+          StreamEvent.reasoningDelta({ id: "thought", text: "Planning the page" }),
+          StreamEvent.reasoningEnd({ id: "thought" }),
+        ),
+        TestLLM.text("Finished", "finished"),
+      )
+      yield* s.admit("Make a page")
+      const paused = yield* s.resumePaused
+      yield* s.admit("Also add a button for dark mode")
+      yield* paused.finish
+
+      expect(s.requests).toHaveLength(2)
+      expect(userTexts(s.requests[1]).at(-1)).toBe("Also add a button for dark mode")
+      expect(yield* s.context).toMatchObject([
+        { type: "user", text: "Make a page" },
+        Expected.assistant({ finish: reason }, [Expected.reasoning("Planning the page")]),
+        { type: "synthetic" },
+        { type: "user", text: "Also add a button for dark mode" },
+        Expected.assistant({ finish: "stop" }, [Expected.text("Finished")]),
+      ])
     })
   }
 

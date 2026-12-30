@@ -1,6 +1,6 @@
 //! Tooltip typography and colored tooltip text (`packages/ui/src/overlays/tooltip/tooltip.css`,
 //! `packages/ui/src/overlays/tooltip/tooltip.tsx`, `hittab#66789`):
-//! - Compact tooltips use 4 pt vertical / 6 pt horizontal padding and `--line-height-compact`
+//! - Compact tooltips use 4 pt vertical / 8 pt horizontal padding and `--line-height-compact`
 //!   (16 pt) line-height on 11 pt medium tabular text.
 //! - `TooltipText` offers five semantic color tones (`base`, `muted`, `faint`, `accent`,
 //!   `warning`) for multi-tone tooltip copy.
@@ -9,8 +9,8 @@ use rune::{Color, TextStyle};
 
 use crate::palette::Pal;
 
-/// Compact tooltip padding: `padding: 4px 6px` (`tooltip.css:15`, `hittab#66789`).
-pub const COMPACT_PADDING: (f32, f32) = (6.0, 4.0);
+/// Compact tooltip padding.
+pub const COMPACT_PADDING: (f32, f32) = (8.0, 4.0);
 
 /// Compact tooltip line-height: `--line-height-compact` = 16 pt (`tooltip.css:25`, `hittab#66789`).
 pub const COMPACT_LINE_HEIGHT: f32 = 16.0;

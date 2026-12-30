@@ -113,6 +113,7 @@ it.effect("settles a step whose provider repeats a tool call id", () =>
         recoverContinuation: true,
         recoverOverflow: Effect.succeed(false),
         recoverSignature: Effect.succeed(false),
+        recoverNotes: Effect.succeed(false),
       })
       .pipe(Effect.exit)
 

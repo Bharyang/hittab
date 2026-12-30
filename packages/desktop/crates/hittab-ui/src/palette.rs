@@ -566,7 +566,7 @@ fn build(theme: usize, generation: u64, dark: bool, raised: bool, readable: bool
         frost: t.alpha(c(k!("background-bg-base")), 0.92), success, danger, warning: c(k!("state-fg-warning")), bg_accent,
         interactive: c(k!("icon-interactive-base")), search_bg: t.alpha(layer2, 0.6),
         inline_code_bg: t.alpha(text, 0.08), selection: t.alpha(c(k!("text-text-accent")), 0.3),
-        field_selection: crate::field_selection::field_selection(dark, active_sel, (is_contrast(theme) || (raised && !cfg!(target_os = "macos"))).then(|| (bg_accent, c(k!("text-text-contrast")))), |c, a| t.alpha(c, a)),
+        field_selection: crate::field_selection::field_selection(dark, active_sel, (is_contrast(theme) || (raised && !cfg!(target_os = "macos"))).then(|| (bg_accent, if themed { c(k!("text-text-contrast")) } else { Color::WHITE })), |c, a| t.alpha(c, a)),
         timeline_selection: if dark { t.alpha(c(k!("blue-400")), 0.25) } else { t.alpha(c(k!("blue-1100")), 0.1) },
         cancelled: pick(k!("state-fg-warning"), k!("yellow-900")), avatar_fg: c(k!("avatar-fg")),
         avatars: AVATAR_TOKENS.map(|(bg, border)| (c(bg), c(border))),
@@ -765,16 +765,16 @@ fn kit_from(p: &Pal) -> Kit {
     // `crate::focus`, in the default theme too.
     k.c.border_focus = p.v2.border_focus;
     // HitTab's switch: a flat pill with a round knob, one size everywhere.
-    let pill = rune_kit::SwitchMetrics { track_width: 36.0, track_height: 20.0, knob_width: 14.0, knob_height: 14.0, inset: 3.0 };
+    let pill = rune_kit::SwitchMetrics { track_width: 32.0, track_height: 20.0, knob_width: 16.0, knob_height: 16.0, inset: 2.0 };
     k.metrics.switch = Some(rune_kit::BySize { mini: pill, small: pill, regular: pill, large: pill, extra_large: pill });
     // On light, an edge keeps a switch that is off easy to see.
     let edge = if p.dark { 0.0 } else { 1.0 };
-    let look = rune_kit::SwitchLook { track_border: edge, track_border_off: p.muted.alpha(0.6), track_border_on: p.bg_accent, ..rune_kit::SwitchLook::flat(&k) };
+    let look = rune_kit::SwitchLook { track_border: edge, track_border_off: p.muted.alpha(0.6), track_border_on: p.contrast, ..rune_kit::SwitchLook::flat(&k) };
     k.metrics.switch_look = Some(look);
     k.c.knob = if p.dark { k.c.knob } else { Color::WHITE };
-    if p.theme == 0 {
-        return k;
-    }
+    k.c.knob_on = p.q.contrast_text;
+    // Flat buttons: no sheen over the main one.
+    (k.c.submit_highlight, k.c.submit_fg) = (Color::TRANSPARENT, p.q.submit_text);
     let c = &mut k.c;
     (c.page, c.bg_base, c.bg_deep, c.layer_01, c.layer_02, c.layer_03, c.layer_04) = (p.bg_deep, p.bg_base, p.bg_deep, p.layer1, p.layer2, p.layer3, p.q.layer4);
     (c.bg_contrast, c.bg_accent, c.bg_button_neutral, c.bg_icon_button_contrast) = (p.contrast, p.bg_accent, p.q.neutral, p.q.submit);

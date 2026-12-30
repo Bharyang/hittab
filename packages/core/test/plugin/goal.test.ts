@@ -968,7 +968,7 @@ describe("goal plugin", () => {
       const texts = requests.map((request) => request.messages.map((message) => Message.text(message)))
       // The model hears that the goal stays, right before the new message.
       const second = texts.find((x) => x.includes("Also make a menu in glass style"))!
-      expect(second[second.indexOf("Also make a menu in glass style") - 1]).toContain("It does not replace the goal")
+      expect(second[second.indexOf("Also make a menu in glass style") - 1]).toContain("It joins the goal: it does not replace it")
       const reviews = requests.filter(isReview).map((request) => Message.text(request.messages.at(-1)!))
       expect(reviews[0]).toContain("counts as part of the goal")
       expect(reviews[1]).toContain(objective)
@@ -1120,21 +1120,27 @@ describe("goal plugin", () => {
     }),
   )
 
-  it.live("without a goal, tells the model that a message sent while it works is an addition", () =>
+  it.live("keeps the goal in view before every message that waited in line", () =>
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
       const llm = yield* TestLLM.Test
+      const verdicts = reviewer('{"verdict":"done","reason":"The shop sells."}')
+      yield* serve(verdicts.respond)
       const gate = yield* llm.gate()
-      yield* sessions.prompt({ sessionID: session.id, text: "Build the form" })
+      yield* sessions.prompt({ sessionID: session.id, text: "Add a goal to build the shop" })
       yield* gate.started
-      yield* sessions.prompt({ sessionID: session.id, text: "Make the menu glass" })
+      yield* sessions.prompt({ sessionID: session.id, text: "Make the menu glass", delivery: "queue" })
+      yield* sessions.prompt({ sessionID: session.id, text: "Add a footer", delivery: "queue" })
       yield* gate.release
       yield* sessions.wait(session.id)
-      const last = (yield* llm.requests()).filter((x) => x.messages.some((y) => Message.text(y) === "Make the menu glass")).at(-1)!
-      const texts = last.messages.map((x) => Message.text(x))
-      expect(texts[texts.indexOf("Make the menu glass") - 1]).toContain("it is an addition: both have to be done")
-      expect(texts[texts.indexOf("Build the form") - 1] ?? "").not.toContain("it is an addition")
+
+      const texts = (yield* llm.requests())
+        .map((request) => request.messages.map((message) => Message.text(message)))
+        .findLast((said) => said.includes("Add a footer"))!
+      expect(texts[texts.indexOf("Make the menu glass") - 1]).toContain("It joins the goal")
+      expect(texts[texts.indexOf("Add a footer") - 1]).toContain("It joins the goal")
+      expect(yield* goal(session.id)).toMatchObject({ status: "complete", reason: "The shop sells." })
     }),
   )
 })

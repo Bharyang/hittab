@@ -133,8 +133,8 @@ This repository holds the app. The hosted service at hittab.com is a separate pr
 HitTab brings together the best ideas from four coding agents, and will keep learning from all of them:
 
 - **OpenCode**: open source code that HitTab builds on and changes, plus ideas
-- **Claude Code**: ideas for the app's design and way of working
-- **OpenAI Codex**: ideas for the app's design and controls
+- **Claude Code**: ideas for the app's design and way of working, and parts of Anthropic's open source examples for coding agents
+- **OpenAI Codex**: ideas for the app's design and controls, and parts of its open source instructions for the AI
 - **DeepSeek harness**: ideas for how the agent works
 
 Released under the [MIT License](./LICENSE). Copyright and license notices are in [LICENSE](./LICENSE) and

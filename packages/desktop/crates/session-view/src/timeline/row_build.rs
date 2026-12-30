@@ -21,8 +21,8 @@ use rune::{El, col, text};
 use super::group_hash::RowMemoContext;
 use super::stamp_cache::{self, CacheWrite, TimelineRowCtx};
 use super::{
-    EAGER_ROWS, Projection, ROW_BUILDS, RowContent, RowSpec, attachments, parts, tail::sealed_row,
-    turn_tail,
+    EAGER_ROWS, Projection, ROW_BUILDS, RowContent, RowSpec, attachments, parts, steps,
+    tail::sealed_row, turn_tail,
 };
 use crate::TimelineHost;
 use crate::palette::Pal;
@@ -284,10 +284,11 @@ impl RowSpec {
                         .map(|id| (id, s.extra_stamp(&t.session, &self.key)));
                     let draining = ids.1.is_some_and(|id| s.line_hold().is_draining(&t.session, id));
                     let turn = ctx.assistive.then(|| reply.map(|i| super::turn_of::message_turn(t, i))).flatten();
+                    let steps = s.steps_stamp(t, anchor);
                     let ver = (
                         cx.base, ids,
                         ([*interrupted, *sources, keep_copy, draining], sealing, extra.to_bits(), turn),
-                        s.copied_stamp(), (meta, chip), (favicons, footer_ver, footer_info, turn_media_ver),
+                        s.copied_stamp(), (meta, chip, steps), (favicons, footer_ver, footer_info, turn_media_ver),
                     );
                     let ver_hash = stamp_cache::hash_content_ver(stamp_cache::TAG_TURN_FOOTER, ver);
                     if let Some(w) = cache && !ctx.assistive && sealing.is_none() && !draining {
@@ -432,7 +433,7 @@ mod ops {
     use super::{
         MemoCall, NoticeMeta, Projection, RowSpec, SealedRowArgs, StoreRowArgs, TimelineRowCtx,
         TurnDiffArgs, WrappedUserArgs, attachments, hold_math_if, interrupted_divider,
-        notice_memo_ver, parts, pending, sealed_row, stamp_cache, turn, turn_tail,
+        notice_memo_ver, parts, pending, sealed_row, stamp_cache, steps, turn, turn_tail,
     };
     use super::super::{ForkSource, PromptPosition, TurnRow, TurnTailDetail};
     use super::super::group_hash::BaseStamp;
@@ -479,6 +480,7 @@ mod ops {
         fn extra_stamp(&self, session: &str, key: &str) -> u64;
         fn line_hold(&self) -> &Hold;
         fn copied_stamp(&self) -> u64;
+        fn steps_stamp(&self, t: &Transcript, anchor: usize) -> u64;
         fn sealed_row(&self, p: &Pal, t: &Transcript, key: &str, a: SealedRowArgs) -> El;
         fn wrap(&self, spec: &RowSpec, el: El) -> El;
         fn turn_tail_ver_hash(&self, mc: &MemoCall<'_>, reply: Option<usize>, anchor: usize, d: &TurnTailDetail) -> u64;
@@ -545,6 +547,7 @@ mod ops {
         fn extra_stamp(&self, session: &str, key: &str) -> u64 { super::super::tail::extra_stamp(self, session, key) }
         fn line_hold(&self) -> &Hold { <S as TimelineHost>::line_hold(self) }
         fn copied_stamp(&self) -> u64 { crate::copied::stamp(self) }
+        fn steps_stamp(&self, t: &Transcript, anchor: usize) -> u64 { steps::stamp(self, t, steps::Turn::Finished { anchor }) }
         fn sealed_row(&self, p: &Pal, t: &Transcript, key: &str, a: SealedRowArgs) -> El { sealed_row(self, p, t, key, a.reply, a.anchor, a.interrupted, a.sources, a.keep_copy, a.extra) }
         fn wrap(&self, spec: &RowSpec, el: El) -> El { spec.wrap(self, el) }
         fn turn_tail_ver_hash(&self, mc: &MemoCall<'_>, reply: Option<usize>, anchor: usize, d: &TurnTailDetail) -> u64 { stamp_cache::turn_tail_ver_hash(self, mc.t, mc.ctx, mc.cx.base, &mc.spec.key, reply, anchor, d) }

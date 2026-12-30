@@ -130,8 +130,8 @@ pub(super) fn turn_footer_info<'a>(t: &'a Transcript, idx: usize, completed: boo
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TailFold { Actions, Landing }
 
-fn wrap_tail(lane: El, turn_media: Option<El>, extra: Vec<El>) -> El {
-    col().w_full().children(turn_media).child(lane.key("lane"))
+fn wrap_tail(lane: El, turn_media: Option<El>, steps: Option<El>, extra: Vec<El>) -> El {
+    col().w_full().children(turn_media).children(steps).child(lane.key("lane"))
         .children((!extra.is_empty()).then(|| col().key("plugin-message-footer").w_full().mt(4.0).gap(4.0).children(extra)))
 }
 
@@ -195,6 +195,8 @@ pub(super) struct Lane {
     pub words: &'static str,
     pub heading: Option<String>,
     pub retry: Option<(String, String)>,
+    pub ran: Option<i64>,
+    pub steps: u64,
 }
 
 /// Whether `turns::fold_turn` projects a trailing live `Block::Thought` under `Placement::Separate`:
@@ -279,6 +281,7 @@ mod ops {
         FooterArgs, MessageFooterInfo, StatusRowArgs, render_turn_media, settled, sources_of, status_row, tail_state,
         thought_row,
     };
+    use super::super::steps;
     use crate::TimelineHost;
     use crate::palette::Pal;
     use crate::run_state::{LiveActivity, SessionRunState, TurnTailState};
@@ -304,6 +307,8 @@ mod ops {
         fn message_footer_version(&self) -> u64;
         fn message_footer(&self, p: &Pal, info: &MessageFooterInfo<'_>) -> Vec<El>;
         fn render_turn_media(&self, p: &Pal, t: &Transcript, reply: usize) -> Option<El>;
+        fn steps_stamp(&self, t: &Transcript, live: bool) -> u64;
+        fn steps_card(&self, p: &Pal, t: &Transcript, row_key: &str, live: bool) -> Option<El>;
     }
 
     const _: Option<&dyn TailOps> = None;
@@ -346,6 +351,10 @@ mod ops {
         fn render_turn_media(&self, p: &Pal, t: &Transcript, reply: usize) -> Option<El> {
             render_turn_media(self, p, t, reply)
         }
+        fn steps_stamp(&self, t: &Transcript, live: bool) -> u64 { steps::stamp(self, t, steps::Turn::Newest { live }) }
+        fn steps_card(&self, p: &Pal, t: &Transcript, row_key: &str, live: bool) -> Option<El> {
+            steps::card(self, p, t, row_key, steps::Turn::Newest { live })
+        }
     }
 }
 
@@ -376,7 +385,9 @@ fn lane_state_inner(
     let retry = (state.status() == Some(LiveActivity::Retrying))
         .then(|| s.open_retry_copy(t, s.session_revert(session)))
         .flatten();
-    let words = s.working_status(run);
+    // The AI's own words for its command or script say it all: "Checking that the basket adds up".
+    let named = heading.is_some() && matches!(state.status(), Some(LiveActivity::WaitingShell | LiveActivity::WaitingScript));
+    let words = if named { "" } else { s.working_status(run) };
     let mask = (s.active_session_id() == Some(session)).then(|| {
         let w = s.working_state();
         let f = &w.fades;
@@ -388,7 +399,9 @@ fn lane_state_inner(
         f.note_track_owner(session);
         f.visible_mask(tk)
     });
-    Lane { state, working, thought_row, copy, mask, words, heading, retry }
+    let ran = s.working_state().run_secs(session).filter(|&secs| working && secs > 0);
+    let steps = s.steps_stamp(t, state.status().is_some());
+    Lane { state, working, thought_row, copy, mask, words, heading, retry, ran, steps }
 }
 
 /// A nonblank trailing thought owns a measured Thought row, even when grouped.
@@ -441,7 +454,7 @@ fn turn_tail_inner(
     } else { TailFold::Actions };
     let drawn = state.mask.map_or(state.working, |m| m[0]);
     let delay = state.mask.is_some_and(|m| m[1] || m[2]);
-    let mut activity = Activity::Label { words: state.words, heading: state.heading, retry: state.retry };
+    let mut activity = Activity::Label { words: state.words, heading: state.heading, retry: state.retry, ran: state.ran };
     let hint = fades.and_then(|f| {
         if state.working {
             *f.activity.borrow_mut() = std::mem::take(&mut activity);
@@ -490,7 +503,7 @@ fn turn_tail_inner(
         turn_footer_info(t, reply.unwrap_or(anchor), !live).map_or_else(Vec::new, |info| s.message_footer(p, &info))
     } else { Vec::new() };
     let media = reply.filter(|_| state.copy && !interrupted).and_then(|i| s.render_turn_media(p, t, i));
-    (wrap_tail(lane, media, plugin_footer), tail_fold)
+    (wrap_tail(lane, media, s.steps_card(p, t, row_key, live), plugin_footer), tail_fold)
 }
 
 /// A wordless interruption replaces the status on its centre line, including
@@ -541,20 +554,22 @@ fn status_row_inner(
     wipe: Option<&Fades>, pair: Option<(El, El)>, tracks: bool, quiet: bool,
 ) -> El {
     use crate::working::{H, LANE, ROW_TOP};
-    let (words, heading, retry) = match activity {
-        Activity::Label { words, heading, retry } => (*words, heading.as_deref(), retry.as_ref()),
-        Activity::Empty => ("", None, None),
+    let (words, heading, retry, ran) = match activity {
+        Activity::Label { words, heading, retry, ran } => (*words, heading.as_deref(), retry.as_ref(), *ran),
+        Activity::Empty => ("", None, None, None),
     };
     // Sealed and live tails can share a run. Their drums must never share a reel.
     let mut status_pair = row().key("status-pair").h(H).center_y().gap(0.0);
     if let Some((word_el, heading_el)) = pair {
-        if heading.is_some_and(|h| !h.is_empty()) || retry.is_some() { status_pair = status_pair.shrink().min_w(0.0); }
+        if heading.is_some_and(|h| !h.is_empty()) || retry.is_some() || ran.is_some() { status_pair = status_pair.shrink().min_w(0.0); }
         if !quiet { status_pair = status_pair.animate_layout().animated_changes().motion(hittab_ui::roll::SLIDE); }
         status_pair = status_pair.child(word_el);
         let mut extra = row().key("status-extra").h(H).center_y().shrink().min_w(0.0)
             .transition(rune::Transition::none()).instant_entrances().child(heading_el);
         if let Some((message, info)) = retry {
             extra = extra.child(retry_note(p, message, info).ml(8.0));
+        } else if let Some(secs) = ran {
+            extra = extra.child(text(crate::turns::elapsed(secs * 1000)).key("ran").ml(8.0).font(UI.features("\"tnum\"")).color(p.faint));
         }
         if let Some(f) = wipe { extra = extra.live_opacity(f.binding_pending()); }
         status_pair = status_pair.child(extra);
@@ -576,7 +591,7 @@ fn status_row_inner(
         let slot = row().key("hint-gate").center_y().transition(rune::Transition::none()).child(hint);
         if let Some(f) = wipe { slot.live_opacity(f.binding_pending()) } else { slot }
     });
-    let gap = if !words.is_empty() && hint.is_some() { 8.0 } else { 0.0 };
+    let gap = if hint.is_some() && (!words.is_empty() || heading.is_some()) { 8.0 } else { 0.0 };
     let status = row().key("status").w_full().h(H).center_y().gap(gap);
     let mut status = if quiet {
         status.transition(rune::Transition::none())
@@ -628,15 +643,18 @@ fn status_row<S: TimelineHost>(
             // The pair owns the fade, including when its contents return.
             let word_el = crate::working::reveal(s, wipe, words, word)
                 .transition(rune::Transition::none()).instant_entrances();
-            let word_el = if working && !words.trim().is_empty() {
+            let word_el = if working && !(words.trim().is_empty() && heading_text.is_empty()) {
                 let glyph = if quiet { crate::style::activity_ring_static(p, SPARK) } else { crate::style::activity_ring_sized(p, SPARK) };
-                rune::row().key("working-line").center_y().gap(8.0).child(glyph.a11y_hidden()).child(word_el)
-                    .transition(rune::Transition::none()).instant_entrances()
+                let line = rune::row().key("working-line").center_y().gap(8.0).child(glyph.a11y_hidden());
+                let line = if words.is_empty() { line } else { line.child(word_el) };
+                line.transition(rune::Transition::none()).instant_entrances()
             } else {
                 word_el
             };
+            // On its own it is what the line says, not a remark beside it.
+            let ink = if words.is_empty() { Pal { muted: p.text, ..*p } } else { *p };
             let heading_el = crate::working::heading_row_edge(
-                s, p, drum, heading_text, 8.0, crate::working::HEADING_STAGGER, hittab_ui::roll::EDGE_X,
+                s, &ink, drum, heading_text, 8.0, crate::working::HEADING_STAGGER, hittab_ui::roll::EDGE_X,
             ).key("thought-heading");
             (word_el, heading_el)
         })

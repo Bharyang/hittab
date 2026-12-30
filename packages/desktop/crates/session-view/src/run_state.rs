@@ -468,8 +468,10 @@ fn running_inner(t: &hittab_kit::model::ToolPart) -> Option<&hittab_kit::model::
     calls.iter().rev().find(|c| c.status == hittab_kit::model::CollapsedCallStatus::Running)
 }
 
-/// What the run's current step works on: the file, the search, or what the command is for. With
-/// several calls at once, how many more there are.
+/// What the run's current step works on, in words anyone can read: what the command, script or
+/// helper is for, the search, the website or the skill. Never a command, a file name or code: with
+/// nothing to say in words the status line stands alone. With several calls at once, how many more
+/// there are.
 pub(crate) fn step_target(t: &Transcript, revert: Option<&str>) -> Option<String> {
     let (_, step) = current_step(t, revert)?;
     let mut calls = step.parts.iter().rev().filter_map(|p| match p {
@@ -477,21 +479,21 @@ pub(crate) fn step_target(t: &Transcript, revert: Option<&str>) -> Option<String
         _ => None,
     });
     let last = calls.next()?;
-    let (name, input, target) = match running_inner(last) {
-        Some(call) => (&*call.tool, &call.input_summary, call.title()),
-        None => (&*last.name, &last.payload.summary().input, last.payload.summary().title(&last.name)),
+    let own = &last.payload.summary().input;
+    let (name, input) = match running_inner(last) {
+        Some(call) if own.description().is_none() => (&*call.tool, &call.input_summary),
+        _ => (&*last.name, own),
     };
     let target = match crate::activity::rules::current_name(name) {
-        "read" | "write" | "edit" => hittab_kit::path::tail(&target, 1),
-        "websearch" | "codemode_search" => input.query().unwrap_or_default(),
-        "webfetch" => target.split("://").last().and_then(|rest| rest.split(['/', '?']).next()).unwrap_or_default(),
-        _ => &target,
-    };
-    let more = calls.count();
-    let target = target.trim();
-    match (target.is_empty(), more) {
-        (true, _) => None,
-        (false, 0) => Some(target.to_owned()),
-        (false, more) => Some(hittab_i18n::t!("rune.live.more", target = target, count = more)),
+        "shell" | "subagent" | "execute" => input.description(),
+        "websearch" | "codemode_search" => input.query(),
+        "webfetch" => input.url().and_then(|url| url.split("://").last()?.split(['/', '?']).next()),
+        "skill" => input.input_name().or_else(|| input.input_id()),
+        _ => None,
+    }?;
+    let target = target.lines().map(str::trim).find(|line| !line.is_empty())?;
+    match calls.count() {
+        0 => Some(target.to_owned()),
+        more => Some(hittab_i18n::t!("rune.live.more", target = target, count = more)),
     }
 }

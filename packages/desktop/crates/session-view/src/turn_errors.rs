@@ -592,7 +592,8 @@ fn poll_ops(s: &mut dyn ops::RetryOps, tx: &mut Tx) -> bool {
 /// whole-second floor lag.
 #[inline]
 pub fn poll<S: TimelineHost>(s: &mut S, tx: &mut Tx) -> bool {
-    poll_ops(s, tx)
+    let ticked = crate::run_clock::poll(s, tx);
+    poll_ops(s, tx) | ticked
 }
 
 /// Whether notice `n` draws as a divider.

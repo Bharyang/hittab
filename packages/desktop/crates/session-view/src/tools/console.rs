@@ -296,7 +296,7 @@ pub fn console_open<S: TimelineHost>(s: &S, c: &Call) -> bool {
 /// Shell output inset (`timeline-next.css:745`, `hittab#67341`): `padding: 10px 12px`.
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 10.0;
-const RADIUS: f32 = 6.0;
+const RADIUS: f32 = 10.0;
 /// The ring's width in CSS px (`message-part.css:806`): it lays out on whole device pixels and the
 /// sections sit inside it, rounded concentrically.
 const RING: f32 = 0.5;

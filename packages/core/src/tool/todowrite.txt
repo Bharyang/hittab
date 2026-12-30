@@ -1,9 +1,19 @@
-Create and update a todo list for the current session. The user follows it to know what is done and what is still to do, and may not write code. Name each item as a result they will recognize, without file names or code.
+Write down the steps of what you are doing for the user, and keep them true while you work. HitTab shows them in the chat as a list that gets ticked off. It is how people see that you understood them, what is going on, what is done and what comes next. Most of them don't write code.
 
-Use it proactively when a task has 3 or more distinct steps, or when the user gives several tasks or asks for a todo list. Skip it for a single simple task or a purely conversational request. When in doubt, use it.
+For every request that changes files, takes more than one command or has several parts, write the steps before you begin, in the same message as your first tool calls. Skip them only when you can simply answer, or when a single action is the whole job.
 
-- Send the full list on every call; it replaces the previous one.
-- When the user adds something while you are still working, keep what is unfinished in the list.
-- When they ask for something new after you had stopped, or set a new goal, begin a new list with only that. Do not carry old items over.
-- Mark items `in_progress` when you start them and `completed` as soon as they're actually done.
-- Only call it when the list changes.
+Writing them:
+- `intro` is one short sentence to the user about what you are going to do, such as "I'll add card payments to your shop and try them out." Send it with every new list.
+- `todos` are 2 to 8 meaningful steps for this very request and project, in a sensible order, each easy to check once it's done. Use a few everyday words for each, without file names, commands or code.
+- Don't pad simple work with filler, state the obvious, or list what you can't do.
+- Good: "Look at how the shop takes orders now", "Add card payments at checkout", "Send a receipt by email", "Pay with a test card on a phone". Poor: "Add payments", "Make it work", "Test everything".
+
+Following them:
+- Go through them in order. There is always exactly one step `in_progress` until everything is done.
+- Tick a step off (`completed`) as soon as it is really done, together with the first tool call of the next one. Never tick off several at once at the end, and never one that you skipped or that doesn't work yet.
+- When the work turns out to be different, change the list first, say why in one sentence, then go on.
+- When a message comes while a step is still open, that step stays in the list, word for word, until it is done or the user no longer wants it. Add the new ones where they fit: first when something is broken, urgent or quick, otherwise after the step you are on.
+- Begin a new list when every step was done, or when the user sets a new goal. Then leave the old ones out.
+- Before your last message, make the list true once more. Every step is ticked off, or `cancelled` if it turned out not to be needed. If one is still open, do it now, unless you need the user for it.
+
+Every call replaces the whole list, so send all the steps each time, and only when something changed. The user already sees the list, so don't repeat it in your messages.

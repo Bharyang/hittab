@@ -1,0 +1,8 @@
+<system-update>
+${why} That work isn't finished, and the next message joins it. It takes its place only if the user clearly says to stop or to do this instead.
+${steps}
+- Start with one or two short sentences to the user: what you understood, what you do about it now, and what you go back to afterwards.
+- In the same message, update the steps: keep every open one, word for word, and add the new ones where they fit. What is broken, urgent or quick comes first. Anything else comes after the step you are on.
+- If it is only a question or a remark, answer it in a few lines, then carry on with the open work in the same turn.
+- When the new part works, say so, and say what you go back to. Then finish the rest. You are done only when both are done, apart from what has to wait.
+</system-update>

@@ -89,7 +89,7 @@ pub(super) fn icon_button<H: ProjectHost>(s: &dyn SettingsHost, p: &Pal, x: &Pro
         .fill(p.contrast.alpha(0.8))
         .center()
         .group_opacity(0.0, 1.0)
-        .child(icon(if custom { &ic::CLOSE } else { &ic::SHARE }, 16.0).color(p.icon_contrast));
+        .child(icon(if custom { &ic::CLOSE } else { &ic::SHARE }, 16.0).color(p.q.contrast_text));
     let failed = s.settings_pages().project.failed.contains(&Field::Icon);
     let id = x.id.clone();
     let inner = el()

@@ -173,7 +173,7 @@ fn parse_todos(input: &Value) -> Vec<Todo> {
 /// `todowrite` call without decompressing non-`todowrite` payloads.
 pub(super) fn shown_todos(s: &App, id: &str) -> Vec<Todo> {
     let _paused = Paused::new();
-    if !Tracked::untracked(&s.running).contains(id) {
+    if !Tracked::untracked(&s.running).contains(id) || crate::todos::steps_in_view(s, id) {
         return Vec::new();
     }
     let Some(transcript) = Tracked::untracked(&s.transcripts).get(id) else {
@@ -201,6 +201,7 @@ pub(super) fn has_active_todos(s: &App, id: &str) -> bool {
     let _paused = Paused::new();
     if !Tracked::untracked(&s.running).contains(id)
         || !Tracked::untracked(&s.transcripts).contains_key(id)
+        || crate::todos::steps_in_view(s, id)
     {
         return false;
     }

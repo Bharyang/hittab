@@ -11,11 +11,11 @@ use super::state::{choose, choose_sub, hover_row, moved, open_sub};
 use super::view::takes_focus;
 use super::{PopupHost, SubOpen};
 
-const PAD: f32 = 5.0;
-const RADIUS: f32 = 10.0;
-const ROW_RADIUS: f32 = 6.0;
+const PAD: f32 = 4.0;
+const RADIUS: f32 = 12.0;
+const ROW_RADIUS: f32 = 8.0;
 const ROW_X: f32 = 10.0;
-const ROW_H: f32 = 30.0;
+const ROW_H: f32 = 32.0;
 /// Between a label and what ends its row.
 const GAP: f32 = 28.0;
 /// A submenu's narrowest (`min-width: 8rem`).

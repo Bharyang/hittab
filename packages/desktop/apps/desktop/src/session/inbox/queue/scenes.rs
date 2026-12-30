@@ -65,6 +65,74 @@ fn todos_scene(s: &mut App, old: bool) {
     }
 }
 
+/// The `steps*` scenes: a short job from its prompt on, its step list in the chat. The first
+/// `done` of `steps` are finished; with all of them the job has ended.
+fn steps_scene(s: &mut App, steps: &[&str], done: usize, open: bool) {
+    crate::scenes::open_settled(s);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let ended = done == steps.len();
+    let now = *s.now_ms;
+    let list = |done: usize| {
+        let todos: Vec<_> = steps.iter().enumerate().map(|(k, step)| {
+            let status = if k < done { "completed" } else if k == done { "in_progress" } else { "pending" };
+            json!({ "content": step, "status": status })
+        }).collect();
+        let intro = (done == 0).then_some("I'm building the bakery's shop, from the menu to paying by card.");
+        json!({ "intro": intro, "todos": todos })
+    };
+    let call = |call: &str, tool: &str, status: ToolStatus, input: Value, metadata: Value| {
+        Part::tool(call.to_owned(), tool, status, Vec::new(), ToolPayload::new(tool, input, metadata))
+    };
+    let wrote = |file: &str, lines: usize| {
+        let patch = format!("--- {file}\n+++ {file}\n@@ -0,0 +1,{lines} @@\n{}", "+<p>Bread</p>\n".repeat(lines));
+        json!({ "files": [{ "file": file, "patch": patch, "additions": lines, "deletions": 0, "status": "added" }] })
+    };
+    let step = |id: &str, began: i64, completed: Option<i64>, parts: Vec<Part>| {
+        Message::Assistant(Assistant { id: id.into(), created: now - began, completed: completed.map(|ago| now - ago).into(), parts: parts.into(), ..Default::default() })
+    };
+    let words = |text: &str| Part::Text { text: text.into() };
+    let mut messages = vec![
+        Message::User { id: "msg_zzsteps0".into(), text: "Make a simple online shop for my bakery".to_owned().into() },
+        step("msg_zzsteps1", 184_000, Some(96_000), vec![
+            words("I'll build it in small parts, so you can look at each one as it's ready. The menu comes first."),
+            call("call_scene_steps0", "todowrite", ToolStatus::Completed, list(0), json!({})),
+            call("call_scene_steps1", "write", ToolStatus::Completed, json!({ "filePath": "menu.html" }), wrote("menu.html", 84)),
+            call("call_scene_steps2", "write", ToolStatus::Completed, json!({ "filePath": "menu.css" }), wrote("menu.css", 35)),
+            call("call_scene_steps3", "shell", ToolStatus::Completed, json!({ "command": "npm test", "description": "Checking the menu" }), json!({ "exit": 0 })),
+        ]),
+        step("msg_zzsteps2", 95_000, ended.then_some(12_000), vec![
+            words("The menu is ready, and it works on phones too. Next is the basket, so people can pick what they want."),
+            call("call_scene_steps4", "todowrite", ToolStatus::Completed, list(done), json!({})),
+            call("call_scene_steps5", "shell", if ended { ToolStatus::Completed } else { ToolStatus::Running }, json!({ "command": "npm test", "description": "Checking that the basket adds up" }), json!({})),
+        ]),
+    ];
+    if ended {
+        messages.push(step("msg_zzsteps3", 11_000, Some(2_000), vec![words("Your shop is ready. People can look at the menu, fill a basket and pay by card, and the receipt goes to their email.\n\nTo go live, add your own card details under Payments.")]));
+        messages.push(Message::Notice(Notice { id: "msg_zzsteps4".into(), kind: NoticeKind::Idle(None) }));
+    } else {
+        s.running.insert(id.clone());
+    }
+    if let Some(t) = s.transcripts.get_mut(&id) {
+        t.messages = messages;
+    }
+    if open {
+        session_view::disclosure::set_open(s, "steps-msg_zzsteps0:done", true);
+    }
+}
+
+const SHOP: &[&str] = &[
+    "Set up the pages and the look",
+    "Show the menu, with a photo of everything for sale",
+    "Let people fill a basket and change their mind before they pay",
+    "Take payments by card",
+    "Send the receipt by email",
+    "Check it all on a phone",
+];
+const LONG: &[&str] = &[
+    "Set up the pages", "Pick the colours", "Show the menu", "Add photos", "Let people fill a basket", "Work out the total",
+    "Take payments by card", "Send the receipt by email", "List the orders for the bakery", "Check it on a phone", "Write a short guide", "Put it online",
+];
+
 /// The `shells*` scenes: two commands run in the background, which must not bring up the activity
 /// pill unless its list was opened (`open`).
 fn shells_scene(s: &mut App, open: bool) {
@@ -265,6 +333,11 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("goal-paused", |s| goal_scene(s, 0, "paused")),
     ("todos", |s| todos_scene(s, false)),
     ("todos-old", |s| todos_scene(s, true)),
+    // A job's steps in the chat: at work, on a long list, then done, closed and opened again.
+    ("steps", |s| steps_scene(s, SHOP, 2, false)),
+    ("steps-long", |s| steps_scene(s, LONG, 6, false)),
+    ("steps-done", |s| steps_scene(s, SHOP, SHOP.len(), false)),
+    ("steps-done-open", |s| steps_scene(s, SHOP, SHOP.len(), true)),
     ("shells", |s| shells_scene(s, false)),
     ("shells-open", |s| shells_scene(s, true)),
     // Queued rows carrying quote, browser note and file-comment previews and their counts;

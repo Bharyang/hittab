@@ -40,7 +40,7 @@ pub(super) fn group_trigger_face(p: &Pal, words_text: String, open: bool, animat
         .focus_default(p)
         .focus_ring_radius(4.0 + crate::focus::OFFSET + crate::focus::WIDTH)
         .hover_group_focus()
-        // The arrow fades in under the pointer (`collapsible.css:26-29`).
+        // The arrow brightens under the pointer.
         .hover_motion(HOVER_FADE, HOVER_FADE);
     if animate {
         trigger = trigger
@@ -89,7 +89,7 @@ pub(super) fn apply_open_trigger_chrome(
 
 #[inline(never)]
 pub(super) fn finish_group_trigger(p: &Pal, trigger: El, words: El, open: bool) -> El {
-    // The arrow shows while the pointer is over the label, and always while open.
+    // Faint until the pointer is over the line or it is open, so the line always reads as one that opens.
     let a = el()
         .key("arrow")
         .w(16.0)
@@ -101,7 +101,7 @@ pub(super) fn finish_group_trigger(p: &Pal, trigger: El, words: El, open: bool) 
         if open || crate::style::hover_none() {
             1.0
         } else {
-            0.0
+            0.55
         },
         1.0,
     ))

@@ -42,7 +42,7 @@ const COUNTS: rune::TextStyle = rune::TextStyle::new(14.0, 400.0).mono().lh(21.0
 /// A row's path: 13 px regular at 150% (`accordion-trigger`).
 const PATH: rune::TextStyle = UI.lh(19.5);
 /// `--radius-lg`: the card's outer corners.
-const RADIUS: f32 = 8.0;
+const RADIUS: f32 = 10.0;
 
 /// Whether `c` joins a run of file tools: an edit, write or patch that didn't fail.
 pub fn is_file_tool(c: &Call) -> bool {

@@ -494,6 +494,9 @@ pub(crate) fn invalidate_session_jump_controls(s: &App, tx: &mut Tx) -> bool {
 /// Routes a `jump-latest` visibility flip (without `at_end` or outer timeline changes) for
 /// displayed session `shown` directly into the mounted `session-jump-controls` [`RetainedRegion`]
 /// from scroll observers that do not carry a [`Tx`].
+///
+/// Returns `false` when the flip also brings the steps pill up or takes it away, which only a full
+/// rebuild makes room for under the chat.
 pub(crate) fn invalidate_session_jump_controls_for(s: &App, shown: &str) -> bool {
     let Some(slot) = s.kernel.slots.try_untracked(&SESSION_OVERLAY_REGIONS) else {
         return false;
@@ -504,5 +507,10 @@ pub(crate) fn invalidate_session_jump_controls_for(s: &App, shown: &str) -> bool
     {
         return false;
     }
-    slot.jump_controls.invalidate()
+    let pills = active_route_session_id(s).is_some_and(|id| {
+        let _paused = rune::tracked::Paused::new();
+        let child = s.session_untracked(id).is_some_and(|i| i.parent.is_some());
+        probe_pills(s, id, !child && !crate::location_missing::replaces_composer(s)).0
+    });
+    pills == slot.last_has_pills.get() && slot.jump_controls.invalidate()
 }

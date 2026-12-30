@@ -323,6 +323,11 @@ impl App {
             let resolved = self.picked_choice().1.unwrap_or_else(|| self.selection().model);
             let loaded = self.composer_ext.pickers.models_loaded();
             if loaded && self.composer_ext.pickers.fallback_model().is_none() {
+                // Someone new may write before their free try is set up. It goes out once that is there.
+                if clear_draft && crate::account::try_coming(self) {
+                    crate::status_toast::say(self, hittab_i18n::t!("rune.composer.starting"), "");
+                    return self.hold_for_catalog(mode, tx);
+                }
                 crate::setup::open(self, tx);
                 return;
             }

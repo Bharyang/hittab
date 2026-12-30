@@ -1,7 +1,6 @@
 //! Code Mode flattened timeline rows (`packages/session-ui/src/timeline-next/tools/codemode-tools.tsx`
 //! and `packages/session-ui/src/timeline-next/tools/script.tsx`, `hittab#67341`):
 //! - `repeat_badge`: compact mono `×N` count badge for collapsed Code Mode loop calls
-//! - `namespace_chip`: inline mono chip for raw MCP/arbitrary namespaces (`figma`, `agent-canvas`)
 //! - `script_tool`: unflattened `Script` row (0-call pure-JS, streaming, or >10 fan-out loops)
 //! - `mcp_tool`: arbitrary/MCP namespaced tool row with zero-click inline args + expandable params card
 //! - `codemode_search_tool`: `Loaded <ns> tools` / `Searched tools <query>` row
@@ -63,17 +62,6 @@ pub fn repeat_badge(p: &Pal, count: Option<u64>) -> Option<El> {
         .role("status")
         .label(label),
     )
-}
-
-/// Collapsed activity summary server chip: borderless whisper-tint `20 pt` pill in proportional
-/// `13/20` `UI` font (keeping `g/p/y` descenders clear across fractional scales, matching
-/// `hittab-pickers/src/view.rs`) with `p.text` ink and an `"MCP tool"` hover tooltip.
-pub fn namespace_chip(p: &Pal, name: &str) -> El {
-    // `micro_badge` takes `impl Into<String>`; pass `""` and apply `El::key` inline.
-    let badge = micro_badge(p, "", whisper_tint(p), p.border, text(name).font(UI.lh(crate::activity::BADGE_H)).color(p.text));
-    with_prefixed_key("ns-", name, |k| badge.key(k))
-        .help(hittab_i18n::t!("rune.timeline.mcpTool"))
-        .help_above()
 }
 
 /// Expanded `Called` row chip: borderless whisper-tint monospace pill styling `namespace` in
