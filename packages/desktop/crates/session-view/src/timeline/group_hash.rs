@@ -281,7 +281,7 @@ pub(crate) fn hash_notice_kind(kind: &hittab_kit::model::NoticeKind, h: &mut imp
         NoticeKind::Job { id, description, script, required, body } => {
             (id, description, script.map(|o| std::mem::discriminant(&o)), required, body).hash(h);
         }
-        NoticeKind::Text(text) => text.hash(h),
+        NoticeKind::Text(text) | NoticeKind::Report(text) => text.hash(h),
     }
 }
 

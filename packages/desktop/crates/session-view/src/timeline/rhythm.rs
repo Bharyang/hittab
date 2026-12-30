@@ -436,6 +436,7 @@ fn edges_of(t: &Transcript, tiles: bool, row: &RowContent) -> Option<Edges> {
     Some(match row {
         RowContent::User { .. } | RowContent::Pending { .. } | RowContent::UserImages { .. } => edges(Who::User, Item::Line, 0.0),
         RowContent::Notice { message, .. } => match &t.messages[*message as usize] {
+            Message::Notice(n) if matches!(n.kind, hittab_kit::model::NoticeKind::Report(_)) => edges(Who::Event, Item::Line, 0.0),
             Message::Notice(n) if tiles && !crate::turn_errors::is_divider(n) => TILE_EDGES,
             Message::Notice(n) if matches!(n.kind, hittab_kit::model::NoticeKind::Finished(ref f) if f.subagent) => part,
             Message::Notice(n) if matches!(n.kind, hittab_kit::model::NoticeKind::Finished(_)) => part.with_flag(FLAG_REPORTS),

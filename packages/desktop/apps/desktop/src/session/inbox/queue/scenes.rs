@@ -48,6 +48,30 @@ fn goal_scene(s: &mut App, n: usize, status: &str) {
     *s.fixture_run.playback = [(1.0, "rpc.hittab.goal.changed".into(), goal.clone()), (3.0, "rpc.hittab.goal.changed".into(), goal)].into();
 }
 
+/// The `goal-round*` scenes: between two rounds of a goal, the chat says what is done and what is still to do.
+fn round_scene(s: &mut App, report: &str) {
+    goal_scene(s, 0, "active");
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let now = *s.now_ms;
+    let step = |id: &str, began: i64, completed: Option<i64>, words: &str, tool: (&str, &str, ToolStatus)| {
+        let (call, title, status) = tool;
+        let payload = ToolPayload::new("shell", json!({ "command": "npm test", "description": title }), json!({}));
+        let parts = vec![Part::Text { text: words.into() }, Part::tool(call.to_owned(), "shell", status, Vec::new(), payload)];
+        Message::Assistant(Assistant { id: id.into(), created: now - began, completed: completed.map(|ago| now - ago).into(), parts: parts.into(), ..Default::default() })
+    };
+    if let Some(t) = s.transcripts.get_mut(&id) {
+        t.messages = vec![
+            Message::User { id: "msg_zzround0".into(), text: "Add a goal to build my shop, so customers can log in, pay by card and get a receipt".to_owned().into() },
+            step("msg_zzround1", 900_000, Some(200_000), "People can make an account and log in now, and the menu fits on a phone.", ("call_scene_round0", "Checking the menu", ToolStatus::Completed)),
+        ];
+    }
+    let said = json!({ "sessionID": &id, "eventID": "evt_zzround2", "text": "Go on.", "description": report, "metadata": { "source": "goal", "goalID": "goal" } });
+    s.apply_event("session.synthetic", &said);
+    if let Some(t) = s.transcripts.get_mut(&id) {
+        t.messages.push(step("msg_zzround3", 90_000, None, "I'm adding the page where customers pay with their card.", ("call_scene_round1", "Trying a payment", ToolStatus::Running)));
+    }
+}
+
 /// The `todos*` scenes: the agent at work with a task list, which must not show when it is from
 /// before the prompt that began the current work (`old`).
 fn todos_scene(s: &mut App, old: bool) {
@@ -376,6 +400,11 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("goal-queue", |s| goal_scene(s, 2, "active")),
     ("goal-paused", |s| goal_scene(s, 0, "paused")),
     ("goal-waiting", |s| goal_scene(s, 0, "waiting")),
+    ("goal-round", |s| round_scene(s, "Done so far\n✓ Customers can log in\n✓ The menu works on phones\nStill to do\n○ Customers can pay by card\n○ Receipts go out by email\nCarrying on.")),
+    ("goal-round-long", |s| {
+        let done = "✓ Customers can make an account, log in and change their password when they forget it\n✓ The menu works on phones\n✓ People can fill a basket\n✓ and 3 more";
+        round_scene(s, &format!("Added to the goal: show the opening hours on every page, and close the shop on public holidays\nDone so far\n{done}\nStill to do\n○ Customers can pay by card\nCarrying on."));
+    }),
     ("todos", |s| todos_scene(s, false)),
     ("todos-old", |s| todos_scene(s, true)),
     // A job's steps in the chat: at work, on a long list, then done, closed and opened again.

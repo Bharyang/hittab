@@ -186,12 +186,8 @@ fn head(p: &Pal, plan: &Plan, live: bool, open: bool) -> Option<El> {
 
 fn list(p: &Pal, steps: &[Todo], live: bool, still: bool) -> El {
     let shown = window(steps, live);
-    let line = |key: String, status: TodoStatus, words: El| {
-        row().key(key).w_full().gap(10.0).child(mark(p, status, still))
-            .child(el().key("words").grow(1.0).shrink().min_w(0.0).child(words.dir(Direction::Auto).font(STEP)))
-    };
     let more = |key: &str, status: TodoStatus, count: usize| {
-        (count > 0).then(|| line(key.to_owned(), status, text(plural!("ui.common.moreCount", count)).color(p.muted)))
+        (count > 0).then(|| line(p, key.to_owned(), (status, still), text(plural!("ui.common.moreCount", count)).color(p.muted)))
     };
     let (earlier, later) = (shown.start, steps.len() - shown.end);
     col().key("list").w_full().px(PAD).pt(2.0).pb(12.0).gap(6.0)
@@ -205,9 +201,36 @@ fn list(p: &Pal, steps: &[Todo], live: bool, still: bool) -> El {
             let words = readable(p, text(step.content.clone()).color(color).wrap().w_full());
             let dropped = step.status == TodoStatus::Cancelled;
             let words = if dropped { words.strikes([(0, step.content.len(), None)]) } else { words };
-            line(format!("step-{}", earlier + k), step.status, words)
+            line(p, format!("step-{}", earlier + k), (step.status, still), words)
         }))
         .children(more("later", TodoStatus::Pending, later))
+}
+
+/// A step's mark, with its words beside it.
+fn line(p: &Pal, key: String, (status, still): (TodoStatus, bool), words: El) -> El {
+    row().key(key).w_full().gap(10.0).child(mark(p, status, still))
+        .child(el().key("words").grow(1.0).shrink().min_w(0.0).child(words.dir(Direction::Auto).font(STEP)))
+}
+
+/// How far a goal is between two of its rounds, as the server wrote it (`packages/core/src/plugin/goal.ts`): the marks
+/// its items start with are drawn as a step's, and the line over the items stands out as their title.
+pub(crate) fn report(p: &Pal, report: &str) -> El {
+    fn item(line: &str) -> Option<(TodoStatus, &str)> {
+        let done = line.strip_prefix("✓ ").map(|words| (TodoStatus::Completed, words));
+        done.or_else(|| line.strip_prefix("○ ").map(|words| (TodoStatus::Pending, words)))
+    }
+    let words = |words: &str| readable(p, text(words).color(p.muted).wrap().w_full());
+    let lines: Vec<_> = report.lines().collect();
+    let rows = lines.iter().enumerate().map(|(k, &said)| {
+        let key = format!("line-{k}");
+        if let Some((status, said)) = item(said) {
+            return line(p, key, (status, true), words(said));
+        }
+        let title = lines.get(k + 1).is_some_and(|next| item(next).is_some());
+        let said = words(said).key(key).dir(Direction::Auto).mt(if k > 0 { 4.0 } else { 0.0 });
+        if title { said.font(TITLE).color(p.text) } else { said.font(STEP) }
+    });
+    col().key("report").w_full().px(PAD).pt(10.0).pb(12.0).gap(6.0).radius(12.0).fill(p.layer1).border(1.0, p.border_muted).children(rows)
 }
 
 /// The steps a list shows: all of them, but for a long one still being worked on, those around

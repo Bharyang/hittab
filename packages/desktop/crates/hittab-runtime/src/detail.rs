@@ -201,6 +201,8 @@ pub fn notice_placement(n: &hittab_kit::model::Notice, d: &Detail) -> Placement 
         // What changed the session always stands on its own, whatever the setting
         // (`timeline-next/rules.ts`'s `sessionEvent`).
         (NoticeKind::Agent { .. } | NoticeKind::Model { .. } | NoticeKind::Moved { .. }, _) => Placement::Separate,
+        // How far a goal is shows in full, not behind a line that has to be opened.
+        (NoticeKind::Report(_), Placement::Grouped) => Placement::Separate,
         (_, p) => p,
     }
 }

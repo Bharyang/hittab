@@ -84,6 +84,8 @@ pub enum NoticeKind {
     /// `MAX_JOB_BODY_BYTES`; stays smaller than `Finished` so `size_of::<NoticeKind>()` is unchanged).
     Job { id: String, description: String, script: Option<Outcome>, required: bool, body: Option<Box<str>> },
     Text(String),
+    /// How far a goal is between two of its rounds, in lines: what is done, what is still to do.
+    Report(String),
     /// The run ended (an `idle` message): never shown as a notice, it closes the turn whose changed
     /// files Changed files lists, and carries the structured error on `outcome: "failed"` when the
     /// turn failed (boxed so `size_of::<NoticeKind>()` and non-failed idles stay unchanged).
@@ -442,7 +444,7 @@ fn kind(ty: &str, m: &Value) -> Option<NoticeKind> {
             let text = description
                 .map(str::to_owned)
                 .or_else(|| bg.as_ref().and_then(super::BackgroundResult::fallback_description))?;
-            NoticeKind::Text(text)
+            if source == Some("goal") && text.contains('\n') { NoticeKind::Report(text) } else { NoticeKind::Text(text) }
         }
         _ => return None,
     })

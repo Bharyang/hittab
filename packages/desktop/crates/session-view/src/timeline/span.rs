@@ -706,7 +706,7 @@ fn run_opener(t: &Transcript, c: usize, fork_at: Option<usize>) -> Option<usize>
 /// Whether `m` can open a run without a prompt ([`run_opener`]).
 pub(super) fn opens_run(m: &Message) -> bool {
     use hittab_kit::model::NoticeKind;
-    matches!(m, Message::Notice(n) if matches!(n.kind, NoticeKind::Text(_) | NoticeKind::Finished(_) | NoticeKind::Job { .. }))
+    matches!(m, Message::Notice(n) if matches!(n.kind, NoticeKind::Text(_) | NoticeKind::Report(_) | NoticeKind::Finished(_) | NoticeKind::Job { .. }))
 }
 
 /// Where the run under way at message `c` started: its first prompt since the last run ended,
