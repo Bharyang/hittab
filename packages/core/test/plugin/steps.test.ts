@@ -476,6 +476,8 @@ for (const [text, words] of [
   ["The tool scope is saved, and the tool-scope badge shows.", ["tool scope"]],
   ["The QA pages overflow in a narrow viewport.", ["QA", "overflow", "viewport"]],
   ["Our responsive support team answers within an hour.", []],
+  ["The main bundle has a cancellation flag now, saved and pushed.", ["main bundle", "cancellation flag", "saved and pushed"]],
+  ["The gift bundle is saved, and a push message tells people about it.", []],
   ["These high-level seats are for entry-level jobs, and chats are end-to-end encrypted.", []],
   ["The mock-up of branch 12 is ready, and the delivery route is on the map.", []],
   ["Your API key is saved, and both API keys work.", []],
