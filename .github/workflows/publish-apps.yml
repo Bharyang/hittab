@@ -64,5 +64,9 @@ jobs:
           [ "$(ls | wc -l)" = 14 ] || { ls -la; exit 1; }
       - name: Make the draft
         run: |
-          gh release create "v$VERSION" out/* --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" \
-            --title "HitTab $VERSION for Windows, Mac and Linux" --notes-file ".github/release-notes/$VERSION.md"
+          # GitHub refuses this token a release on a commit from before a change to the workflows. A maintainer makes the
+          # empty draft then, and this only fills it.
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" \
+              --title "HitTab $VERSION for Windows, Mac and Linux" --notes-file ".github/release-notes/$VERSION.md"
+          gh release upload "v$VERSION" out/* --repo "$GITHUB_REPOSITORY"
