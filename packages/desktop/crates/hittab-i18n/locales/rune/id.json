@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Menjalankan {{count}} perintah",
   "rune.work.used.one": "Menggunakan {{count}} alat",
   "rune.work.used.other": "Menggunakan {{count}} alat",
+  "rune.work.browser": "Menggunakan browser",
+  "rune.work.computer": "Menggunakan komputer",
   "rune.work.asked.one": "Menggunakan {{count}} panggilan model",
   "rune.work.asked.other": "Menggunakan {{count}} panggilan model",
   "rune.work.read.one": "Membaca {{count}} berkas",

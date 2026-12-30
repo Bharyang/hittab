@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} buýruk işledildi",
   "rune.work.used.one": "{{count}} gural ulanyldy",
   "rune.work.used.other": "{{count}} gurallar ulanyldy",
+  "rune.work.browser": "Brauzer ulanyldy",
+  "rune.work.computer": "Kompýuter ulanyldy",
   "rune.work.asked.one": "{{count}} model çagyryşy ulanyldy",
   "rune.work.asked.other": "{{count}} model çagyryşy ulanyldy",
   "rune.work.read.one": "{{count}} faýl okaldy",

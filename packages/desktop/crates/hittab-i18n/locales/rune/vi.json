@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Đã chạy {{count}} lệnh",
   "rune.work.used.one": "Đã sử dụng {{count}} công cụ",
   "rune.work.used.other": "Đã sử dụng {{count}} công cụ",
+  "rune.work.browser": "Đã sử dụng trình duyệt",
+  "rune.work.computer": "Đã sử dụng máy tính",
   "rune.work.asked.one": "Đã sử dụng {{count}} lượt gọi mô hình",
   "rune.work.asked.other": "Đã sử dụng {{count}} lượt gọi mô hình",
   "rune.work.read.one": "Đã đọc {{count}} tệp",

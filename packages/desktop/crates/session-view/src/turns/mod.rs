@@ -13,13 +13,15 @@
 //! the turn's end as Thinking; finished, it settles where thoughts go. A group names what the
 //! agent did (`activity::label`); one of thoughts alone is those thoughts, without a group.
 //! Thoughts one after another with nothing between read as one thought (upstream#66349),
-//! and while the turn runs the thoughts it ends on read as Thinking until something else shows.
+//! and while the turn runs the thoughts it ends on read as Thinking until something else shows. In a
+//! run with a step list the status line under it says so instead ([`Phase::Listed`]).
 
 mod blocks;
 pub(crate) mod heights;
 mod label_settle;
 mod labels;
 pub mod codemode;
+mod phase;
 mod view;
 pub(crate) mod plan;
 
@@ -29,6 +31,7 @@ pub use codemode::{output_after_from_script, script_output_for_blocks, script_ou
 pub use heights::press_group;
 pub(crate) use label_settle::{group_settling, has_due_settle, next_settle_due, note_live_slice, settle_due};
 pub use labels::{Label, label};
+pub(crate) use phase::Phase;
 pub use view::{group, group_disclosure_key, group_step_path};
 pub(crate) use view::planned_group;
 
@@ -36,6 +39,7 @@ use hittab_kit::model::{Assistant, Attachment, Notice, Part, ProseText, Reasonin
 
 use crate::activity::{events, rules};
 use crate::detail::{Category, Detail, Placement};
+use phase::aborted;
 
 /// One entry of a turn: a step, or a notice that folds with its work.
 #[derive(Clone, Copy, Debug)]
@@ -412,27 +416,11 @@ pub fn fold_with_flags<'a>(
     fold_turn(scope, entries, Phase::of(entries, live, false), detail, script_diffs, flatten_code_mode)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Phase { Live, Interrupted, Settled }
-
-impl Phase {
-    pub(crate) fn of(entries: &[Entry], live: bool, stopped: bool) -> Self {
-        if stopped || aborted(entries) { Self::Interrupted } else if live { Self::Live } else { Self::Settled }
-    }
-}
-
-fn aborted(entries: &[Entry]) -> bool {
-    entries.iter().rev().find_map(|e| match e {
-        Entry::Step(a) => Some(a.failure().is_some_and(|f| crate::timeline::interrupted(&f.kind))),
-        _ => None,
-    }).unwrap_or(false)
-}
-
 pub(crate) fn fold_turn<'a>(
     scope: (&str, usize), entries: &[Entry<'a>], phase: Phase, detail: &Detail,
     script_diffs: bool, flatten_code_mode: bool,
 ) -> Vec<Block<'a>> {
-    let live = phase == Phase::Live;
+    let live = phase.live();
     let execute_block = script_diffs && !flatten_code_mode;
     let commentary = commentary(entries, phase == Phase::Settled);
     let mut acc = GroupAccum::new(scope, detail);
@@ -598,7 +586,10 @@ pub(crate) fn fold_turn<'a>(
             tail_floor = mi as u32 + 1;
         }
     }
-    let (tail, tail_at) = if phase != Phase::Settled && ends_on_thought { acc.take_tail(tail_floor) } else { (Vec::new(), Vec::new()) };
+    // A row of its own for each thought would push the step list down and let it up again, so there a
+    // thought stays in the work it follows.
+    let folded = phase == Phase::Listed && !acc.group.is_empty() && !all_thoughts(&acc.group);
+    let (tail, tail_at) = if phase != Phase::Settled && ends_on_thought && !folded { acc.take_tail(tail_floor) } else { (Vec::new(), Vec::new()) };
     acc.flush();
     // A grouped thought with ink owns the same measured disclosure as a separate
     // thought. Stop only retires its shimmer; the clip and sticky anchor stay put.

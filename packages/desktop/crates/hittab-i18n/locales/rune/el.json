@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Εκτέλεσε {{count}} εντολές",
   "rune.work.used.one": "Χρησιμοποίησε {{count}} εργαλείο",
   "rune.work.used.other": "Χρησιμοποίησε {{count}} εργαλεία",
+  "rune.work.browser": "Χρησιμοποίησε το πρόγραμμα περιήγησης",
+  "rune.work.computer": "Χρησιμοποίησε τον υπολογιστή",
   "rune.work.asked.one": "Χρησιμοποίησε {{count}} κλήση μοντέλου",
   "rune.work.asked.other": "Χρησιμοποίησε {{count}} κλήσεις μοντέλου",
   "rune.work.read.one": "Διάβασε {{count}} αρχείο",

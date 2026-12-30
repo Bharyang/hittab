@@ -421,6 +421,8 @@
   "rune.work.used.few": "Naudota {{count}} įrankiai",
   "rune.work.used.many": "Naudota {{count}} įrankio",
   "rune.work.used.other": "Naudota {{count}} įrankių",
+  "rune.work.browser": "Naudota naršyklė",
+  "rune.work.computer": "Naudotas kompiuteris",
   "rune.work.asked.one": "Naudota {{count}} modelio iškvietimas",
   "rune.work.asked.other": "Naudota {{count}} modelio iškvietimai",
   "rune.work.read.one": "Perskaityta {{count}} failas",

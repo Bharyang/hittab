@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} دستور اجرا کرد",
   "rune.work.used.one": "از {{count}} ابزار استفاده شد",
   "rune.work.used.other": "از {{count}} ابزار استفاده شد",
+  "rune.work.browser": "از مرورگر استفاده شد",
+  "rune.work.computer": "از رایانه استفاده شد",
   "rune.work.asked.one": "{{count}} فراخوانی مدل استفاده کرد",
   "rune.work.asked.other": "{{count}} فراخوانی مدل استفاده کرد",
   "rune.work.read.one": "{{count}} فایل خواند",

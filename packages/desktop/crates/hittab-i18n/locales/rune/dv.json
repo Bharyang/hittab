@@ -286,6 +286,8 @@
   "rune.work.ran.other": "{{count}} ކޮމާންޑްތައް ހިންގި",
   "rune.work.used.one": "{{count}} ޓޫލް ބޭނުންކުރި",
   "rune.work.used.other": "{{count}} ޓޫލްތައް ބޭނުންކުރި",
+  "rune.work.browser": "ބްރައުޒަރު ބޭނުންކުރި",
+  "rune.work.computer": "ކޮމްޕިއުޓަރު ބޭނުންކުރި",
   "rune.work.asked.one": "{{count}} މޮޑެލް ކޯލް ބޭނުންކުރި",
   "rune.work.asked.other": "{{count}} މޮޑެލް ކޯލް ބޭނުންކުރި",
   "rune.work.read.one": "{{count}} ފައިލް ކީ",

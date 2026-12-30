@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}}件のコマンドを実行",
   "rune.work.used.one": "{{count}}件のツールを使用",
   "rune.work.used.other": "{{count}}件のツールを使用",
+  "rune.work.browser": "ブラウザを使用",
+  "rune.work.computer": "コンピューターを使用",
   "rune.work.asked.one": "{{count}}回のモデル呼び出しを使用",
   "rune.work.asked.other": "{{count}}回のモデル呼び出しを使用",
   "rune.work.read.one": "{{count}}ファイルを読み込み",

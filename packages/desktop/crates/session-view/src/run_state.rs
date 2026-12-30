@@ -31,7 +31,7 @@ pub enum LiveActivity {
     Preparing(&'static str),
     /// The turn ends in the thoughts the model is writing (`working::thinking`): the live
     /// thought row stands at the end of the turn in place of the status line wherever thinking
-    /// shows (`turns::live_thinking_shows`).
+    /// shows (`turns::live_thinking_shows`), unless the run has a step list.
     Thinking,
     /// The step's last call is a running shell command.
     WaitingShell,
@@ -59,6 +59,8 @@ pub enum Doing {
     OpeningPage,
     UsingSkill,
     Planning,
+    UsingBrowser,
+    UsingComputer,
     UsingTool,
 }
 
@@ -73,6 +75,8 @@ impl Doing {
             "webfetch" => Doing::OpeningPage,
             "skill" => Doing::UsingSkill,
             "todowrite" => Doing::Planning,
+            "computer" => Doing::UsingComputer,
+            name if crate::activity::rules::in_browser(name) => Doing::UsingBrowser,
             _ => Doing::UsingTool,
         }
     }
@@ -86,6 +90,8 @@ impl Doing {
             Doing::OpeningPage => hittab_i18n::t!("rune.live.openingPage"),
             Doing::UsingSkill => hittab_i18n::t!("rune.live.usingSkill"),
             Doing::Planning => hittab_i18n::t!("rune.live.planning"),
+            Doing::UsingBrowser => hittab_i18n::t!("rune.live.usingBrowser"),
+            Doing::UsingComputer => hittab_i18n::t!("rune.live.usingComputer"),
             Doing::UsingTool => hittab_i18n::t!("rune.live.usingTool"),
         }
     }
@@ -286,7 +292,7 @@ fn thought_folded_in_group_in(s: &dyn ops::RunStateOps, session: &str, detail: &
     }
     let executing = s.is_session_executing(session);
     with_transcript(s, session, |t| {
-        thought_folded_in_transcript(
+        crate::timeline::steps::listed(&t.messages) || thought_folded_in_transcript(
             session,
             t,
             detail,
@@ -299,6 +305,7 @@ fn thought_folded_in_group_in(s: &dyn ops::RunStateOps, session: &str, detail: &
 
 /// Whether the active unended run's latest thought folded into a mixed activity group
 /// (`Explored ...`) rather than settling onto its own visible `Thought` row (`turns::view::group`).
+/// With a step list the status line spoke for the thought either way.
 #[inline]
 pub(crate) fn thought_folded_in_group<S: TimelineHost>(s: &S, session: &str, detail: &crate::detail::Detail) -> bool { thought_folded_in_group_in(s, session, detail) }
 
@@ -487,8 +494,10 @@ pub(crate) fn step_target(t: &Transcript, revert: Option<&str>) -> Option<String
     let target = match crate::activity::rules::current_name(name) {
         "shell" | "subagent" | "execute" => input.description(),
         "websearch" | "codemode_search" => input.query(),
-        "webfetch" => input.url().and_then(|url| url.split("://").last()?.split(['/', '?']).next()),
         "skill" => input.input_name().or_else(|| input.input_id()),
+        name if name == "webfetch" || crate::activity::rules::in_browser(name) => {
+            input.url().and_then(|url| url.split("://").last()?.split(['/', '?']).next())
+        }
         _ => None,
     }?;
     let target = target.lines().map(str::trim).find(|line| !line.is_empty())?;

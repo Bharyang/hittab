@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} ta buyruq ishga tushirildi",
   "rune.work.used.one": "{{count}} ta vosita ishlatildi",
   "rune.work.used.other": "{{count}} ta vosita ishlatildi",
+  "rune.work.browser": "Brauzer ishlatildi",
+  "rune.work.computer": "Kompyuter ishlatildi",
   "rune.work.asked.one": "{{count}} ta model chaqiruvi ishlatildi",
   "rune.work.asked.other": "{{count}} ta model chaqiruvi ishlatildi",
   "rune.work.read.one": "{{count}} ta fayl o‘qildi",

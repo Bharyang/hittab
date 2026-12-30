@@ -416,6 +416,8 @@
   "rune.work.used.one": "A folosit {{count}} instrument",
   "rune.work.used.few": "A folosit {{count}} instrumente",
   "rune.work.used.other": "A folosit {{count}} de instrumente",
+  "rune.work.browser": "A folosit browserul",
+  "rune.work.computer": "A folosit computerul",
   "rune.work.asked.one": "A folosit {{count}} apel de model",
   "rune.work.asked.other": "A folosit {{count}} apeluri de model",
   "rune.work.read.one": "A citit {{count}} fișier",

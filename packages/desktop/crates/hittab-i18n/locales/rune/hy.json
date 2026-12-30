@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Գործարկել է {{count}} հրաման",
   "rune.work.used.one": "Օգտագործել է {{count}} գործիք",
   "rune.work.used.other": "Օգտագործել է {{count}} գործիքներ",
+  "rune.work.browser": "Օգտագործել է դիտարկիչը",
+  "rune.work.computer": "Օգտագործել է համակարգիչը",
   "rune.work.asked.one": "Օգտագործել է {{count}} մոդելի կանչ",
   "rune.work.asked.other": "Օգտագործել է {{count}} մոդելի կանչ",
   "rune.work.read.one": "Կարդացել է {{count}} ֆայլ",

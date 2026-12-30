@@ -852,6 +852,8 @@
   "rune.work.ran.other": "Iselkem {{count}} n tludna",
   "rune.work.used.one": "Iseqdec {{count}} afecku",
   "rune.work.used.other": "Iseqdec {{count}} ifecka",
+  "rune.work.browser": "Iseqdec iminig",
+  "rune.work.computer": "Iseqdec aselkim",
   "rune.work.asked.one": "Iseqdec {{count}} n tuttra ɣer tmudemt",
   "rune.work.asked.other": "Iseqdec {{count}} n tuttriwin ɣer tmudemt",
   "rune.work.read.one": "Yeɣra {{count}} n ufaylu",

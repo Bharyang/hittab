@@ -421,6 +421,8 @@
   "rune.work.used.two": "Uporabljeno {{count}} orodji",
   "rune.work.used.few": "Uporabljeno {{count}} orodja",
   "rune.work.used.other": "Uporabljeno {{count}} orodij",
+  "rune.work.browser": "Uporabljen brskalnik",
+  "rune.work.computer": "Uporabljen računalnik",
   "rune.work.asked.one": "Uporabljeno {{count}} klic modela",
   "rune.work.asked.other": "Uporabljeno {{count}} klicev modela",
   "rune.work.read.one": "Prebrano {{count}} datoteka",

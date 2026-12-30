@@ -416,6 +416,8 @@
   "rune.work.used.one": "Ha utilitzat {{count}} eina",
   "rune.work.used.many": "Ha utilitzat {{count}} eines",
   "rune.work.used.other": "Ha utilitzat {{count}} eines",
+  "rune.work.browser": "Ha utilitzat el navegador",
+  "rune.work.computer": "Ha utilitzat l'ordinador",
   "rune.work.asked.one": "Ha utilitzat {{count}} crida al model",
   "rune.work.asked.other": "Ha utilitzat {{count}} crides al model",
   "rune.work.read.one": "Ha llegit {{count}} fitxer",

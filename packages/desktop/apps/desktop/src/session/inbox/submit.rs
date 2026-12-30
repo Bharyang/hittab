@@ -168,9 +168,9 @@ impl App {
     pub(crate) fn hold_for_catalog(&mut self, mode: SubmitMode, tx: &mut Tx) {
         // Network retries can run indefinitely. Never send an old draft on a later reconnect.
         const LIMIT: f64 = 2.0;
-        // Setting up the free try takes a few requests.
-        const TRY_LIMIT: f64 = 20.0;
-        let limit = if crate::account::try_coming(self) { TRY_LIMIT } else { LIMIT };
+        // A free try or a sign-in takes a few requests until its models are listed.
+        const AI_LIMIT: f64 = 20.0;
+        let limit = if crate::account::ai_coming(self) { AI_LIMIT } else { LIMIT };
         let event = Event::WaitingForCatalog {
             mode,
             deadline: *self.clock + limit,
@@ -240,14 +240,15 @@ pub fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 cancel_wake(s, tx);
                 return false;
             }
-            let choices = s.picker_reads().draft_choices(directory);
+            // An open chat has made its choices.
+            let choices = if matches!(route, Route::Draft(_)) { s.picker_reads().draft_choices(directory) } else { DraftChoices::Ready };
             if *s.clock >= *deadline || !s.server_connected() || choices == DraftChoices::Unavailable {
                 s.queue.submit.step(Event::Cancel);
                 cancel_wake(s, tx);
                 choices_failed(s);
                 return true;
             }
-            if choices == DraftChoices::Loading || rune::Tracked::untracked(&s.opening).is_some() || crate::account::try_coming(s) {
+            if choices == DraftChoices::Loading || rune::Tracked::untracked(&s.opening).is_some() || crate::account::ai_coming(s) {
                 sync_wake(s, tx);
                 return false;
             }

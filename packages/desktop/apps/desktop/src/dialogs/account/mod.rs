@@ -52,8 +52,8 @@ pub(crate) struct Account {
     pub password: SecretInput,
     pub founder: founders::Founder,
     welcome: Welcome,
-    /// Until when the try without an account may still be on its way, by the window's clock.
-    try_due: f64,
+    /// Until when HitTab's AI may still be on its way, by the window's clock.
+    ai_due: f64,
     /// The try without an account was asked to go away.
     dropped: bool,
     /// The browser sign-in the server is waiting on, to call off when the window closes.
@@ -242,9 +242,9 @@ pub(crate) fn trying(s: &App) -> bool {
     email(s).is_none() && trial(s).is_some()
 }
 
-/// Whether there is no AI yet, but the try without an account is about to bring one.
-pub(crate) fn try_coming(s: &App) -> bool {
-    *s.clock < s.kernel.slots.untracked(&ACCOUNT).try_due && s.composer_ext.pickers.fallback_model_ref().is_none()
+/// Whether there is no AI yet, but the try without an account or a new sign-in is about to bring one.
+pub(crate) fn ai_coming(s: &App) -> bool {
+    *s.clock < s.kernel.slots.untracked(&ACCOUNT).ai_due && s.composer_ext.pickers.fallback_model_ref().is_none()
 }
 
 /// Connects a short try of HitTab's AI, or does `instead` when this computer can't have one.
@@ -255,7 +255,7 @@ pub(crate) fn start_trial(s: &mut App, instead: fn(&mut App, &mut Tx)) {
         crate::storage::set_json(COMPUTER.0, COMPUTER.1, &Value::String(new.clone()));
         new
     });
-    s.kernel.slots.get_mut(&ACCOUNT).try_due = *s.clock + 30.0;
+    s.kernel.slots.get_mut(&ACCOUNT).ai_due = *s.clock + 30.0;
     s.job_async(move |srv| async move {
         let entered = match begin(&srv, &json!({ "trial": computer })).await {
             Err(why) => Err(why),
@@ -263,7 +263,7 @@ pub(crate) fn start_trial(s: &mut App, instead: fn(&mut App, &mut Tx)) {
         };
         Box::new(move |s: &mut App, tx: &mut Tx| {
             // Its model is listed a moment later.
-            s.kernel.slots.get_mut(&ACCOUNT).try_due = if entered.is_ok() { *s.clock + 10.0 } else { 0.0 };
+            s.kernel.slots.get_mut(&ACCOUNT).ai_due = if entered.is_ok() { *s.clock + 10.0 } else { 0.0 };
             match entered {
                 Ok(()) => s.sync_catalogs(None),
                 Err(_) if email(s).is_none() => instead(s, tx),
@@ -406,6 +406,7 @@ fn enter(s: &mut App, answer: Value) {
 fn entered_as(attempt: u64, entered: Result<(), String>) -> Apply {
     Box::new(move |s: &mut App, tx: &mut Tx| {
         if entered.is_ok() {
+            s.kernel.slots.get_mut(&ACCOUNT).ai_due = *s.clock + 10.0;
             s.sync_catalogs(None);
             refresh_usage(s);
         }

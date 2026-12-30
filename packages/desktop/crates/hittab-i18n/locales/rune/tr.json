@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} komut çalıştırıldı",
   "rune.work.used.one": "{{count}} araç kullanıldı",
   "rune.work.used.other": "{{count}} araç kullanıldı",
+  "rune.work.browser": "Tarayıcı kullanıldı",
+  "rune.work.computer": "Bilgisayar kullanıldı",
   "rune.work.asked.one": "{{count}} model çağrısı kullanıldı",
   "rune.work.asked.other": "{{count}} model çağrısı kullanıldı",
   "rune.work.read.one": "{{count}} dosya okundu",

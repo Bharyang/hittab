@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Dijalankan {{count}} arahan",
   "rune.work.used.one": "Digunakan {{count}} alat",
   "rune.work.used.other": "Digunakan {{count}} alat",
+  "rune.work.browser": "Digunakan pelayar",
+  "rune.work.computer": "Digunakan komputer",
   "rune.work.asked.one": "Digunakan {{count}} panggilan model",
   "rune.work.asked.other": "Digunakan {{count}} panggilan model",
   "rune.work.read.one": "Dibaca {{count}} fail",

@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}}টি কমান্ড চালানো",
   "rune.work.used.one": "{{count}} টুল ব্যবহৃত",
   "rune.work.used.other": "{{count}} টুল ব্যবহৃত",
+  "rune.work.browser": "ব্রাউজার ব্যবহৃত",
+  "rune.work.computer": "কম্পিউটার ব্যবহৃত",
   "rune.work.asked.one": "{{count}}টি মডেল কল ব্যবহৃত",
   "rune.work.asked.other": "{{count}}টি মডেল কল ব্যবহৃত",
   "rune.work.read.one": "{{count}}টি ফাইল পঠিত",

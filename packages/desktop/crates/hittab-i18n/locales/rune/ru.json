@@ -421,6 +421,8 @@
   "rune.work.used.few": "Использовано {{count}} инструмента",
   "rune.work.used.many": "Использовано {{count}} инструментов",
   "rune.work.used.other": "Использовано {{count}} инструмента",
+  "rune.work.browser": "Использован браузер",
+  "rune.work.computer": "Использован компьютер",
   "rune.work.asked.one": "Использовано {{count}} вызов модели",
   "rune.work.asked.other": "Использовано {{count}} вызовов модели",
   "rune.work.read.one": "Прочитано {{count}} файл",

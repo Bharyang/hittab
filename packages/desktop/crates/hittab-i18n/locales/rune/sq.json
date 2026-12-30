@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Ekzekutoi {{count}} komanda",
   "rune.work.used.one": "Përdori {{count}} mjet",
   "rune.work.used.other": "Përdori {{count}} mjetet",
+  "rune.work.browser": "Përdori shfletuesin",
+  "rune.work.computer": "Përdori kompjuterin",
   "rune.work.asked.one": "Përdori {{count}} thirrje modeli",
   "rune.work.asked.other": "Përdori {{count}} thirrje modeli",
   "rune.work.read.one": "Lexoi {{count}} skedar",

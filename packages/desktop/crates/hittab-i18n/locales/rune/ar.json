@@ -431,6 +431,8 @@
   "rune.work.used.few": "استُخدمت {{count}} أدوات",
   "rune.work.used.many": "استُخدمت {{count}} أداة",
   "rune.work.used.other": "استُخدمت {{count}} أداة",
+  "rune.work.browser": "استُخدم المتصفح",
+  "rune.work.computer": "استُخدم الحاسوب",
   "rune.work.asked.one": "استخدم {{count}} استدعاء نموذج",
   "rune.work.asked.other": "استخدم {{count}} استدعاءات نموذج",
   "rune.work.read.zero": "قرأ {{count}} ملفات",

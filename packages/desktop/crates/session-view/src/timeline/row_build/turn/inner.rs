@@ -468,7 +468,8 @@ fn memo_thought_row(
     let range = start + first.entry as usize..start + last.entry as usize + 1;
     let slice = &c.t.messages[start..range.end];
     let default_open = c.ctx.detail.expanded(Category::Thinking);
-    let steps = steps_from_locs(group, slice, c.ctx.script_diffs)?;
+    let mut steps = steps_from_locs(group, slice, c.ctx.script_diffs)?;
+    let thinking = !crate::timeline::steps::hush(c.t, live, &mut steps) && thinking;
     let Some(Step::Thought { msg, index, .. }) = steps.first() else {
         return None;
     };

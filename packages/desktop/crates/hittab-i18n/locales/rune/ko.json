@@ -411,6 +411,8 @@
   "rune.work.ran.other": "명령어 {{count}}개 실행함",
   "rune.work.used.one": "도구 {{count}}개 사용함",
   "rune.work.used.other": "도구 {{count}}개 사용함",
+  "rune.work.browser": "브라우저 사용함",
+  "rune.work.computer": "컴퓨터 사용함",
   "rune.work.asked.one": "모델 호출 {{count}}회 사용함",
   "rune.work.asked.other": "모델 호출 {{count}}회 사용함",
   "rune.work.read.one": "파일 {{count}}개 읽음",

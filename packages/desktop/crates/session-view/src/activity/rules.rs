@@ -51,6 +51,11 @@ pub fn current_name(name: &str) -> &str {
     }
 }
 
+/// A call to HitTab's browser: "browser.tabs.open" in a script, "browser_tabs_open" on its own.
+pub fn in_browser(name: &str) -> bool {
+    name.strip_prefix("browser").is_some_and(|rest| rest.starts_with(['.', '_']))
+}
+
 pub fn rule_bg(name: &str, background: bool) -> Rule {
     let name = current_name(name);
     let r = |name: &'static str, category, mode, layout| Rule {

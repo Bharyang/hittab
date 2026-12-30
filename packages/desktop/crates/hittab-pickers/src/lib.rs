@@ -526,9 +526,15 @@ impl Pickers {
                     .map(pick)
             })
             .or(auto)
+            // Another company's agent that is installed here answers only someone who picked it. It may not be signed in.
             .or_else(|| match cat.provider_order.is_empty() {
                 true => cat.models.iter().find(|m| !m.is_speed()).or_else(|| cat.models.first()).map(pick),
-                false => cat.provider_order.iter().find_map(|p| cat.models.first_for_provider(p.as_str())).map(pick),
+                false => cat
+                    .provider_order
+                    .iter()
+                    .filter(|p| p.as_str() != "acp-agent")
+                    .find_map(|p| cat.models.first_for_provider(p.as_str()))
+                    .map(pick),
             })
             .map(|(provider, id, variant)| {
                 let (provider, id) = self.remembered_speed_parts(provider, id);

@@ -17,6 +17,7 @@ use crate::TimelineHost;
 use crate::focus::FocusExt as _;
 use crate::palette::Pal;
 use crate::style::{UI, arrow, readable};
+use crate::turns::Step;
 
 /// The turn whose tail asks for its steps.
 #[derive(Clone, Copy)]
@@ -85,6 +86,26 @@ fn run_end(messages: &[Message], reply: usize) -> Option<usize> {
     Some(messages.len())
 }
 
+/// Whether the run that ends `messages` has a step list. The status line under it then says that the
+/// agent is thinking, so the thought it is writing is a row like any finished one.
+pub(crate) fn listed(messages: &[Message]) -> bool {
+    latest_plan_tool(messages, run_start(messages)).is_some()
+}
+
+/// Gives a running thought's row the look of a finished one while the run has a step list, and
+/// says whether it did.
+pub(super) fn hush(t: &Transcript, live: bool, steps: &mut [Step]) -> bool {
+    if !live || !listed(&t.messages) {
+        return false;
+    }
+    for step in steps {
+        if let Step::Thought { took_ms, .. } = step {
+            took_ms.get_or_insert(0);
+        }
+    }
+    true
+}
+
 /// What the card shows, for its row's memo; 0 without one.
 pub(super) fn stamp<S: TimelineHost>(s: &S, t: &Transcript, turn: Turn) -> u64 {
     find(t, s.session_revert(&t.session), turn).map_or(0, |found| {
@@ -144,19 +165,23 @@ fn head(p: &Pal, plan: &Plan, live: bool, open: bool) -> Option<El> {
         Some(intro) => intro.clone(),
         None => t!("rune.steps.title").to_owned(),
     };
-    let (pad, top) = if live || open { (PAD, 10.0) } else { (0.0, 2.0) };
-    let (font, color) = if live || open { (TITLE, p.text) } else { (STEP, p.muted) };
+    let boxed = live || open;
+    let (pad, top) = if boxed { (PAD, 10.0) } else { (0.0, 2.0) };
+    let (font, color) = if boxed { (TITLE, p.text) } else { (STEP, p.muted) };
     let label = if live { format!("{title} {counted}") } else { counted };
-    let words = el().key("words").shrink().min_w(0.0).child(text(title).key("text").dir(Direction::Auto).font(font).color(color).wrap());
+    let title = text(title).key("text").dir(Direction::Auto).font(font).color(color).wrap();
+    // In a card the title has all the room beside the count, and wraps there. On its own the line hugs its words.
+    let words = el().key("words").shrink().min_w(0.0);
+    let words = if boxed { words.grow(1.0).child(title.w_full()) } else { words.child(title) };
     let head = row().role("button").label(label).expanded(open).w_full().min_w(0.0).px(pad).py(top).gap(8.0)
         .radius(11.0).focus_inset(p).hover_group_focus()
         .children((!live).then(|| mark(p, if all { TodoStatus::Completed } else { TodoStatus::Pending }, true)))
-        .child(if live || open { words.grow(1.0) } else { words })
+        .child(words)
         .children(live.then(|| {
             rune::el::text_fmt(format_args!("{done}/{total}")).key("count").dir(Direction::Ltr).font(UI.features("\"tnum\"").lh(20.0)).color(p.muted)
         }))
         .child(el().key("arrow").h(20.0).center().child(arrow(p, open)).group_opacity(if open { 1.0 } else { 0.55 }, 1.0));
-    Some(if live || open { head.hover(p.hover).press(p.pressed) } else { head })
+    Some(if boxed { head.hover(p.hover).press(p.pressed) } else { head })
 }
 
 fn list(p: &Pal, steps: &[Todo], live: bool, still: bool) -> El {

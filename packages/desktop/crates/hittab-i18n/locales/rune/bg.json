@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Изпълни {{count}} команди",
   "rune.work.used.one": "Използва {{count}} инструмент",
   "rune.work.used.other": "Използва {{count}} инструмента",
+  "rune.work.browser": "Използва браузъра",
+  "rune.work.computer": "Използва компютъра",
   "rune.work.asked.one": "Използва {{count}} извикване на модел",
   "rune.work.asked.other": "Използва {{count}} извиквания на модел",
   "rune.work.read.one": "Прочете {{count}} файл",

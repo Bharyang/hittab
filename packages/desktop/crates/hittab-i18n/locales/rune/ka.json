@@ -411,6 +411,8 @@
   "rune.work.ran.other": "გაშვებულია {{count}} ბრძანება",
   "rune.work.used.one": "გამოყენებულია {{count}} ხელსაწყო",
   "rune.work.used.other": "გამოყენებულია {{count}} ხელსაწყოები",
+  "rune.work.browser": "გამოყენებულია ბრაუზერი",
+  "rune.work.computer": "გამოყენებულია კომპიუტერი",
   "rune.work.asked.one": "გამოყენებულია მოდელის {{count}} გამოძახება",
   "rune.work.asked.other": "გამოყენებულია მოდელის {{count}} გამოძახება",
   "rune.work.read.one": "წაკითხულია {{count}} ფაილი",

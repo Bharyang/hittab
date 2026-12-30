@@ -416,6 +416,8 @@
   "rune.work.used.one": "Коришћено {{count}} алат",
   "rune.work.used.few": "Коришћено {{count}} алата",
   "rune.work.used.other": "Коришћено {{count}} алата",
+  "rune.work.browser": "Коришћен прегледач",
+  "rune.work.computer": "Коришћен рачунар",
   "rune.work.asked.one": "Коришћено {{count}} позив модела",
   "rune.work.asked.other": "Коришћено {{count}} позива модела",
   "rune.work.read.one": "Прочитано {{count}} датотека",

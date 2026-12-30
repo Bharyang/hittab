@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} کمانڈاں چلایا",
   "rune.work.used.one": "{{count}} ٹول ورتیا",
   "rune.work.used.other": "{{count}} ٹول ورتیا",
+  "rune.work.browser": "براؤزر ورتیا",
+  "rune.work.computer": "کمپیوٹر ورتیا",
   "rune.work.asked.one": "{{count}} ماڈل کال ورتیا",
   "rune.work.asked.other": "{{count}} ماڈل کالاں ورتیا",
   "rune.work.read.one": "{{count}} فائل پڑھیا",

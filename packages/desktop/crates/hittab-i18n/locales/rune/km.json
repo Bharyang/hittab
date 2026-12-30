@@ -411,6 +411,8 @@
   "rune.work.ran.other": "បានដំណើរការ ពាក្យបញ្ជា {{count}}",
   "rune.work.used.one": "បានប្រើ {{count}} ឧបករណ៍",
   "rune.work.used.other": "បានប្រើ {{count}} ឧបករណ៍",
+  "rune.work.browser": "បានប្រើ កម្មវិធីរុករក",
+  "rune.work.computer": "បានប្រើ កុំព្យូទ័រ",
   "rune.work.asked.one": "បានប្រើ ការហៅម៉ូដែល {{count}} ដង",
   "rune.work.asked.other": "បានប្រើ ការហៅម៉ូដែល {{count}} ដង",
   "rune.work.read.one": "បានអាន {{count}} ឯកសារ",

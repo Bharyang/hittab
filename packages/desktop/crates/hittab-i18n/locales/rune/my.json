@@ -411,6 +411,8 @@
   "rune.work.ran.other": "အမိန့် {{count}} ခု လုပ်ဆောင်ခဲ့သည်",
   "rune.work.used.one": "{{count}} ကိရိယာ အသုံးပြုခဲ့သည်",
   "rune.work.used.other": "{{count}} ကိရိယာများ အသုံးပြုခဲ့သည်",
+  "rune.work.browser": "ဘရောက်ဇာ အသုံးပြုခဲ့သည်",
+  "rune.work.computer": "ကွန်ပျူတာ အသုံးပြုခဲ့သည်",
   "rune.work.asked.one": "မော်ဒယ်ခေါ်ဆိုမှု {{count}} ကြိမ် အသုံးပြုခဲ့သည်",
   "rune.work.asked.other": "မော်ဒယ်ခေါ်ဆိုမှု {{count}} ကြိမ် အသုံးပြုခဲ့သည်",
   "rune.work.read.one": "ဖိုင် {{count}} ခု ဖတ်ခဲ့သည်",

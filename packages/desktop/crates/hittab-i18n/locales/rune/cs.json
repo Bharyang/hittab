@@ -421,6 +421,8 @@
   "rune.work.used.few": "Použity {{count}} nástroje",
   "rune.work.used.many": "Použito {{count}} nástroje",
   "rune.work.used.other": "Použito {{count}} nástrojů",
+  "rune.work.browser": "Použit prohlížeč",
+  "rune.work.computer": "Použit počítač",
   "rune.work.asked.one": "Použito {{count}} volání modelu",
   "rune.work.asked.other": "Použito {{count}} volání modelu",
   "rune.work.read.one": "Přečteno {{count}} soubor",

@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} ትዕዛዞች አሂዷል",
   "rune.work.used.one": "{{count}} መሣሪያ ጥቅም ላይ የዋለ",
   "rune.work.used.other": "{{count}} መሳሪያዎች ጥቅም ላይ የዋለ",
+  "rune.work.browser": "አሳሽ ጥቅም ላይ ዋለ",
+  "rune.work.computer": "ኮምፒውተር ጥቅም ላይ ዋለ",
   "rune.work.asked.one": "{{count}} የሞዴል ጥሪ ጥቅም ላይ የዋለ",
   "rune.work.asked.other": "{{count}} የሞዴል ጥሪዎች ጥቅም ላይ የዋለ",
   "rune.work.read.one": "{{count}} ፋይል ተነብቧል",

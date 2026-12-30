@@ -416,6 +416,8 @@
   "rune.work.used.zero": "Lietots {{count}} rīku",
   "rune.work.used.one": "Lietots {{count}} rīks",
   "rune.work.used.other": "Lietots {{count}} rīki",
+  "rune.work.browser": "Lietots pārlūks",
+  "rune.work.computer": "Lietots dators",
   "rune.work.asked.one": "Lietots {{count}} modeļa izsaukums",
   "rune.work.asked.other": "Lietots {{count}} modeļa izsaukumi",
   "rune.work.read.zero": "Izlasīts {{count}} failu",

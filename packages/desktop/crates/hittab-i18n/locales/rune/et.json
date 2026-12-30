@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Käivitas {{count}} käsku",
   "rune.work.used.one": "Kasutas {{count}} tööriist",
   "rune.work.used.other": "Kasutas {{count}} tööriista",
+  "rune.work.browser": "Kasutas brauserit",
+  "rune.work.computer": "Kasutas arvutit",
   "rune.work.asked.one": "Kasutas {{count}} mudeli väljakutse",
   "rune.work.asked.other": "Kasutas {{count}} mudeli väljakutset",
   "rune.work.read.one": "Luges {{count}} fail",

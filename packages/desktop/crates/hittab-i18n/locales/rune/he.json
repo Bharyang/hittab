@@ -416,6 +416,8 @@
   "rune.work.used.one": "נעשה שימוש ב-{{count}} כלי",
   "rune.work.used.two": "נעשה שימוש ב-{{count}} כלים",
   "rune.work.used.other": "נעשה שימוש ב-{{count}} כלים",
+  "rune.work.browser": "נעשה שימוש בדפדפן",
+  "rune.work.computer": "נעשה שימוש במחשב",
   "rune.work.asked.one": "הפעיל קריאה {{count}} למודל",
   "rune.work.asked.other": "הפעיל {{count}} קריאות למודל",
   "rune.work.read.one": "קרא {{count}} קובץ",

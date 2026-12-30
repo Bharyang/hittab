@@ -121,6 +121,32 @@ fn steps_scene(s: &mut App, steps: &[&str], done: usize, open: bool) {
     }
 }
 
+/// The `steps-thinking*` and `steps-browser` scenes: the same job, with `now` as what the agent does
+/// at this moment, right after its words or after some `work`.
+fn now_scene(s: &mut App, work: bool, now: Part) {
+    steps_scene(s, SHOP, 2, false);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let Some(Message::Assistant(a)) = s.transcripts.get_mut(&id).and_then(|t| t.messages.last_mut()) else { return };
+    let last = a.parts.len() - 1;
+    if !work {
+        a.parts.set(last, now);
+        return;
+    }
+    a.parts.set(last, Part::tool("call_scene_steps5".to_owned(), "write", ToolStatus::Completed, Vec::new(), ToolPayload::new("write", json!({ "filePath": "basket.html" }), json!({}))));
+    a.parts.push(now);
+}
+
+fn thinking_scene(s: &mut App, work: bool) {
+    let text = "**Keeping the basket when someone leaves**\n\nPeople close the page and come back later, so the basket has to stay.";
+    let started = *s.now_ms - 9_000;
+    now_scene(s, work, Part::Reasoning { text: text.into(), started, completed: None.into() });
+}
+
+fn browser_scene(s: &mut App) {
+    let input = json!({ "url": "http://localhost:5173/basket" });
+    now_scene(s, true, Part::tool("call_scene_browser".to_owned(), "browser_tabs_open", ToolStatus::Running, Vec::new(), ToolPayload::new("browser_tabs_open", input, json!({}))));
+}
+
 const SHOP: &[&str] = &[
     "Set up the pages and the look",
     "Show the menu, with a photo of everything for sale",
@@ -336,6 +362,9 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("todos-old", |s| todos_scene(s, true)),
     // A job's steps in the chat: at work, on a long list, then done, closed and opened again.
     ("steps", |s| steps_scene(s, SHOP, 2, false)),
+    ("steps-thinking", |s| thinking_scene(s, true)),
+    ("steps-thinking-first", |s| thinking_scene(s, false)),
+    ("steps-browser", browser_scene),
     ("steps-long", |s| steps_scene(s, LONG, 6, false)),
     ("steps-done", |s| steps_scene(s, SHOP, SHOP.len(), false)),
     ("steps-done-open", |s| steps_scene(s, SHOP, SHOP.len(), true)),

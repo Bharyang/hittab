@@ -423,6 +423,8 @@
   "rune.work.used.few": "Użyto {{count}} narzędzia",
   "rune.work.used.many": "Użyto {{count}} narzędzi",
   "rune.work.used.other": "Użyto {{count}} narzędzia",
+  "rune.work.browser": "Użyto przeglądarki",
+  "rune.work.computer": "Użyto komputera",
   "rune.work.asked.one": "Użyto {{count}} wywołanie modelu",
   "rune.work.asked.other": "Użyto Wywołania modelu: {{count}}",
   "rune.work.read.one": "Odczytano {{count}} plik",

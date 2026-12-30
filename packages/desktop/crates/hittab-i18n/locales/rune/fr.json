@@ -416,6 +416,8 @@
   "rune.work.used.one": "Utilisé {{count}} outil",
   "rune.work.used.many": "Utilisé {{count}} outils",
   "rune.work.used.other": "Utilisé {{count}} outils",
+  "rune.work.browser": "Utilisé le navigateur",
+  "rune.work.computer": "Utilisé l'ordinateur",
   "rune.work.asked.one": "Utilisé {{count}} appel de modèle",
   "rune.work.asked.other": "Utilisé {{count}} appels de modèle",
   "rune.work.read.one": "Lu {{count}} fichier",

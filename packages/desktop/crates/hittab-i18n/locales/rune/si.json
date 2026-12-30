@@ -411,6 +411,8 @@
   "rune.work.ran.other": "විධාන {{count}} ධාවනය කළා",
   "rune.work.used.one": "{{count}} මෙවලම භාවිතා කළා",
   "rune.work.used.other": "{{count}} මෙවලම් භාවිතා කළා",
+  "rune.work.browser": "බ්‍රවුසරය භාවිතා කළා",
+  "rune.work.computer": "පරිගණකය භාවිතා කළා",
   "rune.work.asked.one": "ආකෘති ඇමතුම් {{count}} භාවිතා කළා",
   "rune.work.asked.other": "ආකෘති ඇමතුම් {{count}} භාවිතා කළා",
   "rune.work.read.one": "ගොනු {{count}} කියෙව්වා",

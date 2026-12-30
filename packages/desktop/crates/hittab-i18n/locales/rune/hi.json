@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} कमांड चलाया",
   "rune.work.used.one": "{{count}} टूल उपयोग किया",
   "rune.work.used.other": "{{count}} टूल उपयोग किया",
+  "rune.work.browser": "ब्राउज़र उपयोग किया",
+  "rune.work.computer": "कंप्यूटर उपयोग किया",
   "rune.work.asked.one": "{{count}} मॉडल कॉल उपयोग किया",
   "rune.work.asked.other": "{{count}} मॉडल कॉल उपयोग किया",
   "rune.work.read.one": "{{count}} फ़ाइल पढ़ा",

@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} əmr işlədildi",
   "rune.work.used.one": "{{count}} alət istifadə edildi",
   "rune.work.used.other": "{{count}} alətlər istifadə edildi",
+  "rune.work.browser": "Brauzer istifadə edildi",
+  "rune.work.computer": "Kompüter istifadə edildi",
   "rune.work.asked.one": "{{count}} model çağırışı istifadə edildi",
   "rune.work.asked.other": "{{count}} model çağırışı istifadə edildi",
   "rune.work.read.one": "{{count}} fayl oxundu",

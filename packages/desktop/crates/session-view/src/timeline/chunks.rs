@@ -361,7 +361,7 @@ pub(super) fn phase_rows(
     tiles: bool,
     lead: bool,
 ) {
-    let live = phase == turns::Phase::Live;
+    let live = phase.live();
     let blocks = turns::fold_turn(
         (session, start),
         steps,

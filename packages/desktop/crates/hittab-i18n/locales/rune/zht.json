@@ -411,6 +411,8 @@
   "rune.work.ran.other": "已執行 {{count}} 個命令",
   "rune.work.used.one": "已使用 {{count}} 個工具",
   "rune.work.used.other": "已使用 {{count}} 個工具",
+  "rune.work.browser": "已使用瀏覽器",
+  "rune.work.computer": "已使用電腦",
   "rune.work.asked.one": "已使用 {{count}} 次模型呼叫",
   "rune.work.asked.other": "已使用 {{count}} 次模型呼叫",
   "rune.work.read.one": "已讀取 {{count}} 個檔案",

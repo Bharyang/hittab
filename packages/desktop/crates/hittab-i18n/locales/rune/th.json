@@ -411,6 +411,8 @@
   "rune.work.ran.other": "เรียกใช้ {{count}} คำสั่ง",
   "rune.work.used.one": "ใช้ เครื่องมือ {{count}} รายการ",
   "rune.work.used.other": "ใช้ เครื่องมือ {{count}} รายการ",
+  "rune.work.browser": "ใช้ เบราว์เซอร์",
+  "rune.work.computer": "ใช้ คอมพิวเตอร์",
   "rune.work.asked.one": "ใช้ เรียกใช้โมเดล {{count}} ครั้ง",
   "rune.work.asked.other": "ใช้ เรียกใช้โมเดล {{count}} ครั้ง",
   "rune.work.read.one": "อ่าน {{count}} ไฟล์",

@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} фармон иҷро шуд",
   "rune.work.used.one": "{{count}} абзор истифода шуд",
   "rune.work.used.other": "{{count}} абзорҳо истифода шуд",
+  "rune.work.browser": "Браузер истифода шуд",
+  "rune.work.computer": "Компютер истифода шуд",
   "rune.work.asked.one": "{{count}} муроҷиати модел истифода шуд",
   "rune.work.asked.other": "{{count}} муроҷиати модел истифода шуд",
   "rune.work.read.one": "{{count}} файл хонда шуд",

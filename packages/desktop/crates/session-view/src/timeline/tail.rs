@@ -233,7 +233,7 @@ fn separate_thought_row(messages: &[Message], detail: &crate::detail::Detail, ex
 /// on the first frame the row actually exists.
 pub(crate) fn thought_row<S: TimelineHost>(s: &S, t: &Transcript, busy: bool, activity: Option<LiveActivity>) -> bool {
     let session = t.session.as_str();
-    if !busy || s.working_label_for(session).is_some() || s.session_revert(session).is_some() {
+    if !busy || s.working_label_for(session).is_some() || s.session_revert(session).is_some() || super::steps::listed(&t.messages) {
         return false;
     }
     let settings = s.timeline_detail();
@@ -630,6 +630,8 @@ fn status_row<S: TimelineHost>(
     s: &S, p: &Pal, session: &str, turn_key: &str, activity: &Activity, working: bool, drawn: bool,
     delay_in: bool, hint: Option<El>, landing: bool, fades: Option<&Fades>,
 ) -> El {
+    // In a chat this narrow what it is doing needs the room. The hint's shortcut still works.
+    let hint = hint.filter(|_| !crate::tools::column_below(s, session, 480.0));
     let quiet = s.reduced_motion() || s.software_decorative_reduced();
     let launch = fades.filter(|_| landing && !quiet);
     let wipe = launch.filter(|_| s.smooth_timeline() && hittab_i18n::direction() != hittab_i18n::Direction::Rtl);

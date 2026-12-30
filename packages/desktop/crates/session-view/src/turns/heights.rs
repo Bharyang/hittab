@@ -204,7 +204,8 @@ fn press_group_tail_in<'t>(
         &entries,
         turn_live,
         end == visible.len() && (hooks.is_stopped)(),
-    );
+    )
+    .listed(visible);
     let blocks = super::fold_turn(
         (params.session, *start),
         &entries,

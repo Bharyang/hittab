@@ -173,6 +173,8 @@ struct Counts<'s> {
     files: HashMap<&'s str, (FileChangeStatus, (u64, u64))>,
     reads: HashSet<&'s str>,
     runs: usize,
+    browser: usize,
+    computer: usize,
     used: usize,
     asked: usize,
     searches: usize,
@@ -211,6 +213,15 @@ impl<'s> Counts<'s> {
             (_, "webfetch") => self.pages += 1,
             (_, "skill") => self.skills += 1,
             _ if rules::current_name(name) == crate::turns::codemode::CODEMODE_LLM_TOOL => self.asked += 1,
+            _ => self.tool(name),
+        }
+    }
+
+    /// A call of a tool with no words of its own. The browser and the computer are named, however often they were used.
+    fn tool(&mut self, name: &str) {
+        match name {
+            "computer" => self.computer = 1,
+            _ if rules::in_browser(name) => self.browser = 1,
             _ => self.used += 1,
         }
     }
@@ -221,7 +232,9 @@ impl<'s> Counts<'s> {
         let Some(made) = summary.execute().map(|e| &e.group).filter(|g| g.any) else { return false };
         self.reads.extend(made.reads.iter().map(|r| &**r));
         self.runs += made.runs;
-        self.used += made.tools.iter().filter(|name| !rules::rule_bg(name, false).hidden).count();
+        for name in made.tools.iter().filter(|name| !rules::rule_bg(name, false).hidden) {
+            self.tool(name);
+        }
         self.asked += made.model_calls;
         self.searches += made.searches;
         self.web += made.web_searches;
@@ -255,6 +268,8 @@ fn phrase(id: &str, n: usize) -> String {
         "started" => plural!("rune.work.started", n),
         "finished" => plural!("rune.work.finished", n),
         "stopped" => plural!("rune.work.stopped", n),
+        "browser" => hittab_i18n::t!("rune.work.browser").to_owned(),
+        "computer" => hittab_i18n::t!("rune.work.computer").to_owned(),
         "missed" => plural!("rune.work.missed", n),
         _ => plural!("rune.work.used", n),
     }
@@ -319,6 +334,8 @@ pub fn activity_with(steps: &[Step], script_steps: bool) -> Option<Activity> {
         ("edited", counts.changed(FileChangeStatus::Modified)),
         ("deleted", counts.changed(FileChangeStatus::Deleted)),
         ("ran", of(counts.runs + shells(Verb::Ran))),
+        ("browser", of(counts.browser)),
+        ("computer", of(counts.computer)),
         ("used", of(counts.used)),
         ("asked", of(counts.asked)),
         ("read", of(counts.reads.len())),

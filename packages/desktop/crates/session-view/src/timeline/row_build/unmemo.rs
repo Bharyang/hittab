@@ -190,7 +190,8 @@ fn build_turn_unmemoized_inner(
             }
         }
         TurnRowKind::Thought { thinking, group } => {
-            if let Some((_, steps)) = steps_through_last(c.t, start, group, script_diffs) {
+            if let Some((_, mut steps)) = steps_through_last(c.t, start, group, script_diffs) {
+                let thinking = !crate::timeline::steps::hush(c.t, live, &mut steps) && *thinking;
                 let default_open = detail.expanded(Category::Thinking);
                 let expanded = s.expanded();
                 let (open, shutting, settled_open) = match steps.first() {
@@ -258,7 +259,7 @@ fn build_turn_unmemoized_inner(
                     &stream_meta,
                     UnmemoThoughtArgs {
                         live,
-                        thinking: *thinking,
+                        thinking,
                         row_streaming,
                         adaptive,
                         release_floor,

@@ -200,7 +200,7 @@ pub(super) fn rows(
             .is_some_and(|ms| ms.iter().any(|m| matches!(m, Message::Assistant(_))));
     let visible = &t.messages[..t.visible_len(host.revert)];
     let stopped = end == visible.len() && host.stopped;
-    let phase = turns::Phase::of(steps, live, stopped);
+    let phase = turns::Phase::of(steps, live, stopped).listed(visible);
     let can_chunk = total_len >= CHUNK
         && end - start == total_len
         && detail.placement(Category::Commentary) == Placement::Separate;

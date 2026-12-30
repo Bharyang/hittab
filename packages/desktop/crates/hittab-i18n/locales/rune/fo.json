@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Koyrdi {{count}} skipanir",
   "rune.work.used.one": "Brúkti {{count}} amboð",
   "rune.work.used.other": "Brúkti {{count}} tól",
+  "rune.work.browser": "Brúkti kagan",
+  "rune.work.computer": "Brúkti telduna",
   "rune.work.asked.one": "Brúkti {{count}} kall til fyrimynd",
   "rune.work.asked.other": "Brúkti {{count}} kall til fyrimyndir",
   "rune.work.read.one": "Las {{count}} fílu",

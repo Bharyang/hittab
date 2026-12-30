@@ -28,7 +28,7 @@ mod shell_shape;
 mod span;
 mod spec;
 mod stamp_cache;
-mod steps;
+pub(crate) mod steps;
 pub(crate) mod stream_prefix;
 pub mod tail;
 mod tls;

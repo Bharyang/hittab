@@ -411,6 +411,8 @@
   "rune.work.ran.other": "Keyrði {{count}} skipanir",
   "rune.work.used.one": "Notaði {{count}} verkfæri",
   "rune.work.used.other": "Notaði {{count}} verkfæri",
+  "rune.work.browser": "Notaði vafrann",
+  "rune.work.computer": "Notaði tölvuna",
   "rune.work.asked.one": "Notaði {{count}} kall í líkan",
   "rune.work.asked.other": "Notaði {{count}} köll í líkan",
   "rune.work.read.one": "Las {{count}} skrá",

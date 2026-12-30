@@ -411,6 +411,8 @@
   "rune.work.ran.other": "{{count}} команд ажиллуулсан",
   "rune.work.used.one": "{{count}} хэрэгсэл ашигласан",
   "rune.work.used.other": "{{count}} хэрэгслүүд ашигласан",
+  "rune.work.browser": "Хөтөч ашигласан",
+  "rune.work.computer": "Компьютер ашигласан",
   "rune.work.asked.one": "{{count}} загварын дуудалт ашигласан",
   "rune.work.asked.other": "{{count}} загварын дуудалт ашигласан",
   "rune.work.read.one": "{{count}} файл уншсан",

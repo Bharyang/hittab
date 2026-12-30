@@ -578,6 +578,8 @@
   "rune.work.used.one": "Usó {{count}} herramienta",
   "rune.work.used.many": "Usó {{count}} herramientas",
   "rune.work.used.other": "Usó {{count}} herramientas",
+  "rune.work.browser": "Usó el navegador",
+  "rune.work.computer": "Usó el ordenador",
   "rune.work.asked.one": "Usó {{count}} llamada al modelo",
   "rune.work.asked.other": "Usó {{count}} llamadas al modelo",
   "rune.work.read.one": "Leyó {{count}} archivo",
