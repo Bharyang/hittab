@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       parts:
-        description: "What to check: browser, agent, both, changes, restart, first, first-agent or real"
+        description: "What to check: browser, agent, both, changes, restart, busy, first, first-agent or real"
         default: both
         type: string
       job:
@@ -119,11 +119,27 @@ jobs:
           find "$HOME" -name 'hittab.db' | head -1 | xargs -r python3 .github/app-check/chat.py | tee shots/chat.txt; exit 0;;
           esac
           standin=',"providers":{"standin":{"name":"Stand-in","package":"aisdk:@ai-sdk/openai-compatible","settings":{"apiKey":"nothing","baseURL":"http://127.0.0.1:5998/v1"},"models":{"stand-in":{"name":"Stand-in","capabilities":{"tools":true,"input":["text"],"output":["text"]},"cost":{"input":0,"output":0},"limit":{"context":100000,"output":10000}}}}}'
-          case "$PARTS" in changes|restart)
+          case "$PARTS" in changes|restart|busy)
           mkdir -p "$HOME/Documents/Default Project"
           (cd "$HOME/Documents/Default Project" && echo Hello > greeting.txt && git init -q && git add greeting.txt && git -c user.name=check -c user.email=check@localhost commit -q -m start);;
           esac
           type_in() { xdotool mousemove 760 718 click 1; sleep 1; xdotool type --delay 30 "$1"; sleep 2; shot "$PARTS-$2-typed"; xdotool key Return; sleep 1; }
+          met() { for at in $(seq 75); do shot "$PARTS-$2-$(printf %02d "$at")"; [ "$(grep -c "GOAL MET" shots/model.log)" -ge "$1" ] && break; sleep 4; done; sleep 5; shot "$PARTS-$2-end"; }
+          if [ "$PARTS" = busy ]; then
+          # A very busy computer keeps HitTab's own server from answering for a while. The app waits for it, so nothing that
+          # runs is lost. A server that never answers again is replaced, and the goal goes on by itself.
+          server() { pgrep -o -f 'hittab-cli serve'; }
+          use standin/changes busy "Say hello in two languages" "${standin/\"stand-in\":{/\"changes\":{}"
+          sleep 22; pgrep -af hittab; before=$(server)
+          type_in "Take your time" 4; sleep 4
+          kill -STOP "$before"
+          for at in $(seq 8); do sleep 10; shot "busy-5-$(printf %02d "$at")"; done
+          kill -CONT "$before" || true; sleep 15; shot busy-5-end
+          pgrep -af hittab; test "$(server)" = "$before"
+          type_in "/goal Write two notes" 6; sleep 4; kill -STOP "$before"; met 1 6
+          find "$HOME" -name 'hittab*.log' -exec cp {} shots/ \; || true
+          cat shots/model.log; test "$(server)" != "$before"; grep -q "GOAL MET" shots/model.log; exit 0
+          fi
           if [ "$PARTS" = restart ]; then
           # An update closes the app in the middle of a goal. Later the AI service breaks, and the app closes while the goal
           # waits for it. Nobody touches the goal, and it must go on both times.
@@ -135,7 +151,6 @@ jobs:
             xdotool windowmove "$window" 0 0 windowsize "$window" 1280 800; sleep 2
             shot "restart-$1-back"
           }
-          met() { for at in $(seq 45); do shot "restart-$2-$(printf %02d "$at")"; [ "$(grep -c "GOAL MET" shots/model.log)" -ge "$1" ] && break; sleep 4; done; sleep 5; shot "restart-$2-end"; }
           use standin/changes restart "Say hello in two languages" "${standin/\"stand-in\":{/\"changes\":{}"
           sleep 22; type_in "/goal Write two notes" 4; sleep 4; shot restart-4-working
           leave; come_back 5; met 1 5
