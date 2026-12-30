@@ -31,8 +31,10 @@ impl Heading {
         }
         // A live thought leaves the group and rejoins when it settles. Neither thoughts nor
         // commentary change which notice names the group. Calls and file changes do.
-        let mut work = steps.iter().filter(|s| !matches!(s, Step::Thought { .. } | Step::Text { .. }));
-        if let (Some(Step::Notice(n)), None) = (work.next(), work.next())
+        // The newest of several notices says where the work stands. The open group lists them all.
+        let mut work = steps.iter().rev().filter(|s| !matches!(s, Step::Thought { .. } | Step::Text { .. }));
+        if let Some(Step::Notice(n)) = work.next()
+            && work.all(|s| matches!(s, Step::Notice(_)))
             && let Some(heading) = NoticeHeading::new(n)
         {
             return Self::Notice(heading);
