@@ -710,6 +710,21 @@ impl App {
         }
     }
 
+    /// Forgets the diffs of `server` that could not be read, so drawing asks for them again. A window opens before
+    /// its server does, so right after an update or a restart the first ones it asks for fail.
+    pub(crate) fn retry_failed_turn_diffs(&mut self, server: &str) {
+        let server = ServerKey::new(server);
+        let failed = |k: &Key, st: &State| {
+            matches!(st, State::Failed { .. }) && crate::servers::runtime::same_peer_key(&k.0, &server)
+        };
+        if !rune::Tracked::untracked(&self.turn_diffs).states.iter().any(|(k, st)| failed(k, st)) {
+            return;
+        }
+        let td = &mut *self.turn_diffs;
+        td.states.retain(|k, st| !failed(k, &*st));
+        maybe_shrink_states(&mut td.states);
+    }
+
     /// Starts reading the diffs drawing asked for; true when one landed or failed at once.
     /// Runs `evict_stale_turn_diffs` independently of `wanted` so cached-only views still age out
     /// cold entries when over budget, while performing zero `Tracked<TurnDiffs>` mutations on idle

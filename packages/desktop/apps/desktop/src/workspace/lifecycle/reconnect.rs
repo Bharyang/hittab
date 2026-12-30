@@ -543,6 +543,7 @@ pub fn upload_auth_failed(s: &mut App, server: &hittab_kit::servers::ServerKey, 
 pub fn back(s: &mut App) {
     let Some(server) = server_of(s) else { return };
     step_link(s, &server, Event::StreamUp, &mut Tx::default());
+    s.retry_failed_turn_diffs(&server);
 }
 
 /// The server answered something: a connecting, suspect, slow, or call-intercepted link is fine.
