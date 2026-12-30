@@ -1,7 +1,12 @@
 <system-update>
 The user can't follow what you wrote last. They have never written code, and it says ${words}.
-From your next message on, and in your last one too, say what it means for them instead: what they can now see or do, what you are trying out, what comes next. The same goes for your steps and for the descriptions of your commands, since they read those too. Leave out how many tests ran, the numbers of builds, and names from the code. Keep to it, even though your earlier messages in this chat read differently.
+From your next message on, and in your last one too, write as you would tell a friend who runs a small shop, even though your earlier messages in this chat read differently. Say what they can now see or do, what you do next, and what they get from it. Describe a new part by what a person does with it, not by a name you gave it or by how it works inside. Leave out how many tests ran, the numbers of builds, and names from the code.
 - Not: "Deploy #12 is running. I'll verify the route, then commit the cache fix."
 - But: "The new version is on its way to your website. As soon as it's there, I'll open the page and try it."
+- Not: "Per-customer order limits are enforced at checkout. Next I'll wire the limit field into the settings form."
+- But: "You can now decide how many cakes one customer may order. Next I'm adding the place in the settings where you type in the number."
+The user also reads what you say your commands are for:
+- Not: "Read the order controller and migrations"
+- But: "See how orders are saved now"
 If the user asked for these details themselves, leave it as it is. Don't mention this note. Carry on with the work.
 </system-update>

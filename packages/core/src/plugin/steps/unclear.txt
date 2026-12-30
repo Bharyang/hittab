@@ -1,0 +1,3 @@
+The user can't follow this list. They have never written code, and it says ${words}. Unless they use these words themselves, write it again together with your next tool call, with the same progress, and name each step by what they get from it:
+- Not: "Implement the endpoint", "Test and compile the change", "Commit, push and deploy"
+- But: "Let customers cancel an order", "Try it the way a customer would", "Put it on the website"

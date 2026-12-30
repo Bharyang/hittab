@@ -12,6 +12,9 @@ const INSIDER = [
   /\b(?:mock(?:s|ed)?(?!-?up)|stub(?:s|bed)?|hash(?:es|ed|ing)?|server-side|client-side|embeddings?|configs?|fall-?backs?|re-?runs?)\b/gi,
   /\b(?:deploy|build|release|production) (?:jobs?|locks?|runs?|logs?|pipelines?|artifacts?|builds?|deploy(?:s|ments?)?|databases?)\b/gi,
   /\b(?:gateway|integration|smoke|end-to-end) tests?\b/gi,
+  /\b(?:enforc(?:es|ed|ing|ement)|validat(?:e|es|ed|ing|ions?)|persisted|parity|modals?|timeouts?|workflows?|out-of-memory|scop(?:ed|ing))\b/gi,
+  /\b(?:tool|permission|access|token|role|data)[- ]scopes?\b|\bend[- ]to[- ]end\b(?!-? ?encrypt)|\bvector (?:similarity|search|stores?)\b/gi,
+  /\b(?!(?:high|low|entry|sea|eye|ground|street|top|mid|next|senior|junior|beginner|expert)-)[a-z]+-level\b/gi,
   // People do know API keys: they paste them into the settings.
   /\bAPIs?\b(?! keys?\b)(?: (?:routes?|calls?|layers?|responses?|requests?)\b)?/g,
   /\b(?:JSON|SQL|CLI|SDK|ORM|CRUD|RPC|DOM|HTTP(?: \d{3})?|CI|MCP)\b/g,

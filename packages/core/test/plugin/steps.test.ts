@@ -364,25 +364,61 @@ describe("steps", () => {
     }),
   )
 
-  it.live("tells the AI which of its words the user can't follow, and again only after a while", () =>
+  it.live("tells the AI which of its words the user can't follow, for as long as it keeps slipping back", () =>
     Effect.gen(function* () {
       const session = yield* chat()
       const llm = yield* TestLLM.Test
       yield* llm.push(
         speak("Deploy #12 is running. I'll verify the endpoint next."),
         speak("The migration ran, and the endpoint answers."),
-        ...Array.from({ length: 4 }, look),
+        look(),
+        speak("The endpoint is cached now."),
+        look(),
+        look(),
         TestLLM.toolCall("compile", "missing_tool", { description: "Check the syntax and compile the page" }),
         TestLLM.text("The shop is open: 9 tests pass and `ShopController.php` is in place.", "open"),
       )
       yield* say(session.id, "Open my shop")
       const first = '"Deploy #12", "endpoint"'
-      const second = '"syntax", "compile"'
-      expect(yield* strange()).toEqual([[], [first], [first], [first], [first], [first], [first], [first, second]])
+      const second = '"endpoint", "cached"'
+      const third = '"syntax", "compile"'
+      expect(yield* strange()).toEqual([
+        [],
+        [first],
+        [first],
+        [first],
+        [first, second],
+        [first, second],
+        [first, second],
+        [first, second, third],
+      ])
 
       // What the AI wrote last also counts when the user comes back.
       yield* say(session.id, "Thanks")
-      expect((yield* strange()).at(-1)).toEqual([first, second, '"9 tests", "ShopController.php"'])
+      expect((yield* strange()).at(-1)).toEqual([first, second, third, '"9 tests", "ShopController.php"'])
+    }),
+  )
+
+  it.live("asks for the list again when the user can't follow its steps", () =>
+    Effect.gen(function* () {
+      const session = yield* chat()
+      const llm = yield* TestLLM.Test
+      const plain = ["Let customers pay by card", "in_progress"] as const
+      yield* llm.push(
+        list(["Implement the payment endpoint", "in_progress"], ["Compile, then deploy it", "pending"]),
+        list(plain, ["Put it on the website", "pending"]),
+        // Nobody needs another list once everything is done.
+        list(["Implement the payment endpoint", "completed"], ["Compile, then deploy it", "completed"]),
+      )
+      yield* say(session.id, "Let people pay by card")
+      const results = (yield* llm.requests()).at(-1)!.messages.flatMap((message) =>
+        message.content.flatMap((part) => (part.type === "tool-result" ? [JSON.stringify(part.result)] : [])),
+      )
+      expect(results.map((result) => /can't follow this list.*it says (.*?)\. Unless/.exec(result)?.[1]?.replaceAll("\\", "") ?? "")).toEqual([
+        '"endpoint", "Compile", "deploy"',
+        "",
+        "",
+      ])
     }),
   )
 
@@ -436,6 +472,8 @@ for (const [text, words] of [
   ["People can log in on an iPhone, fill a basket and pay $500 with 3 test cards at https://example.com/api/index.php.", []],
   ["Run this, then open C:\\Shop\\prices.xlsx:\n```\nnpm run build && node server.js\n```", []],
   ["The deploy job waits for the production build.", ["deploy", "deploy job", "production build"]],
+  ["A room-level tool scope is enforced end to end.", ["room-level", "tool scope", "enforced", "end to end"]],
+  ["These high-level seats are for entry-level jobs, and chats are end-to-end encrypted.", []],
   ["The mock-up of branch 12 is ready, and the delivery route is on the map.", []],
   ["Your API key is saved, and both API keys work.", []],
 ] as const)

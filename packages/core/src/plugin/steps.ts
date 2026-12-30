@@ -10,6 +10,7 @@ import { SessionHistory } from "../session/history.js"
 import { SessionInbox } from "../session/inbox.js"
 import type { SessionMessage } from "../session/message.js"
 import { TodoTool } from "../tool/plugin/todo.js"
+import { normalizeContent } from "../tool/runtime.js"
 import { isMaintenanceSession } from "./home-memory.js"
 import DROPPED from "./steps/dropped.txt"
 import { jargon } from "./steps/jargon.js"
@@ -20,6 +21,7 @@ import QUIET from "./steps/quiet.txt"
 import SHORTENED from "./steps/shortened.txt"
 import STOPPED from "./steps/stopped.txt"
 import UNCHANGED from "./steps/unchanged.txt"
+import UNCLEAR from "./steps/unclear.txt"
 import WORDING from "./steps/wording.txt"
 
 /** Model steps a request may take before its list is due, and before a list that didn't change is looked at. */
@@ -35,8 +37,11 @@ const MAX_ASKS = 3
 /** The same for someone who just wrote and waits for an answer. */
 const ANSWER_STEPS = 2
 /** Insider words that make what the AI wrote hard to follow. A single one can also be a word of the user's own trade. */
-const UNCLEAR = 2
-/** Model steps before an AI that was told so is told again. */
+const MANY_WORDS = 2
+/**
+ * Model steps before an AI that was told so can be told again. The gap never grows: an AI keeps to it for a few messages,
+ * then slips back into the way most of the chat reads, however long the work goes on.
+ */
 const WORDING_STEPS = 3
 const SHOWN_WORDS = 8
 /** How far back the user's own words count. */
@@ -68,9 +73,8 @@ interface Watch {
   /** Model steps in a row that told the user nothing, and how often the AI was asked for a word since its last one. */
   quiet: number
   asks: number
-  /** Model steps until the AI's words are looked at again, and the gap after the next note about them. */
+  /** Model steps until the AI's words are looked at again. */
   wording: number
-  gap: number
 }
 
 /** What had become of the work when the user wrote again. */
@@ -168,7 +172,7 @@ export const Plugin = define({
       return { text: fill(JOINED, { why, steps: seen }), kept: open }
     })
 
-    /** What the user read of the last model step: what it told them, and its steps and what its commands are for. */
+    /** What the user read of the last model step: what it told them, and what its commands are for. */
     const latest = Effect.fn("StepsPlugin.latest")(function* (sessionID: Session.ID) {
       const recent = yield* sessions.messages({ sessionID, order: "desc", limit: 5 })
       const last = recent.find((message) => message.type === "assistant")
@@ -180,9 +184,7 @@ export const Plugin = define({
         if (part.type !== "tool") continue
         shown.push(Option.getOrUndefined(decodeDescribed(part.state.input))?.description ?? "")
         if (part.name !== TodoTool.name || part.state.status !== "completed") continue
-        const list = Option.getOrUndefined(decodeTodos(part.state.input))
-        told.push(list?.intro ?? "")
-        shown.push(...(list?.todos ?? []).map((todo) => todo.content))
+        told.push(Option.getOrUndefined(decodeTodos(part.state.input))?.intro ?? "")
       }
       return { told: told.join("\n").trim(), shown: shown.join("\n") }
     })
@@ -190,15 +192,15 @@ export const Plugin = define({
     /** What the user can't follow in that. Words they use themselves are fine. */
     const unclear = Effect.fn("StepsPlugin.unclear")(function* (sessionID: Session.ID, text: string) {
       const found = jargon(text)
-      if (found.length < UNCLEAR || !(yield* own(sessionID))) return []
+      if (found.length < MANY_WORDS || !(yield* own(sessionID))) return []
       const recent = yield* sessions.messages({ sessionID, order: "desc", limit: RECENT })
       const said = recent.flatMap((message) => (message.type === "user" ? [message.text] : []))
       const theirs = words([...said, (yield* goalOf(sessionID))?.objective ?? ""].join("\n"))
       const strange = found.filter((word) => !words(word).isSubsetOf(theirs))
-      if (strange.length < UNCLEAR) return []
+      if (strange.length < MANY_WORDS) return []
       // "Deploy" goes without saying next to "Deploy #12".
       const within = (word: string, other: string) => word !== other && other.toLowerCase().includes(word.toLowerCase())
-      return strange.filter((word) => !strange.some((other) => within(word, other)))
+      return strange.filter((word) => !strange.some((other) => within(word, other))).slice(0, SHOWN_WORDS)
     })
 
     const quietly = <E>(what: string, effect: Effect.Effect<void, E>) =>
@@ -216,20 +218,34 @@ export const Plugin = define({
     )
 
     yield* ctx.tool.hook("execute.after", (event) =>
-      Effect.sync(() => {
-        const watch = watched.get(event.sessionID)
-        if (!watch || event.tool !== TodoTool.name || event.status !== "completed") return
-        const todos = Option.getOrUndefined(decodeTodos(event.input))?.todos ?? []
-        const now = todos.map((todo) => words(todo.content))
-        Object.assign(watch, {
-          steps: 0,
-          look: STALE,
-          open: unfinished(todos).length > 0,
-          kept: [],
-          // A step that only grew, to take in what the user just asked for, is still there.
-          dropped: watch.kept.filter((todo) => !now.some((step) => words(todo.content).isSubsetOf(step))),
-        })
-      }),
+      quietly(
+        "look at the AI's steps",
+        Effect.gen(function* () {
+          const watch = watched.get(event.sessionID)
+          if (!watch || event.tool !== TodoTool.name || event.status !== "completed") return
+          const todos = Option.getOrUndefined(decodeTodos(event.input))?.todos ?? []
+          const open = unfinished(todos).length > 0
+          const now = todos.map((todo) => words(todo.content))
+          Object.assign(watch, {
+            steps: 0,
+            look: STALE,
+            open,
+            kept: [],
+            // A step that only grew, to take in what the user just asked for, is still there.
+            dropped: watch.kept.filter((todo) => !now.some((step) => words(todo.content).isSubsetOf(step))),
+          })
+          // Said right with the list, since AIs write the next one the way the last one read.
+          const strange = open ? yield* unclear(event.sessionID, todos.map((todo) => todo.content).join("\n")) : []
+          if (strange.length === 0) return
+          event.result = {
+            ...event.result,
+            content: [
+              ...normalizeContent(event.result.content, event.result.output),
+              { type: "text", text: fill(UNCLEAR, { words: quoted(strange) }) },
+            ],
+          }
+        }),
+      ),
     )
 
     yield* ctx.session.hook("experimental.step", (event) =>
@@ -250,7 +266,6 @@ export const Plugin = define({
             quiet: 0,
             asks: 0,
             wording: 0,
-            gap: WORDING_STEPS,
           }
           watched.set(sessionID, watch)
           watch.steps++
@@ -264,13 +279,8 @@ export const Plugin = define({
           const read = last ? `${last.told}\n${last.shown}`.trim() : ""
           if (read && watch.wording === 0) {
             const strange = yield* unclear(sessionID, read)
-            // An AI that doesn't take the hint hears it less often, one that forgets it after a while hears it at once.
-            watch.wording = strange.length > 0 ? watch.gap : 0
-            watch.gap = strange.length > 0 ? watch.gap * GROWTH : WORDING_STEPS
-            if (strange.length > 0) {
-              const listed = strange.slice(0, SHOWN_WORDS).map((word) => JSON.stringify(word))
-              tell(fill(WORDING, { words: listed.join(", ") }))
-            }
+            watch.wording = strange.length > 0 ? WORDING_STEPS : 0
+            if (strange.length > 0) tell(fill(WORDING, { words: quoted(strange) }))
           }
 
           const message = yield* arriving(sessionID, event.first)
@@ -355,6 +365,8 @@ const MARKS = { completed: "done", in_progress: "doing now", pending: "open", ca
 
 const fill = (template: string, values: Record<string, string>) =>
   template.trim().replace(/\$\{(\w+)\}/g, (_, name: string) => values[name] ?? "")
+
+const quoted = (found: ReadonlyArray<string>) => found.map((word) => JSON.stringify(word)).join(", ")
 
 const lines = (todos: ReadonlyArray<TodoTool.Info>) =>
   todos.map((todo) => `- [${MARKS[todo.status]}] ${escape(todo.content)}`).join("\n")
