@@ -15,9 +15,10 @@ const INSIDER = [
   /\b(?:enforc(?:es|ed|ing|ement)|validat(?:e|es|ed|ing|ions?)|persisted|parity|modals?|timeouts?|workflows?|out-of-memory|scop(?:ed|ing))\b/gi,
   /\b(?:tool|permission|access|token|role|data)[- ]scopes?\b|\bend[- ]to[- ]end\b(?!-? ?encrypt)|\bvector (?:similarity|search|stores?)\b/gi,
   /\b(?!(?:high|low|entry|sea|eye|ground|street|top|mid|next|senior|junior|beginner|expert)-)[a-z]+-level\b/gi,
+  /\b(?:view-?ports?|breakpoints?|overflow(?:s|ed|ing)?|responsive (?:layouts?|designs?|issues?)|preview servers?)\b/gi,
   // People do know API keys: they paste them into the settings.
   /\bAPIs?\b(?! keys?\b)(?: (?:routes?|calls?|layers?|responses?|requests?)\b)?/g,
-  /\b(?:JSON|SQL|CLI|SDK|ORM|CRUD|RPC|DOM|HTTP(?: \d{3})?|CI|MCP)\b/g,
+  /\b(?:JSON|SQL|CLI|SDK|ORM|CRUD|RPC|DOM|HTTP(?: \d{3})?|CI|MCP|QA)\b/g,
   // Results of checks and numbers of runs: "12 tests", "deploy #31", "a 401 response".
   /\b\d+ (?:unit |integration )?(?:tests|specs)\b/gi,
   /\b(?:build|run|job|deploy|deployment|workflow|issue|ticket|PR) \**#\d+/gi,
@@ -27,6 +28,9 @@ const INSIDER = [
   /\b\w+\(\)|\b[a-z]+(?:_[a-z\d]+)+\b|\b(?!i[A-Z]|e[A-Z]|mac)[a-z]{2,}[A-Z]\w+\b/g,
 ]
 
+/** "Tool-scope" is the same as "tool scope". */
+const alike = (word: string) => word.toLowerCase().replaceAll("-", " ")
+
 /** What somebody who has never written code can't follow in a message, as it is written there. */
 export const jargon = (text: string) => {
   // A command or text to copy, and an address, are there to be used.
@@ -34,5 +38,5 @@ export const jargon = (text: string) => {
   const found = INSIDER.flatMap((kind) => Array.from(said.matchAll(kind)))
     .toSorted((a, b) => a.index - b.index)
     .map((match) => match[0].replaceAll("*", ""))
-  return found.filter((word, at) => found.findIndex((other) => other.toLowerCase() === word.toLowerCase()) === at)
+  return found.filter((word, at) => found.findIndex((other) => alike(other) === alike(word)) === at)
 }
