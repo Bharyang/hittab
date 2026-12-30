@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       parts:
-        description: "What to check: browser, agent, both, changes, first or real"
+        description: "What to check: browser, agent, both, changes, first, first-agent or real"
         default: both
         type: string
 
@@ -76,10 +76,12 @@ jobs:
             shot "$2-3-typed"
             xdotool key Return
           }
-          if [ "$PARTS" = first ] || [ "$PARTS" = real ]; then
+          case "$PARTS" in first*|real)
           # Someone new writes as soon as they can, before their free try is there. They have no key: this one is the other agent's.
           unset OPENAI_API_KEY OPENAI_HOST
-          if [ "$PARTS" = first ]; then
+          # With "first-agent" that agent is installed, but nobody picked it.
+          [ "$PARTS" = first-agent ] || sudo rm -f /usr/local/bin/goose
+          if [ "$PARTS" != real ]; then
           export HITTAB_CONSOLE_URL=http://127.0.0.1:5997/console; ask="Say hello"
           else
           unset HITTAB_CONSOLE_URL; ask="Make a small web page with the opening times of my bakery"
@@ -98,12 +100,12 @@ jobs:
           xdotool type --delay 30 "$ask"; shot first-2-typed
           xdotool key Return
           for at in $(seq 15); do shot "first-3-$(printf %02d "$at")"; sleep 1; done
-          if [ "$PARTS" = first ]; then cat shots/model.log; grep -q "FIRST MESSAGE ANSWERED" shots/model.log; exit 0; fi
+          if [ "$PARTS" != real ]; then cat shots/model.log; grep -q "FIRST MESSAGE ANSWERED" shots/model.log; exit 0; fi
           xdotool mousemove 760 718 click 1; sleep 0.5
           xdotool type --delay 30 "also add a button for dark mode"; shot first-4-typed; xdotool key Return
           for at in $(seq 60); do sleep 5; [ $((at % 2)) = 0 ] && shot "first-5-$(printf %02d "$at")"; done
-          find "$HOME" -name 'hittab.db' | head -1 | xargs -r python3 .github/app-check/chat.py | tee shots/chat.txt; exit 0
-          fi
+          find "$HOME" -name 'hittab.db' | head -1 | xargs -r python3 .github/app-check/chat.py | tee shots/chat.txt; exit 0;;
+          esac
           standin=',"providers":{"standin":{"name":"Stand-in","package":"aisdk:@ai-sdk/openai-compatible","settings":{"apiKey":"nothing","baseURL":"http://127.0.0.1:5998/v1"},"models":{"stand-in":{"name":"Stand-in","capabilities":{"tools":true,"input":["text"],"output":["text"]},"cost":{"input":0,"output":0},"limit":{"context":100000,"output":10000}}}}}'
           if [ "$PARTS" = changes ]; then
           mkdir -p "$HOME/Documents/Default Project"
