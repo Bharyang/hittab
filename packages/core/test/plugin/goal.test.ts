@@ -95,7 +95,7 @@ describe("goal plugin", () => {
       // Every round says in the timeline what it is for.
       expect(notices.map((message) => message.type === "synthetic" && message.description)).toEqual([
         "Goal: Make the test suite pass",
-        "Not finished yet: Fix the date parser. Carrying on.",
+        "Still to do\n○ Fix the date parser\nCarrying on.",
       ])
       expect(notices[0]?.type === "synthetic" && notices[0].text).toContain(
         "<untrusted_objective>\nMake the test suite pass\n</untrusted_objective>",
@@ -995,6 +995,10 @@ describe("goal plugin", () => {
 
       const objective = "Make me a website\n\nAlso:\n- Also make a menu in glass style"
       expect(yield* goal(session.id)).toMatchObject({ status: "complete", objective, rounds: 1 })
+      const messages = yield* sessions.messages({ sessionID: session.id, order: "asc" })
+      expect(messages.map((message) => message.type === "synthetic" && message.description)).toContain(
+        "Added to the goal: Also make a menu in glass style\nStill to do\n○ Build the pages\nCarrying on.",
+      )
       const requests = yield* llm.requests()
       const texts = requests.map((request) => request.messages.map((message) => Message.text(message)))
       // The model hears that the goal stays, right before the new message.
@@ -1133,7 +1137,16 @@ describe("goal plugin", () => {
       expect(yield* goal(session.id)).toMatchObject({ objective: "Build the bot", status: "complete", reason: "The bot answers." })
       const messages = yield* sessions.messages({ sessionID: session.id, order: "asc" })
       expect(messages.map((message) => message.type === "synthetic" && message.description)).toContain(
-        "Done so far: It has a name; It knows the prices; It says thanks; and 2 more. Still to do: Nobody has asked it anything yet. Carrying on.",
+        [
+          "Done so far",
+          "✓ It has a name",
+          "✓ It knows the prices",
+          "✓ It says thanks",
+          "✓ and 2 more",
+          "Still to do",
+          "○ Nobody has asked it anything yet",
+          "Carrying on.",
+        ].join("\n"),
       )
     }),
   )

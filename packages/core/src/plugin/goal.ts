@@ -414,7 +414,10 @@ export const Plugin = define({
         ]),
         metadata: { source: "goal", goalID: next.id },
         // People follow a long goal by what each round still has to do.
-        description: `${added.length > 0 ? `Added to the goal: ${truncate(added.join("; "), 160)}. ` : ""}${report(next, verdict.next_step || verdict.reason)}`,
+        description: [
+          ...(added.length > 0 ? [`Added to the goal: ${truncate(added.join("; "), 160)}`] : []),
+          report(next, verdict.next_step || verdict.reason),
+        ].join("\n"),
       })
     })
 
@@ -872,17 +875,26 @@ function listed(title: string, items: ReadonlyArray<string> | undefined) {
   return items?.length ? `${title}:\n${items.map((item) => `- ${item}`).join("\n")}` : undefined
 }
 
-/** The timeline's line between two rounds, for someone who follows the goal without reading code. */
+/**
+ * What the timeline says between two rounds, for someone who follows the goal without reading code. The app shows its
+ * lines as a list, with a mark in front of each item.
+ */
 function report(goal: State, next?: string) {
-  const line = (title: string, items: ReadonlyArray<string> | undefined) => {
-    if (!items?.length) return ""
-    // The most important come first. The goal's panel has them all.
-    const shown = items.slice(0, SHOWN_PARTS).map((item) => item.replace(/\.$/, ""))
-    const more = items.length - shown.length
-    return `${title}: ${[...shown, ...(more > 0 ? [`and ${more} more`] : [])].join("; ")}. `
+  const list = (title: string, mark: string, items: ReadonlyArray<string>) => {
+    if (items.length === 0) return []
+    // The most important come first. The goal's panel has them all. One more takes no more room than saying so.
+    const shown = items.length > SHOWN_PARTS + 1 ? SHOWN_PARTS : items.length
+    return [
+      title,
+      ...items.slice(0, shown).map((item) => `${mark} ${item.replace(/\.$/, "")}`),
+      ...(items.length > shown ? [`${mark} and ${items.length - shown} more`] : []),
+    ]
   }
-  const left = line("Still to do", goal.left) || (next ? `Not finished yet: ${truncate(next, 200)} ` : "")
-  return `${line("Done so far", goal.finished)}${left}Carrying on.`
+  return [
+    ...list("Done so far", "✓", goal.finished ?? []),
+    ...list("Still to do", "○", goal.left?.length ? goal.left : next ? [truncate(next, 200)] : []),
+    "Carrying on.",
+  ].join("\n")
 }
 
 // Share the excerpt budget so a long follow-up cannot push out a short stop or a later reversal.

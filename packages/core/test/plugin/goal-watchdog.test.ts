@@ -207,7 +207,7 @@ describe("goal plugin waiting", () => {
       yield* TestClock.adjust(GoalPlugin.RESTART_LIMIT)
       expect(plugin.goal()).toMatchObject({ status: "active", rounds: 2 })
       expect(plugin.told).toHaveLength(1)
-      expect(plugin.told[0]).toStartWith("Still to do: Tell the customers. Carrying on.\n")
+      expect(plugin.told[0]).toStartWith("Still to do\n○ Tell the customers\nCarrying on.\n")
       expect(plugin.told[0]).toContain("HitTab restarted while this goal was waiting.")
     }),
   )
