@@ -9,7 +9,9 @@ const INSIDER = [
   /\b(?:compil(?:e|es|ed|ing|ation)|lint(?:s|ed|er|ing)?|type-?check(?:s|ed|ing)?|unit tests?|e2e|test suites?|assertions?|fixtures?)\b/gi,
   /\b(?:pars(?:e|es|ed|er|ing)|seriali[sz](?:e|es|ed|ing|ation)|idempoten(?:t|cy)|back-?off|async|boolean|null|regex|syntax)\b/gi,
   /\b(?:std(?:err|out)|exit codes?|stack traces?|race conditions?|dependenc(?:y|ies)|environment variables?|localhost|scaffold(?:s|ed|ing)?)\b/gi,
-  /\b(?:mock(?:s|ed)?(?!-?up)|stub(?:s|bed)?|hash(?:es|ed|ing)?|server-side|client-side|API (?:routes?|calls?|layers?|responses?|requests?))\b/gi,
+  /\b(?:mock(?:s|ed)?(?!-?up)|stub(?:s|bed)?|hash(?:es|ed|ing)?|server-side|client-side|embeddings?|configs?|fall-?backs?|re-?runs?)\b/gi,
+  // People do know API keys: they paste them into the settings.
+  /\bAPIs?\b(?! keys?\b)(?: (?:routes?|calls?|layers?|responses?|requests?)\b)?/g,
   /\b(?:JSON|SQL|CLI|SDK|ORM|CRUD|RPC|DOM|HTTP(?: \d{3})?|CI|MCP)\b/g,
   // Results of checks and numbers of runs: "12 tests", "deploy #31", "a 401 response".
   /\b\d+ (?:unit |integration )?(?:tests|specs)\b/gi,

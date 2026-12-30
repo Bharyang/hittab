@@ -432,9 +432,11 @@ for (const [text, words] of [
   ["Deploy **#12** is live, 9 tests / 41 assertions pass.", ["Deploy", "Deploy #12", "9 tests", "assertions"]],
   ["I fixed `saveCart()` in src/cart.ts, it returned a 500 error.", ["saveCart()", "src/cart.ts", "500 error"]],
   ["Die Migration lief durch, das Backend ist deployed.", ["Migration", "Backend", "deployed"]],
+  ["The API routes store embeddings now, so I'll rerun it.", ["API routes", "embeddings", "rerun"]],
   ["People can log in on an iPhone, fill a basket and pay $500 with 3 test cards at https://example.com/api/index.php.", []],
   ["Run this, then open C:\\Shop\\prices.xlsx:\n```\nnpm run build && node server.js\n```", []],
   ["The mock-up of branch 12 is ready, and the delivery route is on the map.", []],
+  ["Your API key is saved, and both API keys work.", []],
 ] as const)
   test(`words nobody but programmers knows: ${JSON.stringify(text)}`, () => expect(jargon(text)).toEqual([...words]))
 
