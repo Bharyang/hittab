@@ -15,6 +15,14 @@ on:
         description: "What to check: browser, agent, both, changes, first, first-agent or real"
         default: both
         type: string
+      job:
+        description: "real: what to ask the AI for"
+        default: Make a small web page with the opening times of my bakery
+        type: string
+      then:
+        description: "real: what to write while it works, or nothing"
+        default: also add a button for dark mode
+        type: string
 
 permissions:
   contents: read
@@ -26,6 +34,8 @@ jobs:
     timeout-minutes: 40
     env:
       PARTS: ${{ inputs.parts }}
+      JOB: ${{ inputs.job }}
+      THEN: ${{ inputs.then }}
       GOOSE_VERSION: v1.64.0
       GOOSE_SHA256: a0a1f491f9adf74ed78ba81c0b75465aac3d7ff41dade4ff38c818336ad36b00
       GOOSE_PROVIDER: openai
@@ -84,7 +94,7 @@ jobs:
           if [ "$PARTS" != real ]; then
           export HITTAB_CONSOLE_URL=http://127.0.0.1:5997/console; ask="Say hello"
           else
-          unset HITTAB_CONSOLE_URL; ask="Make a small web page with the opening times of my bakery"
+          unset HITTAB_CONSOLE_URL; ask=$JOB
           echo '{"update":"disable","permissions":[{"action":"*","resource":"*","effect":"allow"}]}' > "$HOME/.config/hittab/hittab.json"
           fi
           hittab > shots/app-first.log 2>&1 &
@@ -101,8 +111,10 @@ jobs:
           xdotool key Return
           for at in $(seq 15); do shot "first-3-$(printf %02d "$at")"; sleep 1; done
           if [ "$PARTS" != real ]; then cat shots/model.log; grep -q "FIRST MESSAGE ANSWERED" shots/model.log; exit 0; fi
+          if [ -n "$THEN" ]; then
           xdotool mousemove 760 718 click 1; sleep 0.5
-          xdotool type --delay 30 "also add a button for dark mode"; shot first-4-typed; xdotool key Return
+          xdotool type --delay 30 "$THEN"; shot first-4-typed; xdotool key Return
+          fi
           for at in $(seq 60); do sleep 5; [ $((at % 2)) = 0 ] && shot "first-5-$(printf %02d "$at")"; done
           find "$HOME" -name 'hittab.db' | head -1 | xargs -r python3 .github/app-check/chat.py | tee shots/chat.txt; exit 0;;
           esac
