@@ -4,12 +4,18 @@
 
 #![forbid(unsafe_code)]
 
+use std::net::TcpStream;
 use std::path::Path;
 use std::time::Duration;
 
 use base64::Engine as _;
 use serde::Deserialize;
 use serde_json::Value;
+
+use super::process;
+
+/// How long a port that something holds may take to accept a connection.
+const LISTEN_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// Info (`packages/client/src/service.ts:47-58`).
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -184,6 +190,7 @@ impl ProbeAgent {
 
 pub(super) enum ProbeOutcome {
     Service(Box<LocalService>),
+    /// The registered process runs and holds its port, but is too busy to answer.
     TimedOut,
     AuthRejected,
     NonHitTabError,
@@ -203,7 +210,9 @@ pub(super) fn probe_result(info: &Info, agent: &mut ProbeAgent) -> ProbeOutcome 
     }
     let mut resp = match req.call() {
         Ok(r) => r,
-        Err(ureq::Error::Timeout(_)) => return ProbeOutcome::TimedOut,
+        // Windows takes longer than a probe may to say that nothing listens on a local port, and once the computer has
+        // restarted, the registered process id can belong to any program.
+        Err(ureq::Error::Timeout(_)) if process::is_alive(info.pid) && listens(&origin) => return ProbeOutcome::TimedOut,
         Err(_) => return ProbeOutcome::Unavailable,
     };
     let status = resp.status().as_u16();
@@ -257,4 +266,13 @@ pub(super) fn probe_result(info: &Info, agent: &mut ProbeAgent) -> ProbeOutcome 
         state,
         compatible: true,
     }))
+}
+
+/// Whether something holds the port of `origin`. The system accepts the connection, so this is quick even while the
+/// program behind the port is busy.
+fn listens(origin: &str) -> bool {
+    url::Url::parse(origin)
+        .ok()
+        .and_then(|url| url.socket_addrs(|| None).ok())
+        .is_some_and(|addrs| addrs.iter().any(|addr| TcpStream::connect_timeout(addr, LISTEN_TIMEOUT).is_ok()))
 }

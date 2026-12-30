@@ -153,6 +153,21 @@ jobs:
           echo "now: $got"
           case $got in *"$VERSION"*) ;; *) echo "it did not update"; exit 1 ;; esac
           running || { echo "it updated and did not start again"; exit 1; }
+      - if: matrix.system == 'windows'
+        name: Start it after the computer went off
+        run: |
+          # The background service went without a goodbye, and Windows gave its process id to another program.
+          file=$(cygpath -w "$(cygpath "$USERPROFILE")/.local/state/hittab/service.json")
+          taskkill //F //IM hittab-desktop.exe || true
+          taskkill //F //IM hittab-cli.exe || true
+          sleep 3
+          other=$(powershell -NoProfile -Command "(Start-Process ping -ArgumentList '-t','127.0.0.1' -WindowStyle Hidden -PassThru).Id" | tr -dc 0-9)
+          node -e 'const fs=require("fs"),[file,pid]=process.argv.slice(1);fs.writeFileSync(file,JSON.stringify({...JSON.parse(fs.readFileSync(file,"utf8")),pid:Number(pid)}))' "$file" "$other"
+          "$APP" > app-off.log 2>&1 &
+          code=0; timeout 150 node .github/release/service-ready.mjs "$file" "$other" 45 || code=$?
+          powershell -NoProfile -Command "Get-Process -Id $other | Select-Object -ExpandProperty ProcessName" | grep -qi ping || { echo "it stopped another program"; code=1; }
+          cat app-off.log
+          exit $code
       - if: always()
         name: Collect what it wrote
         run: |

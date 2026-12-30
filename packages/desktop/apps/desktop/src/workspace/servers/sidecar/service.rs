@@ -124,8 +124,6 @@ const MAX_COOLDOWN_POLL_INTERVAL: Duration = Duration::from_millis(250);
 /// Consecutive non-HitTab HTTP `500` / unauthenticated `401` responses before treating a live
 /// registration as dangling and recruiting a fresh service without waiting out the cooldown.
 const NON_HITTAB_REJECT_ATTEMPTS: u32 = 3;
-/// Consecutive timeouts before the registration of a process that no longer runs is replaced.
-const STOPPED_PROBES: u32 = 3;
 /// Minimum interval between re-probes of a rejected `service.json` registration so a transiently
 /// failing incumbent that recovers without rewriting `service.json` is still adopted without
 /// hammering loopback while a contender boots.
@@ -590,9 +588,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
                     ProbeStreak::TimedOut { info: prev, count } if same_info(prev, current) => count + 1,
                     _ => 1,
                 };
-                let limit =
-                    if process::is_alive(current.pid) { opts.timing.unresponsive_probes } else { STOPPED_PROBES };
-                if count >= limit {
+                if count >= opts.timing.unresponsive_probes {
                     eprintln!("hittab-rune: background service (pid {}) is unresponsive; replacing it", current.pid);
                     pty_handoff::clear(opts.file);
                     // Evict first so if `current.pid` is a contender of ours, its reaper reaps it immediately
@@ -709,7 +705,7 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
             // delay before competing, while a stale or rejected registration recruits at once.
             let live_reg = !dangling && info.as_ref().is_some_and(|i| process::is_alive(i.pid));
             // A silent service still holds its port, so another one could not take over.
-            let silent = live_reg && matches!(streak, ProbeStreak::TimedOut { .. });
+            let silent = matches!(streak, ProbeStreak::TimedOut { .. });
             if !silent && pool.should_recruit(live_reg) {
                 spawns = spawns.saturating_add(1);
                 let child_env = pty_handoff::environment(opts.file, opts.env);
