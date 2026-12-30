@@ -67,6 +67,9 @@ jobs:
           if [ -f target/look-files ]; then comm -13 target/look-files "$RUNNER_TEMP/files" | cut -f2 | xargs -r -d '\n' touch; fi
       - name: Build the app
         working-directory: packages/desktop
+        env:
+          # With the rest of the build's work, or the terminal can't be built again from a kept one.
+          GHOSTTY_VT_CACHE_DIR: ${{ github.workspace }}/packages/desktop/target/ghostty-vt
         run: |
           rustup toolchain install
           cargo "$JOB" --locked --keep-going -p hittab-desktop
