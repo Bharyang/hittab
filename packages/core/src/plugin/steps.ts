@@ -22,7 +22,7 @@ import UNCHANGED from "./steps/unchanged.txt"
 
 /** Model steps a request may take before its list is due, and before a list that didn't change is looked at. */
 const DUE = 3
-const STALE = 8
+const STALE = 6
 /** The gap grows, so long work isn't interrupted by the same note over and over. */
 const GROWTH = 3
 /** How often one request is sent back to steps it left open. */

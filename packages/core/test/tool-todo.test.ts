@@ -46,7 +46,7 @@ describe("TodoTool", () => {
         content: [
           {
             type: "text",
-            text: 'Todos updated: 1/4 completed, 1 in progress, 1 pending, 1 cancelled. In progress: "Write tests"',
+            text: 'Todos updated: 1/4 completed, 1 in progress, 1 pending, 1 cancelled. In progress: "Write tests". The user watches this list: the moment that is done, tick it off in the same message as your next tool call.',
           },
         ],
         metadata: { todos },

@@ -41,7 +41,9 @@ export const summarize = (todos: ReadonlyArray<Info>) => {
     ),
   ].join(", ")
   const active = todos.filter((todo) => todo.status === "in_progress").map((todo) => JSON.stringify(todo.content))
-  return `Todos updated: ${counts}${active.length ? `. In progress: ${active.join(", ")}` : ""}`
+  if (active.length === 0) return `Todos updated: ${counts}`
+  // Said here too, since AIs tend to be on the next step long before they tick off the last one.
+  return `Todos updated: ${counts}. In progress: ${active.join(", ")}. The user watches this list: the moment that is done, tick it off in the same message as your next tool call.`
 }
 
 export const Plugin = {

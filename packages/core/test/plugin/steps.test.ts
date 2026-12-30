@@ -307,9 +307,9 @@ describe("steps", () => {
 
       const texts = yield* told()
       // Two looks around are fine. The third request and later ones carry the note.
-      expect(texts.map((x) => x.length)).toEqual([0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2])
+      expect(texts.map((x) => x.length)).toEqual([0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
       expect(texts[2]![0]).toContain("this request has no steps")
-      expect(texts[11]![1]).toContain("none was ticked off for a while:\n- [doing now] Make the menu open on phones")
+      expect(texts[9]![1]).toContain("none was ticked off for a while:\n- [doing now] Make the menu open on phones")
     }),
   )
 

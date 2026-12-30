@@ -307,7 +307,7 @@ const layer = Layer.effect(
           .sort((left, right) => right.time.released - left.time.released)
         other.forEach((models) => models.sort((left, right) => right.time.released - left.time.released))
         cached = freeze(
-          { data, all, available: preferFree(all.filter((model) => model.enabled)), other, byProvider },
+          { data, all, available: defaultFirst(all.filter((model) => model.enabled)), other, byProvider },
           true,
         )
         return cached
@@ -404,18 +404,31 @@ export const node = makeLocationNode({
   deps: [Provider.node, Bus.node, Location.node, Database.node],
 })
 
-// Signed out, only free HitTab models are enabled. Clients default to the first available model, so keep
-// these free models ahead of each new free launch instead of letting release order pick the default.
+// Signed out, only free HitTab models are enabled. Keep these ahead of each new free launch.
 const PREFERRED_FREE = ["big-pickle", "deepseek-v4.1-flash-free", "muse-spark-1.3-contributor-free"]
 
-function preferFree(available: Info[]) {
+/** Clients default to the first available model, so release order alone must not pick it. */
+function defaultFirst(available: Info[]) {
   // Another company's agent is only used when it is picked, however new it is.
   const others = available.filter((model) => model.providerID === Provider.ID.acpAgent)
   const models = available.filter((model) => model.providerID !== Provider.ID.acpAgent)
   const freeOnly = models.every(
     (model) => model.providerID === Provider.ID.hittab && !model.cost.some((cost) => cost.input > 0),
   )
-  if (!freeOnly) return [...models, ...others]
+  if (!freeOnly) {
+    // An edition for one field ("gpt-6.1-terra-healthcare") is newer than the model it is made from, but may refuse
+    // other work or need its own access. A digit makes a newer version instead ("claude-opus-5-6").
+    const known = new Set(models.map((model) => `${model.providerID}/${model.id}`))
+    const plainer = new Map(
+      models.map((model) => [
+        model,
+        [...model.id.matchAll(/[-:](?=[a-z])(?!cod)/gi)].filter((match) =>
+          known.has(`${model.providerID}/${model.id.slice(0, match.index)}`),
+        ).length,
+      ]),
+    )
+    return [...models.toSorted((left, right) => plainer.get(left)! - plainer.get(right)!), ...others]
+  }
   const picks = PREFERRED_FREE.flatMap((id) => models.find((model) => model.id === id) ?? [])
   return [...picks, ...models.filter((model) => !picks.includes(model)), ...others]
 }

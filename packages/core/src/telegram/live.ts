@@ -78,9 +78,13 @@ export function step(tool: string, input: Readonly<Record<string, unknown>> = {}
       return "🗒 Updating the plan…"
     case "question":
       return "🙋 Asking you something…"
-    default:
-      return say("🔧 Using", tool.replaceAll("_", " "))
+    case "computer":
+      return "🖥 Using your computer…"
   }
+  // "browser.tabs.open" in a script, "browser_tabs_open" on its own.
+  if (/^browser[._]/.test(tool))
+    return site(text(input.url)) ? say("🌍 Opening", site(text(input.url))) : "🌍 Using the browser…"
+  return say("🔧 Using", tool.replaceAll(/[._]/g, " "))
 }
 
 /** The call a script is making right now. */

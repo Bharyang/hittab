@@ -15,6 +15,12 @@ test("says each step in plain words, and never shows a command itself", () => {
     TelegramLive.inner({ toolCalls: [{ tool: "read", status: "completed" }, { tool: "edit", status: "running", input: { path: "a/b.ts" } }] }),
   ).toBe("✏️ Making the changes…")
   expect(TelegramLive.inner({})).toBeUndefined()
+  expect(
+    TelegramLive.inner({ toolCalls: [{ tool: "browser.tabs.open", status: "running", input: { url: "http://localhost:5173/menu" } }] }),
+  ).toBe("🌍 Opening localhost")
+  expect(TelegramLive.step("browser_wait", { text: "Ready" })).toBe("🌍 Using the browser…")
+  expect(TelegramLive.step("computer", { action: "click" })).toBe("🖥 Using your computer…")
+  expect(TelegramLive.step("github.create_issue")).toBe("🔧 Using github create issue")
 })
 
 test("the message only changes when there is news", () => {

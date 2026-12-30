@@ -660,6 +660,40 @@ describe("Provider and Model", () => {
     }),
   )
 
+  it.effect("never defaults to an edition of a model for one field, nor writes titles with it", () =>
+    Effect.gen(function* () {
+      const providers = yield* Provider.Service
+      const models = yield* Model.Service
+      const providerID = Provider.ID.make("test")
+      yield* providers.transform((editor) => {
+        editor.update(providerID, () => {})
+        const add = (id: string, released: number, family = "gpt-luna") =>
+          editor.models.update(providerID, Model.ID.make(id), (model) => {
+            model.family = Model.Family.make(family)
+            model.capabilities.input = ["text"]
+            model.capabilities.output = ["text"]
+            model.time.released = released
+          })
+        add("gpt-6-luna", 1000)
+        add("gpt-6-luna-healthcare", 5000)
+        // A newer version and one made for code are models of their own.
+        add("gpt-6", 500, "gpt")
+        add("gpt-6-1", 3000, "gpt")
+        add("gpt-6-codex", 4000, "gpt")
+      })
+
+      expect((yield* models.available()).map((model) => String(model.id))).toEqual([
+        "gpt-6-codex",
+        "gpt-6-1",
+        "gpt-6",
+        "gpt-6-luna",
+        "gpt-6-luna-healthcare",
+      ])
+      expect((yield* models.default())?.id).toBe(Model.ID.make("gpt-6-codex"))
+      expect((yield* models.small(providerID))?.id).toBe(Model.ID.make("gpt-6-luna"))
+    }),
+  )
+
   it.effect("never defaults to another company's agent, and keeps the free models in order beside one", () =>
     Effect.gen(function* () {
       const providers = yield* Provider.Service
