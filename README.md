@@ -19,7 +19,7 @@
   <a href="https://github.com/Bharyang/hittab/discussions">Discussions</a>
 </p>
 
-![The HitTab desktop app: a chat where the AI coding agent edits four files and shows each change](.github/assets/hittab-desktop.webp)
+![The HitTab desktop app: a chat where the AI coding agent builds an online shop for a bakery and ticks off its steps](.github/assets/hittab-desktop.webp)
 
 You describe a change in plain words. HitTab reads your project, edits the files, runs commands and tests, and shows you
 everything it changed.
@@ -50,6 +50,8 @@ AppImage, allow it to run as a program in its file properties, then open it.
 ## What it does
 
 - **Works in your project.** It reads your code, edits files, runs commands and tests, and shows every change.
+- **Shows its steps.** You see what it is doing, what is done and what comes next, in everyday words.
+- **Keeps track of what you ask.** Write while it works and it fits that in, then goes back to the earlier job.
 - **Clear first steps.** The app shows three ways to get an AI, and can install a free local one for you.
 - **Git without the terminal.** Commit, push and open a pull request in the app. The AI can write the message.
 - **Runs your project.** Start its commands with one press, in a terminal beside the chat.

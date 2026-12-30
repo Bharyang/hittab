@@ -77,7 +77,8 @@ jobs:
             xdotool key Return
           }
           if [ "$PARTS" = first ] || [ "$PARTS" = real ]; then
-          # Someone new writes as soon as they can, before their free try is there.
+          # Someone new writes as soon as they can, before their free try is there. They have no key: this one is the other agent's.
+          unset OPENAI_API_KEY OPENAI_HOST
           if [ "$PARTS" = first ]; then
           export HITTAB_CONSOLE_URL=http://127.0.0.1:5997/console; ask="Say hello"
           else

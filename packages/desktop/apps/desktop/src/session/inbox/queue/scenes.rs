@@ -115,6 +115,7 @@ fn steps_scene(s: &mut App, steps: &[&str], done: usize, open: bool) {
     if let Some(t) = s.transcripts.get_mut(&id) {
         t.messages = messages;
     }
+    s.apply_event("session.renamed", &json!({ "sessionID": &id, "title": "Online shop for my bakery" }));
     if open {
         session_view::disclosure::set_open(s, "steps-msg_zzsteps0:done", true);
     }
