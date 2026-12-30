@@ -39,6 +39,7 @@ pub(crate) use sweep::reveal;
 pub use sweep::{Band, Run, band, colors, shimmer, width};
 use sweep::{band_of, finishing, pass_phase, sheen, sheen_slide};
 
+use hittab_ui::style::{activity_ring_sized, activity_ring_static};
 use rune::{El, text};
 
 use crate::TimelineHost;
@@ -46,6 +47,17 @@ use crate::run_state::{LiveActivity, SessionRunState};
 use crate::knobs::WORKING_INTENSITY;
 use crate::palette::Pal;
 use crate::style::{UI, UI_MED};
+
+/// The spark before a line that says the agent is at it: the status line, or its running thought.
+pub(crate) fn spark(p: &Pal, quiet: bool) -> El {
+    const SIZE: f32 = 14.0;
+    if quiet { activity_ring_static(p, SIZE) } else { activity_ring_sized(p, SIZE) }.key("spark").a11y_hidden()
+}
+
+/// How long the job has run, after that line's words.
+pub(crate) fn ran(p: &Pal, secs: i64) -> El {
+    text(crate::turns::elapsed(secs * 1000)).key("ran").ml(8.0).font(UI.features("\"tnum\"")).color(p.faint)
+}
 
 #[derive(Default)]
 pub struct Working {

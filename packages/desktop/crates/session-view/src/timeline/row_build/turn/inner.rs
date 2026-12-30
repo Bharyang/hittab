@@ -114,6 +114,7 @@ pub(super) trait TurnRowOps: 'static {
     fn build_question(&self, c: &TurnCall<'_>, p: &Pal, id: &str, status: &ToolStatus, payload: &ToolPayload) -> El;
     fn reasoning_scan(&self, c: &TurnCall<'_>, a: &ReasoningScanArgs<'_>) -> (TextScan, ThoughtStreamMeta);
     fn diagram_open_id(&self) -> Option<u64>;
+    fn run_secs(&self, session: &str) -> Option<i64>;
     fn build_thought(&self, c: &TurnCall<'_>, p: &Pal, steps: &[Step<'_>], meta: &[ThoughtStreamMeta], a: ThoughtBuildArgs) -> El;
     fn tools_aux(&self, cx: RowMemoContext<'_>, steps: &[Step<'_>]) -> ToolsAuxStamp<'_>;
     fn has_open_fallback(&self, session: &str, steps: &[Step<'_>]) -> bool;
@@ -575,6 +576,7 @@ fn memo_thought_row(
         0.0
     };
     let copied = (open || shutting).then(|| s.copied_stamp());
+    let is_thinking = live && (thinking || steps.iter().any(|st| matches!(st, Step::Thought { took_ms: None, .. })));
     let ver_hash = hash::hash_thought_ver(hash::ThoughtVerInputs {
         turn_cx,
         content_hash,
@@ -600,6 +602,7 @@ fn memo_thought_row(
         }),
         stream_ver: row_streaming
             .then_some((adaptive, release_floor, room.to_bits(), c.ctx.experiments_ver)),
+        ran: is_thinking.then(|| s.run_secs(&c.t.session)).flatten(),
     });
     if let Some(write) = c.cache
         && !live

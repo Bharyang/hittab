@@ -27,6 +27,8 @@ export const State = Schema.Struct({
   maxRounds: Schema.Number,
   /** Rounds in a row without progress: no tool calls, or the same reason as the round before. */
   stalls: optional(Schema.Number),
+  /** When an active goal tries again by itself, after the AI service failed. Absent while it works. */
+  retryAt: optional(Schema.Number),
   /** The server process that armed the goal. */
   boot: Schema.String,
   createdAt: optional(Schema.Number),

@@ -124,6 +124,8 @@ export const make = (deps: Deps) => {
   const choices = new Map<string, Choice>()
   /** Chats whose AI isn't answering, which they were told once. */
   const stuck = new Set<Session.ID>()
+  /** The chats whose goal waits for the AI service and tries again by itself. The person was told once. */
+  const retrying = new Set<Session.ID>()
   const showing = new Map<Session.ID, Showing>()
   const started = new Map<Session.ID, number>()
   /** The latest script that said what it is for, which tells more than each thing it does. */
@@ -348,6 +350,7 @@ export const make = (deps: Deps) => {
     yield* Effect.sleep("2 seconds")
     const link = yield* deps.link
     if (link?.session !== sessionID || !started.has(sessionID) || working.has(sessionID)) return
+    if (retrying.has(sessionID)) return
     const session = yield* get(sessionID)
     if (!session || session.parentID) return
     yield* showWorking(session)
@@ -801,7 +804,7 @@ export const make = (deps: Deps) => {
     const again = `It tries again in ${TelegramLive.time(Math.max(wait, 10_000))}`
     yield* doing(session.id, () => `⏳ The AI isn't answering. ${again}`)
     const link = yield* deps.link
-    if (stuck.has(sessionID) || (wait < STUCK && attempt < STUCK_TRIES)) return
+    if (stuck.has(sessionID) || retrying.has(sessionID) || (wait < STUCK && attempt < STUCK_TRIES)) return
     if (link?.session !== session.id) return
     stuck.add(sessionID)
     const stopped = yield* get(sessionID)
@@ -1249,8 +1252,14 @@ export const make = (deps: Deps) => {
     if (link.session !== sessionID) return
     const goal = yield* goalOf(session)
     const changed = goal && goal.updatedAt >= (since ?? now) ? goal : undefined
+    const again = error && goal?.status === "active" ? goal.retryAt : undefined
+    if (again !== undefined && retrying.has(sessionID)) return
+    if (again === undefined) retrying.delete(sessionID)
+    if (again !== undefined) retrying.add(sessionID)
     const footer = [
       error && `❗ It stopped: ${error}`,
+      again !== undefined &&
+        `⏳ The goal isn't lost. HitTab tries again by itself in ${TelegramLive.time(Math.max(again - now, 10_000))}, and goes on as soon as the AI answers.`,
       changed?.status === "complete" && `🎯 Goal done: ${changed.reason ?? changed.objective}`,
       changed?.status === "paused" && `⏸ Goal paused: ${changed.reason ?? changed.objective}`,
     ].filter(Boolean)
@@ -1258,7 +1267,7 @@ export const make = (deps: Deps) => {
       ...(error || changed?.status === "paused"
         ? [
             [
-              { text: "▶️ Resume", data: `r|${sessionID}` },
+              { text: again === undefined ? "▶️ Resume" : "▶️ Try now", data: `r|${sessionID}` },
               { text: "🤖 Switch AI", data: `w|${sessionID}${error ? "|go" : ""}` },
             ],
           ]
@@ -1305,6 +1314,11 @@ export const make = (deps: Deps) => {
           return event.data.form.metadata?.kind === "question" ? quietly(question(event.data.form)) : Effect.void
         if (event.type === "form.replied" || event.type === "form.cancelled") return quietly(formElsewhere(event.data.id))
         const sessionID = event.data.sessionID
+        const isAnswer =
+          event.type === "session.reasoning.started" ||
+          event.type === "session.tool.input.started" ||
+          event.type === "session.text.ended"
+        if (isAnswer && retrying.delete(sessionID)) return quietly(showStarted(sessionID))
         if (event.type === "session.step.started")
           return doing(sessionID, (state) => {
             state.steps++

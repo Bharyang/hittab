@@ -131,10 +131,11 @@ mod ops {
             stream_key::reasoning_scan_and_meta(self, c.t, a.mi, a.pi, a.msg, &c.spec.key, a.body, a.part_streaming, c.ctx.fade, a.pace)
         }
         fn diagram_open_id(&self) -> Option<u64> { <S as TimelineHost>::diagrams(self).open_id() }
+        fn run_secs(&self, session: &str) -> Option<i64> { <S as TimelineHost>::working_state(self).run_secs(session) }
         fn build_thought(&self, c: &TurnCall<'_>, p: &Pal, steps: &[Step<'_>], meta: &[ThoughtStreamMeta], a: ThoughtBuildArgs) -> El {
             c.spec.wrap_thought(
                 self, steps, a.row_streaming, a.adaptive, a.release_floor, a.room,
-                turns::thought_row_with_stream(self, p, steps, meta, a.live, a.thinking, c.ctx.fade, c.span.pt),
+                turns::thought_row_with_stream(self, p, steps, meta, a.live, a.thinking, c.ctx.fade, c.span.pt, self.run_secs(&c.t.session)),
             )
         }
         fn tools_aux(&self, cx: RowMemoContext<'_>, steps: &[Step<'_>]) -> ToolsAuxStamp<'_> {

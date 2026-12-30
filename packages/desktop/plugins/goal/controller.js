@@ -4,6 +4,8 @@
 // The bar of each goal status. The glyphs are the plugin's own `icons/*.svg`.
 const VIEWS = {
     active: { label: "active", icon: "active", color: "text-interactive" },
+    // The AI service failed, and the server tries again by itself.
+    waiting: { label: "waiting", icon: "active", color: "status-warning" },
     paused: { label: "paused", icon: "paused", color: "status-warning" },
     complete: { label: "reached", icon: "complete", color: "status-success" },
 };
@@ -227,6 +229,7 @@ controller.create = function (deps) {
             (goal.status !== oldGoal.status ||
                 goal.objective !== oldGoal.objective ||
                 goal.updatedAt !== oldGoal.updatedAt ||
+                goal.retryAt !== oldGoal.retryAt ||
                 goal.reason !== oldGoal.reason);
         if (key !== previous || oldBusy !== busy || moved) {
             changed.Fire();

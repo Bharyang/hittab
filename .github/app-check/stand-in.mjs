@@ -99,10 +99,19 @@ function answer(body) {
   return { text: shell ? "OTHER AGENT DONE" : "Browser check" }
 }
 
+// "/down" breaks the AI service until "/up" mends it.
+let down = false
+
 createServer(async (request, response) => {
+  if (request.url === "/down" || request.url === "/up") {
+    down = request.url === "/down"
+    log("service", request.url)
+    return response.writeHead(204).end()
+  }
   let text = ""
   for await (const piece of request) text += piece
   if (request.method !== "POST") return response.writeHead(200, { "content-type": "application/json" }).end(`{"object":"list","data":[{"id":"stand-in","object":"model"}]}`)
+  if (down) return (log("REFUSED"), response.writeHead(503, { "content-type": "application/json" }).end('{"error":{"message":"The AI is down for a moment"}}'))
   const body = JSON.parse(text)
   const next = answer(body)
   if (body.model === "changes" && next.tool) await new Promise((resolve) => setTimeout(resolve, 6000))

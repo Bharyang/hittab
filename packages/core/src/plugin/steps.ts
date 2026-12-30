@@ -12,6 +12,7 @@ import type { SessionMessage } from "../session/message.js"
 import { TodoTool } from "../tool/plugin/todo.js"
 import { isMaintenanceSession } from "./home-memory.js"
 import DROPPED from "./steps/dropped.txt"
+import { jargon } from "./steps/jargon.js"
 import JOINED from "./steps/joined.txt"
 import MISSING from "./steps/missing.txt"
 import OPEN from "./steps/open.txt"
@@ -19,6 +20,7 @@ import QUIET from "./steps/quiet.txt"
 import SHORTENED from "./steps/shortened.txt"
 import STOPPED from "./steps/stopped.txt"
 import UNCHANGED from "./steps/unchanged.txt"
+import WORDING from "./steps/wording.txt"
 
 /** Model steps a request may take before its list is due, and before a list that didn't change is looked at. */
 const DUE = 3
@@ -32,11 +34,19 @@ const QUIET_STEPS = 4
 const MAX_ASKS = 3
 /** The same for someone who just wrote and waits for an answer. */
 const ANSWER_STEPS = 2
+/** Insider words that make what the AI wrote hard to follow. A single one can also be a word of the user's own trade. */
+const UNCLEAR = 2
+/** Model steps before an AI that was told so is told again. */
+const WORDING_STEPS = 3
+const SHOWN_WORDS = 8
+/** How far back the user's own words count. */
+const RECENT = 50
 const PAGE = 20
 const MAX_PAGES = 15
 
 const plan = Agent.ID.make("plan")
 const decodeTodos = Schema.decodeUnknownOption(TodoTool.Input)
+const decodeDescribed = Schema.decodeUnknownOption(Schema.Struct({ description: Schema.String }))
 
 interface Watch {
   readonly since: number
@@ -58,6 +68,9 @@ interface Watch {
   /** Model steps in a row that told the user nothing, and how often the AI was asked for a word since its last one. */
   quiet: number
   asks: number
+  /** Model steps until the AI's words are looked at again, and the gap after the next note about them. */
+  wording: number
+  gap: number
 }
 
 /** What had become of the work when the user wrote again. */
@@ -71,7 +84,8 @@ const WHY = {
  * People follow the work by the AI's messages and its step list, so both have to keep up with it. The AI is told when it
  * hasn't said a word for long, when it works without a list, when the list hasn't changed for long, and when it stops
  * with steps still open. Models also tend to take the newest message as the whole job, so right before one that comes
- * while earlier work is open, the AI is told what that work is and that it goes on.
+ * while earlier work is open, the AI is told what that work is and that it goes on. And they go on writing the way a chat
+ * has read so far, whatever their instructions say, so the AI is also told when the user can't follow its words.
  */
 export const Plugin = define({
   id: "hittab.steps",
@@ -154,16 +168,37 @@ export const Plugin = define({
       return { text: fill(JOINED, { why, steps: seen }), kept: open }
     })
 
-    /** Whether the last model step only worked and told the user nothing, not even what it is about to do. */
-    const silent = Effect.fn("StepsPlugin.silent")(function* (sessionID: Session.ID) {
+    /** What the user read of the last model step: what it told them, and its steps and what its commands are for. */
+    const latest = Effect.fn("StepsPlugin.latest")(function* (sessionID: Session.ID) {
       const recent = yield* sessions.messages({ sessionID, order: "desc", limit: 5 })
       const last = recent.find((message) => message.type === "assistant")
-      if (last?.type !== "assistant") return false
-      return !last.content.some((part) => {
-        if (part.type === "text") return part.text.trim() !== ""
-        if (part.type !== "tool" || part.name !== TodoTool.name || part.state.status !== "completed") return false
-        return Boolean(Option.getOrUndefined(decodeTodos(part.state.input))?.intro?.trim())
-      })
+      if (last?.type !== "assistant") return
+      const told: string[] = []
+      const shown: string[] = []
+      for (const part of last.content) {
+        if (part.type === "text") told.push(part.text)
+        if (part.type !== "tool") continue
+        shown.push(Option.getOrUndefined(decodeDescribed(part.state.input))?.description ?? "")
+        if (part.name !== TodoTool.name || part.state.status !== "completed") continue
+        const list = Option.getOrUndefined(decodeTodos(part.state.input))
+        told.push(list?.intro ?? "")
+        shown.push(...(list?.todos ?? []).map((todo) => todo.content))
+      }
+      return { told: told.join("\n").trim(), shown: shown.join("\n") }
+    })
+
+    /** What the user can't follow in that. Words they use themselves are fine. */
+    const unclear = Effect.fn("StepsPlugin.unclear")(function* (sessionID: Session.ID, text: string) {
+      const found = jargon(text)
+      if (found.length < UNCLEAR || !(yield* own(sessionID))) return []
+      const recent = yield* sessions.messages({ sessionID, order: "desc", limit: RECENT })
+      const said = recent.flatMap((message) => (message.type === "user" ? [message.text] : []))
+      const theirs = words([...said, (yield* goalOf(sessionID))?.objective ?? ""].join("\n"))
+      const strange = found.filter((word) => !words(word).isSubsetOf(theirs))
+      if (strange.length < UNCLEAR) return []
+      // "Deploy" goes without saying next to "Deploy #12".
+      const within = (word: string, other: string) => word !== other && other.toLowerCase().includes(word.toLowerCase())
+      return strange.filter((word) => !strange.some((other) => within(word, other)))
     })
 
     const quietly = <E>(what: string, effect: Effect.Effect<void, E>) =>
@@ -214,12 +249,29 @@ export const Plugin = define({
             returns: 0,
             quiet: 0,
             asks: 0,
+            wording: 0,
+            gap: WORDING_STEPS,
           }
           watched.set(sessionID, watch)
           watch.steps++
-          watch.quiet = before && (yield* silent(sessionID)) ? watch.quiet + 1 : 0
+          const last = yield* latest(sessionID)
+          // Neither talking nor saying what it is about to do.
+          watch.quiet = before && last?.told === "" ? watch.quiet + 1 : 0
           if (watch.quiet === 0) watch.asks = 0
           const tell = (text: string) => event.messages.push({ text, metadata: { source: "steps" } })
+
+          watch.wording = Math.max(0, watch.wording - 1)
+          const read = last ? `${last.told}\n${last.shown}`.trim() : ""
+          if (read && watch.wording === 0) {
+            const strange = yield* unclear(sessionID, read)
+            // An AI that doesn't take the hint hears it less often, one that forgets it after a while hears it at once.
+            watch.wording = strange.length > 0 ? watch.gap : 0
+            watch.gap = strange.length > 0 ? watch.gap * GROWTH : WORDING_STEPS
+            if (strange.length > 0) {
+              const listed = strange.slice(0, SHOWN_WORDS).map((word) => JSON.stringify(word))
+              tell(fill(WORDING, { words: listed.join(", ") }))
+            }
+          }
 
           const message = yield* arriving(sessionID, event.first)
           if (message && message !== watch.message) {

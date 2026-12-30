@@ -24,7 +24,8 @@ pub(super) fn scene(s: &mut App, n: usize, ask: bool) {
     }
 }
 
-/// The `goal*` scenes: the open session follows a goal, with `n` prompts queued.
+/// The `goal*` scenes: the open session follows a goal, with `n` prompts queued. A `waiting` goal is
+/// active, and tries again soon because the AI service failed.
 fn goal_scene(s: &mut App, n: usize, status: &str) {
     scene(s, n, false);
     let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
@@ -34,7 +35,8 @@ fn goal_scene(s: &mut App, n: usize, status: &str) {
         "goal": {
             "id": "goal",
             "objective": "Build the shop: customers can log in, pay by card and get a receipt by email",
-            "status": status,
+            "status": if status == "waiting" { "active" } else { status },
+            "retryAt": (status == "waiting").then_some(now + 4.5 * 60_000.0),
             "reason": "Customers can't pay yet.",
             "finished": ["Customers can sign up and log in", "The menu works on phones"],
             "left": ["Customers can pay by card", "Receipts go out by email"],
@@ -140,6 +142,21 @@ fn thinking_scene(s: &mut App, work: bool) {
     let text = "**Keeping the basket when someone leaves**\n\nPeople close the page and come back later, so the basket has to stay.";
     let started = *s.now_ms - 9_000;
     now_scene(s, work, Part::Reasoning { text: text.into(), started, completed: None.into() });
+}
+
+/// The `thinking*` scenes: the same job without a step list, its thought closed or `open`.
+fn unlisted_scene(s: &mut App, work: bool, open: bool) {
+    thinking_scene(s, work);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let Some(t) = s.transcripts.get_mut(&id) else { return };
+    for m in &mut t.messages {
+        if let Message::Assistant(a) = m {
+            a.parts = std::mem::take(&mut a.parts).into_iter().filter(|p| !matches!(p, Part::Tool(t) if t.name.as_str() == "todowrite")).collect();
+        }
+    }
+    if open {
+        session_view::disclosure::set_open(s, "r-msg_zzsteps2-0", true);
+    }
 }
 
 fn browser_scene(s: &mut App) {
@@ -358,12 +375,16 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("goal", |s| goal_scene(s, 0, "active")),
     ("goal-queue", |s| goal_scene(s, 2, "active")),
     ("goal-paused", |s| goal_scene(s, 0, "paused")),
+    ("goal-waiting", |s| goal_scene(s, 0, "waiting")),
     ("todos", |s| todos_scene(s, false)),
     ("todos-old", |s| todos_scene(s, true)),
     // A job's steps in the chat: at work, on a long list, then done, closed and opened again.
     ("steps", |s| steps_scene(s, SHOP, 2, false)),
     ("steps-thinking", |s| thinking_scene(s, true)),
     ("steps-thinking-first", |s| thinking_scene(s, false)),
+    ("thinking", |s| unlisted_scene(s, true, false)),
+    ("thinking-first", |s| unlisted_scene(s, false, false)),
+    ("thinking-open", |s| unlisted_scene(s, false, true)),
     ("steps-browser", browser_scene),
     ("steps-long", |s| steps_scene(s, LONG, 6, false)),
     ("steps-done", |s| steps_scene(s, SHOP, SHOP.len(), false)),

@@ -569,7 +569,7 @@ fn status_row_inner(
         if let Some((message, info)) = retry {
             extra = extra.child(retry_note(p, message, info).ml(8.0));
         } else if let Some(secs) = ran {
-            extra = extra.child(text(crate::turns::elapsed(secs * 1000)).key("ran").ml(8.0).font(UI.features("\"tnum\"")).color(p.faint));
+            extra = extra.child(crate::working::ran(p, secs));
         }
         if let Some(f) = wipe { extra = extra.live_opacity(f.binding_pending()); }
         status_pair = status_pair.child(extra);
@@ -617,9 +617,6 @@ fn status_row_inner(
     status
 }
 
-/// The spark before the status line's words.
-const SPARK: f32 = 14.0;
-
 /// The lane's row, as official's `StatusLane` lays it out (`timeline-status-lane`: flex, centred,
 /// 8 apart): Working's `words`, then what the host puts beside them (the background hint),
 /// centred on the 16 pt line at `LANE_TEXT_TOP`. A fading hint keeps the words' width on
@@ -646,8 +643,7 @@ fn status_row<S: TimelineHost>(
             let word_el = crate::working::reveal(s, wipe, words, word)
                 .transition(rune::Transition::none()).instant_entrances();
             let word_el = if working && !(words.trim().is_empty() && heading_text.is_empty()) {
-                let glyph = if quiet { crate::style::activity_ring_static(p, SPARK) } else { crate::style::activity_ring_sized(p, SPARK) };
-                let line = rune::row().key("working-line").center_y().gap(8.0).child(glyph.a11y_hidden());
+                let line = rune::row().key("working-line").center_y().gap(8.0).child(crate::working::spark(p, quiet));
                 let line = if words.is_empty() { line } else { line.child(word_el) };
                 line.transition(rune::Transition::none()).instant_entrances()
             } else {

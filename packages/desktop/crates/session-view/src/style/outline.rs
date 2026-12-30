@@ -153,13 +153,16 @@ pub(super) fn reasoning_heading_drum(
 }
 
 #[inline(never)]
+#[allow(clippy::too_many_arguments)]
 pub(super) fn reasoning_trigger_base(
+    p: &Pal,
     label: String,
     streaming: bool,
     quiet: bool,
     title: El,
     heading_el: Option<El>,
     tooltip: Option<String>,
+    ran: Option<i64>,
 ) -> El {
     let mut trigger = row()
         .key("trigger")
@@ -177,7 +180,11 @@ pub(super) fn reasoning_trigger_base(
             .animated_changes()
             .motion(hittab_ui::roll::SLIDE);
     }
-    trigger = trigger.child(title.key("thought")).children(heading_el);
+    // A running thought stands in for the status line, so it has that line's spark and time.
+    let still = |mark: El| mark.transition(rune::Transition::none());
+    let spark = streaming.then(|| still(crate::working::spark(p, quiet)).mr(8.0));
+    let ran = ran.filter(|&secs| streaming && secs > 0).map(|secs| still(crate::working::ran(p, secs)));
+    trigger = trigger.children(spark).child(title.key("thought")).children(heading_el).children(ran);
     if let Some(tip) = tooltip {
         trigger = trigger.help(tip).help_above().help_anchor("thought");
     }

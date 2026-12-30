@@ -188,6 +188,7 @@ pub fn reasoning_at<S: TimelineHost>(
         open,
         fade,
         sticky,
+        None,
     )
 }
 
@@ -201,11 +202,12 @@ struct ReasoningHeadArgs<'a> {
     open: bool,
     fade: f32,
     sticky: f32,
+    ran: Option<i64>,
 }
 
 #[inline(never)]
 fn reasoning_in_row_inner(s: &dyn ops::ReasoningOps, p: &Pal, a: ReasoningHeadArgs<'_>) -> El {
-    let ReasoningHeadArgs { key, row_key, parts, stream_meta, secs, thinking, open, fade, sticky } = a;
+    let ReasoningHeadArgs { key, row_key, parts, stream_meta, secs, thinking, open, fade, sticky, ran } = a;
     let streaming = thinking;
     let default_open = s.thinking_default_open();
     let closing = s.is_shutting(key);
@@ -230,12 +232,14 @@ fn reasoning_in_row_inner(s: &dyn ops::ReasoningOps, p: &Pal, a: ReasoningHeadAr
         outline::reasoning_heading_drum(p, key, secondary, sec_label, meta.has_details, quiet)
     });
     let trigger = outline::reasoning_trigger_base(
+        p,
         meta.label,
         streaming,
         quiet,
         title,
         heading_el,
         meta.tooltip,
+        ran,
     );
     // `open` and `closing` are already gated on `meta.has_details` above, and
     // `wrap_reasoning_head` reads `hold` only when `expanded` is true.
@@ -299,6 +303,7 @@ fn reasoning_in_row_inner(s: &dyn ops::ReasoningOps, p: &Pal, a: ReasoningHeadAr
 
 /// Like [`reasoning_at`], naming the owning timeline row (`row_key`) when it is not the default
 /// standalone `th-{msg}-{index}` (for example a thought-only `c-*` group or a nested `r-*` step).
+/// `ran`: how many seconds the job has run, shown while the row reads Thinking.
 #[inline]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn reasoning_in_row<S: TimelineHost>(
@@ -313,11 +318,12 @@ pub(crate) fn reasoning_in_row<S: TimelineHost>(
     open: bool,
     fade: f32,
     sticky: f32,
+    ran: Option<i64>,
 ) -> El {
     reasoning_in_row_inner(
         s,
         p,
-        ReasoningHeadArgs { key, row_key, parts, stream_meta, secs, thinking, open, fade, sticky },
+        ReasoningHeadArgs { key, row_key, parts, stream_meta, secs, thinking, open, fade, sticky, ran },
     )
 }
 

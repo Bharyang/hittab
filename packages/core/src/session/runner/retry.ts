@@ -26,7 +26,7 @@ interface Input {
 // against the wall clock do neither.
 const SLEEP_MAX = Duration.toMillis("1 minute")
 
-const sleepUntil = (at: number) =>
+export const sleepUntil = (at: number) =>
   Effect.gen(function* () {
     while (true) {
       const remaining = at - (yield* Clock.currentTimeMillis)

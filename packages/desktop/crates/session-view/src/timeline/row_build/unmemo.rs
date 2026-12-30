@@ -117,7 +117,10 @@ mod ops {
         fn build_thought(&self, c: &UnmemoCall<'_>, p: &Pal, steps: &[Step<'_>], meta: &[ThoughtStreamMeta], a: UnmemoThoughtArgs) -> El {
             c.spec.wrap_thought(
                 self, steps, a.row_streaming, a.adaptive, a.release_floor, a.room,
-                turns::thought_row_with_stream(self, p, steps, meta, a.live, a.thinking, c.fade, c.span.pt),
+                turns::thought_row_with_stream(
+                    self, p, steps, meta, a.live, a.thinking, c.fade, c.span.pt,
+                    <S as TimelineHost>::working_state(self).run_secs(&c.t.session),
+                ),
             )
         }
         fn build_calls(&self, c: &UnmemoCall<'_>, p: &Pal, steps: &[Step<'_>], (ckind, live, after): (turns::Calls, bool, bool), out_after: &ScriptOutputs<'_>) -> El {

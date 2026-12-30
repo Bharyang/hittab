@@ -234,7 +234,7 @@ mod ops {
         }
         fn build_words(&self, p: &Pal, a: WordsCall<'_>) -> El {
             match a.heading {
-                Heading::Activity { activity, script_failed } => activity_words(self, p, a.session, a.key, activity, a.live, *script_failed),
+                Heading::Activity(activity) => activity_words(self, p, a.session, a.key, activity, a.live),
                 Heading::Notice(n) => n.words(self, p),
                 Heading::Used(l) => used_words(self, p, a.key, l, a.live),
             }
@@ -268,7 +268,7 @@ mod ops {
             if growing { crate::style::growing_rail(p, top, bottom, collapse) } else { crate::style::nested_rail(p, top, bottom, collapse) }
         }
         fn thoughts_in_row(&self, p: &Pal, a: ThoughtsCall<'_, '_>) -> El {
-            thoughts_in_row(self, p, a.steps, &[], a.live, false, a.fade, a.sticky, a.row_key)
+            thoughts_in_row(self, p, a.steps, &[], a.live, false, a.fade, a.sticky, a.row_key, None)
         }
         fn work_event_row(&self, p: &Pal, session: &str, prep: &WorkGroupPrep, open: bool) -> El {
             let (rk, hk, dk, hint) = (Rc::clone(&prep.rk), Rc::clone(&prep.hk), Rc::clone(&prep.dk), prep.hint);

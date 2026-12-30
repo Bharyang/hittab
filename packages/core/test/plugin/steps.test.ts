@@ -9,6 +9,7 @@ import { Watcher } from "@hittab/core/filesystem/watcher"
 import { LocationServiceMap } from "@hittab/core/location-service-map"
 import { Model } from "@hittab/core/model"
 import { StepsPlugin } from "@hittab/core/plugin/steps"
+import { jargon } from "@hittab/core/plugin/steps/jargon"
 import { Provider } from "@hittab/core/provider"
 import { AbsolutePath } from "@hittab/core/schema"
 import { Session } from "@hittab/core/session"
@@ -91,6 +92,14 @@ const asked = Effect.fnUntraced(function* () {
   const llm = yield* TestLLM.Test
   return (yield* llm.requests()).map(
     (request) => request.messages.filter((message) => Message.text(message).includes("hasn't heard from you")).length,
+  )
+})
+
+/** The words each request said the user can't follow, one entry for each note about them. */
+const strange = Effect.fnUntraced(function* () {
+  const llm = yield* TestLLM.Test
+  return (yield* llm.requests()).map((request) =>
+    request.messages.flatMap((message) => /can't follow what you wrote last.*it says (.*)\.$/m.exec(Message.text(message))?.[1] ?? []),
   )
 })
 
@@ -355,6 +364,42 @@ describe("steps", () => {
     }),
   )
 
+  it.live("tells the AI which of its words the user can't follow, and again only after a while", () =>
+    Effect.gen(function* () {
+      const session = yield* chat()
+      const llm = yield* TestLLM.Test
+      yield* llm.push(
+        speak("Deploy #12 is running. I'll verify the endpoint next."),
+        speak("The migration ran, and the endpoint answers."),
+        ...Array.from({ length: 4 }, look),
+        TestLLM.toolCall("compile", "missing_tool", { description: "Check the syntax and compile the page" }),
+        TestLLM.text("The shop is open: 9 tests pass and `ShopController.php` is in place.", "open"),
+      )
+      yield* say(session.id, "Open my shop")
+      const first = '"Deploy #12", "endpoint"'
+      const second = '"syntax", "compile"'
+      expect(yield* strange()).toEqual([[], [first], [first], [first], [first], [first], [first], [first, second]])
+
+      // What the AI wrote last also counts when the user comes back.
+      yield* say(session.id, "Thanks")
+      expect((yield* strange()).at(-1)).toEqual([first, second, '"9 tests", "ShopController.php"'])
+    }),
+  )
+
+  it.live("lets the AI use the user's own words, and a subagent any", () =>
+    Effect.gen(function* () {
+      const session = yield* chat()
+      const child = yield* chat({ parentID: session.id })
+      const llm = yield* TestLLM.Test
+      const answer = () => speak("The endpoint answers again, and the migration ran.")
+      yield* llm.push(answer())
+      yield* say(session.id, "Why does the endpoint fail after the migration?")
+      yield* llm.push(answer())
+      yield* say(child.id, "Look at it")
+      expect((yield* strange()).flat()).toEqual([])
+    }),
+  )
+
   it.live("repeats the steps in full after the chat was shortened halfway", () =>
     Effect.gen(function* () {
       const session = yield* chat()
@@ -382,6 +427,16 @@ describe("steps", () => {
     }),
   )
 })
+
+for (const [text, words] of [
+  ["Deploy **#12** is live, 9 tests / 41 assertions pass.", ["Deploy", "Deploy #12", "9 tests", "assertions"]],
+  ["I fixed `saveCart()` in src/cart.ts, it returned a 500 error.", ["saveCart()", "src/cart.ts", "500 error"]],
+  ["Die Migration lief durch, das Backend ist deployed.", ["Migration", "Backend", "deployed"]],
+  ["People can log in on an iPhone, fill a basket and pay $500 with 3 test cards at https://example.com/api/index.php.", []],
+  ["Run this, then open C:\\Shop\\prices.xlsx:\n```\nnpm run build && node server.js\n```", []],
+  ["The mock-up of branch 12 is ready, and the delivery route is on the map.", []],
+] as const)
+  test(`words nobody but programmers knows: ${JSON.stringify(text)}`, () => expect(jargon(text)).toEqual([...words]))
 
 for (const [text, asks] of [
   ["Do you want me to publish it?", true],

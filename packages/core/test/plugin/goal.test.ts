@@ -199,21 +199,80 @@ describe("goal plugin", () => {
     }),
   )
 
-  it.live("pauses when the reviewer gives no usable verdict twice", () =>
+  it.live("goes on without a usable verdict, and pauses only when that keeps happening", () =>
     Effect.gen(function* () {
-      const session = yield* project()
       const sessions = yield* Session.Service
-      const verdicts = reviewer("Looks good to me.", "I think so.")
-      yield* serve(verdicts.respond)
-
+      const once = reviewer("Looks good to me.", "I think so.", '{"verdict":"done","reason":"It is shipped."}')
+      yield* serve(once.respond)
+      const session = yield* project()
       yield* sessions.command({ sessionID: session.id, command: "goal", text: "Ship it" })
       yield* sessions.wait(session.id)
+      expect(once.asked()).toBe(3)
+      expect(yield* goal(session.id)).toMatchObject({ status: "complete", rounds: 1 })
 
-      expect(verdicts.asked()).toBe(2)
-      expect(yield* goal(session.id)).toMatchObject({
+      const never = reviewer(...Array<string>(6).fill("I think so."))
+      yield* serve(never.respond)
+      const other = yield* project()
+      yield* sessions.command({ sessionID: other.id, command: "goal", text: "Ship it" })
+      yield* sessions.wait(other.id)
+      expect(never.asked()).toBe(6)
+      expect(yield* goal(other.id)).toMatchObject({
         status: "paused",
         reason: "The goal reviewer gave no usable verdict",
       })
+    }),
+  )
+
+  it.live("keeps a goal while the AI service is down, and goes on where it stopped", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const verdicts = reviewer('{"verdict":"done","reason":"It is shipped."}')
+      const broken = () =>
+        TestLLM.failAfter(new AIError({ reason: new AIError.InvalidOutput({ message: "Half an answer" }) }))
+      yield* serve(broken)
+      yield* sessions.command({ sessionID: session.id, command: "goal", text: "Ship it" })
+      yield* sessions.wait(session.id)
+      const waiting = yield* eventually(goal(session.id), (state) => state?.retryAt !== undefined)
+      expect(waiting).toMatchObject({ status: "active", rounds: 0 })
+      const notes = (yield* sessions.messages({ sessionID: session.id })).filter((x) => x.type === "synthetic")
+
+      // As the goal's own timer does it. The check of the goal is what fails then.
+      yield* serve((request) => (isReview(request) ? broken() : verdicts.respond(request)))
+      yield* sessions.resume(session.id)
+      expect(yield* eventually(goal(session.id), (state) => state?.retryAt === undefined)).toMatchObject({
+        status: "active",
+        rounds: 0,
+      })
+
+      yield* serve(verdicts.respond)
+      yield* sessions.resume(session.id)
+      expect(yield* goal(session.id)).toMatchObject({ status: "complete", reason: "It is shipped." })
+      expect((yield* sessions.messages({ sessionID: session.id })).filter((x) => x.type === "synthetic")).toEqual(notes)
+    }),
+  )
+
+  it.live("does everything else before it waits for the user", () =>
+    Effect.gen(function* () {
+      const session = yield* project()
+      const sessions = yield* Session.Service
+      const verdicts = reviewer(
+        '{"verdict":"blocked","reason":"The shop needs your bank details.","left":["The menu opens on phones"]}',
+        '{"verdict":"blocked","reason":"The shop needs your bank details.","left":[]}',
+      )
+      yield* serve(verdicts.respond)
+      yield* sessions.command({ sessionID: session.id, command: "goal", text: "Open the shop" })
+      yield* sessions.wait(session.id)
+      expect(verdicts.asked()).toBe(2)
+      expect(yield* goal(session.id)).toMatchObject({
+        status: "paused",
+        reason: "The shop needs your bank details.",
+        rounds: 1,
+      })
+      const last = (yield* sessions.messages({ sessionID: session.id, order: "desc" })).find((x) => x.type === "synthetic")
+      expect(last?.type === "synthetic" && last.text).toContain(
+        "The shop needs your bank details. The rest can go on meanwhile: The menu opens on phones",
+      )
     }),
   )
 
@@ -399,7 +458,7 @@ describe("goal plugin", () => {
     }),
   )
 
-  it.live("does not remind or review a delivered goal from a previous server after compaction", () =>
+  it.live("reminds of and reviews a goal from a previous server like any other", () =>
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
@@ -410,13 +469,13 @@ describe("goal plugin", () => {
       yield* sessions.wait(session.id)
       expect((yield* sessions.context(session.id))[0]).toMatchObject({ type: "compaction", status: "completed" })
       yield* setGoal(session.id, { ...active, boot: "an-earlier-process" })
-      const verdicts = reviewer()
+      const verdicts = reviewer('{"verdict":"continue","reason":"Not yet."}', '{"verdict":"done","reason":"CI is green."}')
       yield* serve(verdicts.respond)
-      yield* sessions.prompt({ sessionID: session.id, text: "Carry on" })
+      yield* sessions.synthetic({ sessionID: session.id, text: "The server came back" })
       yield* sessions.wait(session.id)
-      expect(yield* reminders(session.id)).toEqual([])
-      expect(verdicts.asked()).toBe(0)
-      expect(yield* goal(session.id)).toMatchObject({ status: "paused" })
+      expect(yield* reminders(session.id)).toHaveLength(1)
+      expect(verdicts.asked()).toBe(2)
+      expect(yield* goal(session.id)).toMatchObject({ id: active.id, status: "complete", reason: "CI is green." })
     }),
   )
 
@@ -843,34 +902,6 @@ describe("goal plugin", () => {
 
       expect(yield* eventually(goal(session.id), (state) => state?.status === "paused")).toMatchObject({
         reason: "Stopped by the user",
-      })
-    }),
-  )
-
-  it.live("pauses a goal set by an earlier server process instead of continuing it", () =>
-    Effect.gen(function* () {
-      const session = yield* project()
-      const sessions = yield* Session.Service
-      const verdicts = reviewer('{"verdict":"continue","reason":"Not yet."}')
-      yield* serve(verdicts.respond)
-      yield* setGoal(session.id, {
-        id: "goal-earlier",
-        objective: "Migrate the database",
-        status: "active",
-        rounds: 3,
-        maxRounds: 20,
-        boot: "an-earlier-process",
-        updatedAt: 0,
-      })
-
-      // Only a message from the user wakes it.
-      yield* sessions.synthetic({ sessionID: session.id, text: "Server came back" })
-      yield* sessions.wait(session.id)
-
-      expect(verdicts.asked()).toBe(0)
-      expect(yield* goal(session.id)).toMatchObject({
-        status: "paused",
-        reason: "The server restarted while the goal was active",
       })
     }),
   )

@@ -1,6 +1,8 @@
 {
   "requestFailed": "Request failed",
   "active": "Working on goal",
+  "waiting": "Trying again in {{time}}",
+  "waitingNote": "The AI service isn't answering right now. HitTab keeps trying by itself and goes on as soon as it answers.",
   "paused": "Goal paused",
   "reached": "Goal reached",
   "pause": "Pause goal",

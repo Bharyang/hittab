@@ -11,16 +11,17 @@ const ROOM = 8;
 const menu = {};
 
 // Minutes and hours: seconds would redraw the window all the time.
+function clock(minutes) {
+    return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
 function elapsed(goal) {
     if (goal.createdAt === null) {
         return "";
     }
     const end = goal.status === "active" ? Date.now() : goal.updatedAt;
     const minutes = Math.floor((end - goal.createdAt) / 60000);
-    if (minutes < 1) {
-        return "";
-    }
-    return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    return minutes < 1 ? "" : clock(minutes);
 }
 
 function list(I18n, key, title, items, mark, color) {
@@ -55,10 +56,12 @@ menu.render = function (view, props, deps) {
         deps.tick();
     }
     const time = elapsed(goal);
-    return view.Memo(`goal-bar-${sid}`, `${deps.changed.Version()}:${I18n.Locale().id}:${server}:${time}`, () => {
+    const isWaiting = goal.status === "active" && goal.retryAt !== null;
+    const left = isWaiting ? clock(Math.max(1, Math.ceil((goal.retryAt - Date.now()) / 60000))) : "";
+    return view.Memo(`goal-bar-${sid}`, `${deps.changed.Version()}:${I18n.Locale().id}:${server}:${time}:${left}`, () => {
         const busy = deps.busy(skey);
         const isOpen = deps.isOpen(skey);
-        const look = deps.VIEWS[goal.status];
+        const look = deps.VIEWS[isWaiting ? "waiting" : goal.status];
         const button = (icon, labelKey, onPress) =>
             ui.iconButton({
                 key: `goal-${labelKey}`,
@@ -71,7 +74,7 @@ menu.render = function (view, props, deps) {
                 onPress,
             });
         const command = (action) => () => deps.dispatch({ type: "command", key: skey, session: sid, action });
-        const title = I18n.T(look.label);
+        const title = I18n.T(look.label, { time: left });
         const line = [
             ui.row(
                 {
@@ -110,6 +113,7 @@ menu.render = function (view, props, deps) {
         if (isOpen) {
             parts.push(
                 ui.col({ key: "goal-details", w: "full", maxH: 280, scrollY: true, px: 12, pt: 10, pb: 4, gap: 10, role: "region", focusable: true, label: I18n.T("details") }, [
+                    ...(isWaiting ? [ui.text(I18n.T("waitingNote"), { ...LINE, color: "text-muted", wrap: true })] : []),
                     ui.text(goal.objective, { ...LINE, color: "text-chrome", wrap: true, selectable: true }),
                     ...list(I18n, "goal-done", "done", goal.finished, "\u2713", "status-success"),
                     ...list(I18n, "goal-left", "left", goal.left, "\u25CB", "text-muted"),

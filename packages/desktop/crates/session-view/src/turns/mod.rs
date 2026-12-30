@@ -38,7 +38,7 @@ pub(crate) use view::planned_group;
 use hittab_kit::model::{Assistant, Attachment, Notice, Part, ProseText, ReasoningText, ToolFileSummary, ToolPayload, ToolStatus, ToolSummary};
 
 use crate::activity::{events, rules};
-use crate::detail::{Category, Detail, Placement};
+use crate::detail::{Activity, Category, Detail, Placement};
 use phase::aborted;
 
 /// One entry of a turn: a step, or a notice that folds with its work.
@@ -591,9 +591,11 @@ pub(crate) fn fold_turn<'a>(
     let folded = phase == Phase::Listed && !acc.group.is_empty() && !all_thoughts(&acc.group);
     let (tail, tail_at) = if phase != Phase::Settled && ends_on_thought && !folded { acc.take_tail(tail_floor) } else { (Vec::new(), Vec::new()) };
     acc.flush();
+    // The line under the step list says what the agent is thinking, so no row says it a second time.
+    let spoken = phase == Phase::Listed && detail.get(Category::Thinking) == Activity { placement: Placement::Grouped, expanded: false };
     // A grouped thought with ink owns the same measured disclosure as a separate
     // thought. Stop only retires its shimmer; the clip and sticky anchor stay put.
-    if !tail.is_empty() {
+    if !tail.is_empty() && !spoken {
         acc.out.push(Block::Thought { key: thought_row_key(&tail, &tail_at, scope), steps: tail, at: tail_at, live });
     }
     acc.out

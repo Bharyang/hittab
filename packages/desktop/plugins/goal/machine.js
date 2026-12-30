@@ -52,6 +52,7 @@ machine.parse = function (v) {
         finished: words(v.finished),
         left: words(v.left),
         createdAt: typeof v.createdAt === "number" ? v.createdAt : null,
+        retryAt: typeof v.retryAt === "number" ? v.retryAt : null,
         updatedAt: typeof v.updatedAt === "number" ? v.updatedAt : 0,
     };
 };

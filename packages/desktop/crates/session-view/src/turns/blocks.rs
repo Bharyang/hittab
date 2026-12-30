@@ -175,6 +175,7 @@ pub fn thoughts<S: TimelineHost>(
         fade,
         crate::style::sticky_top(),
         None,
+        None,
     )
 }
 
@@ -189,6 +190,7 @@ pub(super) fn thoughts_in_row<S: TimelineHost>(
     fade: f32,
     sticky: f32,
     row_key: Option<&str>,
+    ran: Option<i64>,
 ) -> El {
     inner::thoughts_in_row_in(
         s.expanded(),
@@ -209,6 +211,7 @@ pub(super) fn thoughts_in_row<S: TimelineHost>(
                 open,
                 fade,
                 sticky,
+                ran,
             )
         },
     )
@@ -372,11 +375,11 @@ pub fn thought_row<S: TimelineHost>(
     fade: f32,
     pt: f32,
 ) -> El {
-    thought_row_with_stream(s, p, steps, &[], live, thinking, fade, pt)
+    thought_row_with_stream(s, p, steps, &[], live, thinking, fade, pt, None)
 }
 
 /// Like [`thought_row`], threading per-part incremental Markdown streaming metadata into
-/// [`crate::style::reasoning_body`].
+/// [`crate::style::reasoning_body`], and how many seconds the job has run (`ran`).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn thought_row_with_stream<S: TimelineHost>(
     s: &S,
@@ -387,6 +390,7 @@ pub(crate) fn thought_row_with_stream<S: TimelineHost>(
     thinking: bool,
     fade: f32,
     pt: f32,
+    ran: Option<i64>,
 ) -> El {
     let inner = thoughts_in_row(
         s,
@@ -398,6 +402,7 @@ pub(crate) fn thought_row_with_stream<S: TimelineHost>(
         fade,
         crate::style::sticky_top(),
         None,
+        ran,
     );
     inner::thought_row_wrap(inner, pt)
 }

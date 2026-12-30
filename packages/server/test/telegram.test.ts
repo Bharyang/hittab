@@ -74,6 +74,8 @@ function outside() {
       const said = JSON.stringify(body.messages)
       if (body.tools?.length && body.model === "chat" && said.includes("a broken AI"))
         return Response.json({ error: { message: "Your credit is used up" } }, { status: 401 })
+      if (body.tools?.length && body.model === "chat" && said.includes("a sleeping AI"))
+        return Response.json({ error: { message: "Down for a moment" } }, { status: 503, headers: { "x-should-retry": "false" } })
       if (body.tools?.length && body.model === "chat" && said.includes("a busy AI"))
         return Response.json({ error: { message: "Too many requests" } }, { status: 429, headers: { "retry-after": "300" } })
       if (body.tools?.length && text.includes("<background-result")) return new Response(`${say({ role: "assistant", content: "That search ended." })}${say({}, "stop")}data: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } })
@@ -83,6 +85,8 @@ function outside() {
       const answer =
         !body.tools?.length || last.role === "tool"
           ? say({ role: "assistant", content: last.role === "tool" ? (said.includes("look at the picture") ? "Here: ![shot](shot.png) ![other](../secret.png)" : `Tool said ${text}`) : "A title" }) + say({}, "stop")
+          : text.includes("now the reviewer") && said.includes("a sleeping AI")
+            ? say({ role: "assistant", content: '{"verdict":"done","reason":"It woke up."}' }) + say({}, "stop")
           : text.includes("change a file")
             ? call("write", { path: "hello.txt", content: "one\ntwo\n" })
           : text.includes("leave a step open")
@@ -391,6 +395,39 @@ it.live(
       yield* phone.shows("🤖 Backup model carries on", from)
       yield* phone.shows("Did it: Continue where you stopped", from)
       expect(phone.answered.at(-1)).toBe("backup")
+    }),
+  40_000,
+)
+
+it.live(
+  "says once that a goal tries again by itself, and goes on with another AI",
+  () =>
+    Effect.gen(function* () {
+      const { phone } = yield* connected()
+      const told = () => phone.sent.filter((x) => phone.text(x).includes("It stopped")).length
+      let from = phone.write("/goal Try a sleeping AI")
+      const stopped = yield* phone.shows("The goal isn't lost", from)
+      expect(phone.text(stopped)).toContain("❗ It stopped: Down for a moment")
+      expect(phone.text(stopped)).toContain("tries again by itself in")
+      expect(phone.buttons(stopped).map((x) => x.text)).toEqual(["▶️ Try now", "🤖 Switch AI"])
+      // Trying in vain again is no news.
+      const before = phone.asked.length
+      phone.tap(stopped, "Try now")
+      yield* Effect.promise(async () => {
+        for (let i = 0; i < 1_000 && phone.asked.length === before; i++) await Bun.sleep(10)
+      })
+      yield* Effect.sleep("1 second")
+      expect(phone.asked.length).toBeGreaterThan(before)
+      expect(told()).toBe(1)
+      from = phone.tap(stopped, "Switch AI")
+      const list = yield* phone.shows("It carries on with the one you tap", from)
+      const pages = phone.tap(list, "More models")
+      const page = yield* phone.find((x) => x.method === "editMessageText" && x.body.message_id === list.id, pages)
+      const shown = [list, { ...page, id: list.id }].find((x) => phone.buttons(x).some((y) => y.text === "Backup model"))!
+      from = phone.tap(shown, "Backup model")
+      yield* phone.shows("🎯 Goal done: It woke up.", from)
+      expect(phone.answered.at(-1)).toBe("backup")
+      expect(told()).toBe(1)
     }),
   40_000,
 )

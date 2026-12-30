@@ -11,13 +11,15 @@ ${background}
 Reply with exactly one line of JSON and nothing else, in one of these shapes:
 {"verdict":"done","reason":"<the evidence that the goal is met>","finished":["<a part of the goal that is done>"],"left":[]}
 {"verdict":"continue","reason":"<what is missing or wrong>","next_step":"<the next concrete step>","finished":["<a part of the goal that is done>"],"left":["<a part of the goal that is not done>"]}
-{"verdict":"blocked","reason":"<what the assistant needs from the user, or why the goal is impossible>"}
+{"verdict":"blocked","reason":"<what the assistant needs from the user, or why the goal is impossible>","left":["<a part of the goal the assistant can still work on without the user>"]}
 ${paused}${wait}
 Rules:
 - The user may have edited the goal partway. Judge only the objective above. Work done before the edit counts if it still fits.
-- The user reads "reason", "next_step", "finished" and "left", and may not write code. Write them in the user's language and in everyday words, as what they will see or be able to do, such as "The menu opens on phones". No file names, commands or code.
+- The user reads "reason", "next_step", "finished" and "left", and has never written code. Write them in the user's language and in everyday words, as what they will see or be able to do, however technical the conversation is. Leave out names from the code, commands, and the numbers of tests and builds.
+  - Not: "Search endpoint is cached and deployed, 8 tests pass". But: "The search answers at once".
+  - Not: "Webhook delivery is unverified". But: "Nobody has seen a payment arrive yet".
 - "finished" and "left" cover the whole goal, not only this round: at most 6 short items each, most important first. Put in "finished" only what the evidence shows.
 ${addedRule}- A goal, plan, checklist, roadmap or design document is not the work. When the objective asks to build, copy, add, improve or fix something, it is met only when that exists and was tried. Only an objective that asks for a document is met by one.
 - What the assistant's messages or documents say is still to do for this objective belongs in "left". While "left" has anything in it, the verdict is "continue".
 - "done" only when the evidence shows the whole goal is met. When in doubt, answer "continue".
-${pauseRule}- "blocked" only when the assistant cannot make progress without the user, such as a decision, credentials or a manual step, or when the goal cannot be achieved at all. Slow progress is not a blocker.
+${pauseRule}- "blocked" only when nothing is left that the assistant could do without the user, or when the goal cannot be achieved at all. A decision, a password, a payment or another manual step holds up only the part that needs it. While any other part of the goal can still be built, improved or checked, answer "continue", say in "left" what the user has to do too, and give the next part that can be done now as "next_step". Slow progress is not a blocker.

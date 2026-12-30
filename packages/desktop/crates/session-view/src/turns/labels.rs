@@ -45,14 +45,13 @@ fn part_width(part: &Part) -> f32 {
 
 /// How many of the parts fit before the arrow, and whether even the first alone is too wide. Reads the column's
 /// width, which outlives the row, so a row just mounted needs no second pass.
-fn fit<S: TimelineHost>(s: &S, session: &str, parts: &[Part], reserved: f32) -> (usize, bool) {
+fn fit<S: TimelineHost>(s: &S, session: &str, parts: &[Part]) -> (usize, bool) {
     let widths: Vec<f32> = parts.iter().map(part_width).collect();
-    let around = TRIGGER_CHEVRON_W + reserved;
-    let total = widths.iter().sum::<f32>() + around;
+    let total = widths.iter().sum::<f32>() + TRIGGER_CHEVRON_W;
     if !crate::tools::column_below(s, session, total) {
         return (parts.len(), false);
     }
-    let mut left = crate::tools::column_min(s, session, total) - around;
+    let mut left = crate::tools::column_min(s, session, total) - TRIGGER_CHEVRON_W;
     let fits = widths
         .iter()
         .take_while(|w| {
@@ -143,16 +142,9 @@ pub(super) fn activity_words<S: TimelineHost>(
     key: &str,
     a: &Activity,
     live: bool,
-    failed: bool,
 ) -> El {
     let motion = label_motion(s, key, live, || hash_activity(a));
-    let label = failed.then(|| crate::activity::script_notice::outcome_label(hittab_kit::model::Outcome::Error));
-    let reserved = label.as_deref().map_or(0.0, |t| crate::activity::tag_width(t) + 6.0);
-    let words = build_activity_words(p, key, &a.parts, fit(s, session, &a.parts, reserved), motion);
-    match label {
-        Some(t) => row().shrink().min_w(0.0).center_y().gap(6.0).child(words).child(crate::activity::tag(p, &t, true)),
-        None => words,
-    }
+    build_activity_words(p, key, &a.parts, fit(s, session, &a.parts), motion)
 }
 
 /// The label of a group with no calls and no work that runs on (`usedLabel`):
