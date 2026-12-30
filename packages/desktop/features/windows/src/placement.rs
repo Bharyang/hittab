@@ -20,6 +20,8 @@ use hittab_storage::WindowFrame as Frame;
 const DEFAULT_SIZE: (f32, f32) = (1280.0, 800.0);
 /// Desktop's Settings window size, in points, when none was saved (`windows/index.ts`, `hittab#67759`).
 const SETTINGS_DEFAULT_SIZE: (f32, f32) = (980.0, 720.0);
+/// Points kept free around a window that would fill its screen: its invisible borders reach past its content.
+const SCREEN_MARGIN: f32 = 16.0;
 /// Win32 places iconic (minimized) windows at `(-32000, -32000)` in physical desktop pixels.
 const WIN32_ICONIC_COORD: i32 = -32000;
 
@@ -402,7 +404,7 @@ pub fn from_logical(f: Frame, displays: &[Display]) -> Frame {
 /// - a maximized or full screen window whose display is still there opens on it, even when its
 ///   restored frame was left on another display (it was moved there maximized), its frame
 ///   centred there and no larger than it;
-/// - a frame that still fits on a display opens there;
+/// - a frame that still fits on a display opens there, above its taskbar;
 /// - otherwise (its display is gone, or the layout changed), the default size centred on the
 ///   primary display, keeping maximized and full screen.
 pub fn fit(f: Frame, displays: &[Display]) -> Option<Frame> {
@@ -418,47 +420,68 @@ pub fn fit(f: Frame, displays: &[Display]) -> Option<Frame> {
         return Some(Frame { x: Some(x + (w - width as i32) / 2), y: Some(y + (h - height as i32) / 2), width, height, ..f });
     }
     // A frame may hang a little off its display (the shadow's width, a window dragged to an edge).
-    if displays.iter().any(|d| within(bounds(d), 16)) {
-        return Some(f);
+    if let Some(d) = displays.iter().find(|d| within(bounds(d), 16)) {
+        return Some(above_taskbar(f, d));
     }
     let primary = displays.iter().find(|d| d.primary).or(displays.first())?;
-    let (w, h) = default_size(primary);
-    let x = primary.position.0 + (primary.size.0 as i32 - w as i32).max(0) / 2;
-    let y = primary.position.1 + (primary.size.1 as i32 - h as i32).max(0) / 2;
-    Some(Frame { x: Some(x), y: Some(y), width: w, height: h, display: Some(bounds(primary)), ..f })
+    Some(Frame { maximized: f.maximized, full_screen: f.full_screen, ..centred(primary, DEFAULT_SIZE) })
+}
+
+/// `f` moved up, and made lower where it has to be, until the taskbar of `d` covers none of it: the first window of
+/// earlier versions reached behind it, which hid the bottom row of the sidebar.
+fn above_taskbar(f: Frame, d: &Display) -> Frame {
+    let ((_, top), (_, room)) = free_area(d);
+    let bottom = top + room as i32;
+    let Some(y) = f.y.filter(|y| y + f.height as i32 > bottom) else { return f };
+    let height = if f.height > room { room.saturating_sub(pixels(d, SCREEN_MARGIN)) } else { f.height };
+    Frame { y: Some(y.min(bottom - height as i32).max(top)), height, ..f }
 }
 
 /// Where a window with nothing saved opens, as Desktop's first window does (a `BrowserWindow`
-/// 1280 × 800 with no position): centred across the primary display, at its top on macOS (AppKit
-/// keeps it under the menu bar), centred down it elsewhere.
+/// 1280 × 800 with no position): centred on the primary display, but at its top on macOS (AppKit
+/// keeps it under the menu bar).
 pub fn first(displays: &[Display]) -> Option<Frame> {
     let primary = displays.iter().find(|d| d.primary).or(displays.first())?;
-    let (w, h) = default_size(primary);
-    let x = primary.position.0 + (primary.size.0 as i32 - w as i32).max(0) / 2;
-    let y = if cfg!(target_os = "macos") { primary.position.1 } else { primary.position.1 + (primary.size.1 as i32 - h as i32).max(0) / 2 };
-    let display = [primary.position.0, primary.position.1, primary.size.0 as i32, primary.size.1 as i32];
-    Some(Frame { x: Some(x), y: Some(y), width: w, height: h, display: Some(display), ..Frame::default() })
+    let frame = centred(primary, DEFAULT_SIZE);
+    if cfg!(target_os = "macos") {
+        return Some(Frame { y: Some(primary.position.1), ..frame });
+    }
+    Some(frame)
 }
 
 /// Where a Settings window with nothing saved opens (980 x 720 points, centred on the primary
 /// display, matching Desktop's `openSettings`, `hittab#67759`).
 pub fn settings_default(displays: &[Display]) -> Option<Frame> {
     let primary = displays.iter().find(|d| d.primary).or(displays.first())?;
-    let (w, h) = size_on(primary, SETTINGS_DEFAULT_SIZE);
-    let x = primary.position.0 + (primary.size.0 as i32 - w as i32).max(0) / 2;
-    let y = primary.position.1 + (primary.size.1 as i32 - h as i32).max(0) / 2;
-    let display = [primary.position.0, primary.position.1, primary.size.0 as i32, primary.size.1 as i32];
-    Some(Frame { x: Some(x), y: Some(y), width: w, height: h, display: Some(display), ..Frame::default() })
+    Some(centred(primary, SETTINGS_DEFAULT_SIZE))
 }
 
-/// [`DEFAULT_SIZE`] in `d`'s pixels, no larger than `d`.
-fn default_size(d: &Display) -> (u32, u32) {
-    size_on(d, DEFAULT_SIZE)
+/// A window of `points`, no larger than the free area of `d`, in its middle.
+fn centred(d: &Display, points: (f32, f32)) -> Frame {
+    let ((left, top), (across, down)) = free_area(d);
+    let margin = pixels(d, SCREEN_MARGIN);
+    let width = pixels(d, points.0).min(across.saturating_sub(margin));
+    let height = pixels(d, points.1).min(down.saturating_sub(margin));
+    Frame {
+        x: Some(left + (across - width) as i32 / 2),
+        y: Some(top + (down - height) as i32 / 2),
+        width,
+        height,
+        display: Some([d.position.0, d.position.1, d.size.0 as i32, d.size.1 as i32]),
+        ..Frame::default()
+    }
 }
 
-fn size_on(d: &Display, points: (f32, f32)) -> (u32, u32) {
-    let px = |v: f32| (f64::from(v) * d.scale) as u32;
-    (px(points.0).min(d.size.0), px(points.1).min(d.size.1))
+/// The part of `d` that no taskbar covers. AppKit keeps windows clear of the menu bar and the Dock by itself.
+fn free_area(d: &Display) -> ((i32, i32), (u32, u32)) {
+    if cfg!(target_os = "macos") {
+        return (d.position, d.size);
+    }
+    d.work_area()
+}
+
+fn pixels(d: &Display, points: f32) -> u32 {
+    (f64::from(points) * d.scale) as u32
 }
 
 /// Delay after the last `App::on_placement` change before persisting the window frame.
