@@ -202,6 +202,53 @@ test("evicts an unresponsive registered service before starting its replacement"
   expect(await status(endpoint.url)).toMatchObject({ version: "test", pid: replacement.pid })
 })
 
+test("waits for a busy service instead of replacing it or starting another", async () => {
+  await using fixture = await serviceFixture()
+  const registration = fixture.registration
+  const existing = fixture.spawn("busy", "8")
+  await fixture.waitForFile()
+  const original = await Bun.file(registration).json()
+
+  const starts: EnsureReason[] = []
+  const endpoint = await run(
+    ensure(
+      {
+        file: registration,
+        version: "test",
+        command: fixture.command("record-start"),
+        onStart: (reason) => starts.push(reason),
+      },
+      { unresponsiveProbes: 30 },
+    ),
+  )
+
+  expect(endpoint.url).toBe(original.url)
+  expect(starts).toEqual([])
+  expect(existing.exitCode).toBe(null)
+  expect(await Bun.file(registration + ".started").exists()).toBe(false)
+})
+
+test("does not wait for a stopped service whose port no longer answers", async () => {
+  await using fixture = await serviceFixture()
+  const registration = fixture.registration
+  fixture.spawn("hanging")
+  await fixture.waitForFile()
+  const gone = Bun.spawn([process.execPath, "-e", ""])
+  await gone.exited
+  await writeFile(registration, JSON.stringify({ ...(await Bun.file(registration).json()), pid: gone.pid }))
+
+  const endpoint = await run(
+    ensure(
+      { file: registration, version: "test", command: fixture.command("delayed", "10") },
+      { unresponsiveProbes: 1_000 },
+    ),
+  )
+  const replacement = await Bun.file(registration).json()
+  fixture.track(replacement.pid)
+
+  expect(endpoint.url).toBe(replacement.url)
+})
+
 test("signals an unresponsive registered service process", async () => {
   await using fixture = await serviceFixture()
   const registration = fixture.registration

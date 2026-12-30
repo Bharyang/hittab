@@ -144,6 +144,23 @@ test("recovers when an unresponsive contender is evicted after a prior failure",
   expect((await Bun.file(fixture.registration).json()).pid).toBe(third)
 })
 
+test("waits for a busy service instead of replacing it or starting another", async () => {
+  await using fixture = await serviceFixture()
+  const registration = fixture.registration
+  const existing = fixture.spawn("busy", "8")
+  await fixture.waitForFile()
+  const original = await Bun.file(registration).json()
+
+  const endpoint = await ensure(
+    { file: registration, version: "test", command: fixture.command("record-start") },
+    { unresponsiveProbes: 30 },
+  )
+
+  expect(endpoint.url).toBe(original.url)
+  expect(existing.exitCode).toBe(null)
+  expect(await Bun.file(registration + ".started").exists()).toBe(false)
+})
+
 test("reports a bounded contender stderr tail with native promises", async () => {
   await using fixture = await serviceFixture()
   const registration = fixture.registration

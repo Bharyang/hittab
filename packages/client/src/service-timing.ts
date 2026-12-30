@@ -3,6 +3,7 @@ import { shutdownDeadline, shutdownLogFlush } from "./service.js"
 export type EnsureTiming = {
   readonly pollInterval: number
   readonly requestTimeout: number
+  readonly unresponsiveProbes: number
   readonly spawnDelay: number
   readonly maxSpawnDelay: number
   readonly promiseTimeout: number
@@ -19,6 +20,9 @@ const stopPollInterval = 50
 export const defaultEnsureTiming: EnsureTiming = {
   pollInterval: 25,
   requestTimeout: 2_000,
+  // A busy computer can keep a healthy service from answering for tens of seconds. Replacing it stops every command and
+  // agent it runs, so a running service has to miss a minute of probes in a row.
+  unresponsiveProbes: 30,
   spawnDelay: 5_000,
   maxSpawnDelay: 30_000,
   promiseTimeout: 120_000,

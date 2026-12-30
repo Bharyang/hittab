@@ -52,6 +52,7 @@ const FORCE_STOP_POLL_ATTEMPTS: u32 = FORCE_STOP_TIMEOUT_MS.div_ceil(STOP_POLL_I
 pub(super) struct EnsureTiming {
     pub(super) poll_interval: Duration,
     pub(super) request_timeout: Duration,
+    pub(super) unresponsive_probes: u32,
     pub(super) spawn_delay: Duration,
     pub(super) max_spawn_delay: Duration,
     pub(super) promise_timeout: Duration,
@@ -62,6 +63,9 @@ pub(super) struct EnsureTiming {
 pub(super) const DEFAULT_TIMING: EnsureTiming = EnsureTiming {
     poll_interval: Duration::from_millis(25),
     request_timeout: Duration::from_secs(2),
+    // A busy computer can keep a healthy service from answering for tens of seconds. Replacing it stops every command
+    // and agent it runs, so a running service has to miss a minute of probes in a row.
+    unresponsive_probes: 30,
     spawn_delay: Duration::from_secs(5),
     max_spawn_delay: Duration::from_secs(30),
     promise_timeout: Duration::from_secs(120),
@@ -120,6 +124,8 @@ const MAX_COOLDOWN_POLL_INTERVAL: Duration = Duration::from_millis(250);
 /// Consecutive non-HitTab HTTP `500` / unauthenticated `401` responses before treating a live
 /// registration as dangling and recruiting a fresh service without waiting out the cooldown.
 const NON_HITTAB_REJECT_ATTEMPTS: u32 = 3;
+/// Consecutive timeouts before the registration of a process that no longer runs is replaced.
+const STOPPED_PROBES: u32 = 3;
 /// Minimum interval between re-probes of a rejected `service.json` registration so a transiently
 /// failing incumbent that recovers without rewriting `service.json` is still adopted without
 /// hammering loopback while a contender boots.
@@ -584,7 +590,9 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
                     ProbeStreak::TimedOut { info: prev, count } if same_info(prev, current) => count + 1,
                     _ => 1,
                 };
-                if count >= 3 {
+                let limit =
+                    if process::is_alive(current.pid) { opts.timing.unresponsive_probes } else { STOPPED_PROBES };
+                if count >= limit {
                     eprintln!("hittab-rune: background service (pid {}) is unresponsive; replacing it", current.pid);
                     pty_handoff::clear(opts.file);
                     // Evict first so if `current.pid` is a contender of ours, its reaper reaps it immediately
@@ -700,7 +708,9 @@ pub(super) fn ensure(opts: &EnsureOptions<'_>, disposed: &AtomicBool) -> Result<
             // Match service-contender.ts:100-108: give a live booting registration one spawn
             // delay before competing, while a stale or rejected registration recruits at once.
             let live_reg = !dangling && info.as_ref().is_some_and(|i| process::is_alive(i.pid));
-            if pool.should_recruit(live_reg) {
+            // A silent service still holds its port, so another one could not take over.
+            let silent = live_reg && matches!(streak, ProbeStreak::TimedOut { .. });
+            if !silent && pool.should_recruit(live_reg) {
                 spawns = spawns.saturating_add(1);
                 let child_env = pty_handoff::environment(opts.file, opts.env);
                 let contender = Contender::spawn(opts.command, &child_env)?;
