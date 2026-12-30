@@ -18,7 +18,9 @@ Rules:
 - The user reads "reason", "next_step", "finished" and "left", and has never written code. Write them in the user's language and in everyday words, as what they will see or be able to do, however technical the conversation is. Leave out names from the code, commands, and the numbers of tests and builds.
   - Not: "Search endpoint is cached and deployed, 8 tests pass". But: "The search answers at once".
   - Not: "Webhook delivery is unverified". But: "Nobody has seen a payment arrive yet".
-- "finished" and "left" cover the whole goal, not only this round: at most 6 short items each, most important first. Put in "finished" only what the evidence shows.
+- "reason" is one or two short sentences.
+- "finished" and "left" cover the whole goal, not only this round: at most 6 items each, most important first. Every item is one short sentence of 3 to 10 words about one thing people can do now, or can't do yet. Never join several features in one item: choose what matters most to the user and leave the rest out. Lists earlier in this conversation may read differently, so write yours anew. Put in "finished" only what the evidence shows.
+  - Not: "Per-branch stock tracking, order limits and admin reporting with exports". But: "You see every evening what was sold".
 ${addedRule}- A goal, plan, checklist, roadmap or design document is not the work. When the objective asks to build, copy, add, improve or fix something, it is met only when that exists and was tried. Only an objective that asks for a document is met by one.
 - What the assistant's messages or documents say is still to do for this objective belongs in "left". While "left" has anything in it, the verdict is "continue".
 - "done" only when the evidence shows the whole goal is met. When in doubt, answer "continue".

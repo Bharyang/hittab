@@ -1118,12 +1118,12 @@ describe("goal plugin", () => {
     }),
   )
 
-  it.live("isn't done while the reviewer still lists parts of it", () =>
+  it.live("isn't done while the reviewer still lists parts of it, and names the first ones", () =>
     Effect.gen(function* () {
       const session = yield* project()
       const sessions = yield* Session.Service
       const verdicts = reviewer(
-        '{"verdict":"done","reason":"A goal document was added.","finished":["The plan"],"left":["The bot itself"]}',
+        '{"verdict":"done","reason":"A goal document was added.","finished":["It has a name.","It knows the prices","It says thanks","It has a face","It is fast"],"left":["Nobody has asked it anything yet"]}',
         '{"verdict":"done","reason":"The bot answers.","finished":["The bot"],"left":[]}',
       )
       yield* serve(verdicts.respond)
@@ -1131,6 +1131,10 @@ describe("goal plugin", () => {
       yield* sessions.wait(session.id)
       expect(verdicts.asked()).toBe(2)
       expect(yield* goal(session.id)).toMatchObject({ objective: "Build the bot", status: "complete", reason: "The bot answers." })
+      const messages = yield* sessions.messages({ sessionID: session.id, order: "asc" })
+      expect(messages.map((message) => message.type === "synthetic" && message.description)).toContain(
+        "Done so far: It has a name; It knows the prices; It says thanks; and 2 more. Still to do: Nobody has asked it anything yet. Carrying on.",
+      )
     }),
   )
 

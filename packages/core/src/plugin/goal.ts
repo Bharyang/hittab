@@ -36,6 +36,8 @@ export const REVIEW_WAIT = Duration.minutes(2)
 /** Minutes before each new try while the AI service is down. The last one repeats, for half a day in all. */
 export const RETRY_MINUTES = [1, 2, 5, 10, 20, 30] as const
 export const MAX_RETRIES = 28
+/** How many finished parts, and how many open ones, the timeline names between two rounds. */
+const SHOWN_PARTS = 3
 // Failures that pass without the user: the service is down, busy or out of reach, or its answer didn't arrive whole.
 const PASSING = new Set([
   "provider.internal",
@@ -872,8 +874,13 @@ function listed(title: string, items: ReadonlyArray<string> | undefined) {
 
 /** The timeline's line between two rounds, for someone who follows the goal without reading code. */
 function report(goal: State, next?: string) {
-  const line = (title: string, items: ReadonlyArray<string> | undefined) =>
-    items?.length ? `${title}: ${truncate(items.join("; "), 200)}. ` : ""
+  const line = (title: string, items: ReadonlyArray<string> | undefined) => {
+    if (!items?.length) return ""
+    // The most important come first. The goal's panel has them all.
+    const shown = items.slice(0, SHOWN_PARTS).map((item) => item.replace(/\.$/, ""))
+    const more = items.length - shown.length
+    return `${title}: ${[...shown, ...(more > 0 ? [`and ${more} more`] : [])].join("; ")}. `
+  }
   const left = line("Still to do", goal.left) || (next ? `Not finished yet: ${truncate(next, 200)} ` : "")
   return `${line("Done so far", goal.finished)}${left}Carrying on.`
 }
