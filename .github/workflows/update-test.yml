@@ -169,6 +169,12 @@ jobs:
           echo "now: $got"
           case $got in *"$VERSION"*) ;; *) echo "it did not update"; exit 1 ;; esac
           running || { echo "it updated and did not start again"; exit 1; }
+          if [ "$SYSTEM" = mac ]; then
+            # The system takes a moment to write its report and to tell the person.
+            sleep 45
+            shot later
+            python3 .github/release/mac-crashes.py
+          fi
           if [ "$TELEGRAM" = true ]; then
             for _ in $(seq 24); do grep -q "Done. This computer has HitTab $VERSION now" telegram.log && break; sleep 5; done
             cat telegram.log
