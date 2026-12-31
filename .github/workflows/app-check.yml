@@ -173,8 +173,11 @@ jobs:
           xdotool mousemove 760 718 click 1; sleep 0.5; xdotool type --delay 30 "Do this"; sleep 1; shot cat-8-writing
           xdotool key ctrl+a BackSpace; sleep 1; shot cat-8-empty-again
           tap 9-carries-on; sleep 8; shot cat-9-end
+          # Later the credit with the AI is used up. HitTab says so and the cat sleeps, until a click carries on.
+          curl -s http://127.0.0.1:5998/empty; type_in "Take your time" 10; sleep 8; shot cat-10-no-credit
+          curl -s http://127.0.0.1:5998/up; tap 11-carries-on; sleep 8; shot cat-11-end
           find "$HOME" -name 'hittab*.log' -exec cp {} shots/ \; || true
-          cat shots/model.log; grep -q "GOAL MET" shots/model.log; test "$(grep -c "CARRIED ON" shots/model.log)" = 1; exit 0
+          cat shots/model.log; grep -q "GOAL MET" shots/model.log; test "$(grep -c "CARRIED ON" shots/model.log)" = 2; exit 0
           fi
           if [ "$PARTS" = changes ]; then
           use standin/changes changes "Say hello in two languages" "${standin/\"stand-in\":{/\"changes\":{}"

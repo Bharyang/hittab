@@ -100,19 +100,20 @@ function answer(body) {
   return { text: shell ? "OTHER AGENT DONE" : "Browser check" }
 }
 
-// "/down" breaks the AI service until "/up" mends it.
-let down = false
+// "/down" breaks the AI service and "/empty" uses up the credit there, both until "/up".
+const refusals = { "/down": [503, "The AI is down for a moment"], "/empty": [402, "Insufficient Balance"] }
+let refusal
 
 createServer(async (request, response) => {
-  if (request.url === "/down" || request.url === "/up") {
-    down = request.url === "/down"
+  if (request.url in refusals || request.url === "/up") {
+    refusal = refusals[request.url]
     log("service", request.url)
     return response.writeHead(204).end()
   }
   let text = ""
   for await (const piece of request) text += piece
   if (request.method !== "POST") return response.writeHead(200, { "content-type": "application/json" }).end(`{"object":"list","data":[{"id":"stand-in","object":"model"}]}`)
-  if (down) return (log("REFUSED"), response.writeHead(503, { "content-type": "application/json" }).end('{"error":{"message":"The AI is down for a moment"}}'))
+  if (refusal) return (log("REFUSED", refusal[1]), response.writeHead(refusal[0], { "content-type": "application/json" }).end(JSON.stringify({ error: { message: refusal[1] } })))
   const body = JSON.parse(text)
   const next = answer(body)
   if (body.model === "changes" && next.tool) await new Promise((resolve) => setTimeout(resolve, 6000))
