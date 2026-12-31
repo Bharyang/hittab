@@ -17,6 +17,8 @@ const INSIDER = [
   /\b(?!(?:high|low|entry|sea|eye|ground|street|top|mid|next|senior|junior|beginner|expert)-)[a-z]+-level\b/gi,
   /\b(?:view-?ports?|breakpoints?|overflow(?:s|ed|ing)?|responsive (?:layouts?|designs?|issues?)|preview servers?)\b/gi,
   /\b(?:(?:main|header|app|vendor|css|js) (?:bundles?|chunks?)|(?:feature|cancellation|status) flags?|saved?(?:,| and) push(?:ed)?)\b/gi,
+  /\blatest main\b(?! (?:menu|page|screen|picture|image|photo|title|heading|course)s?\b)|\b(?:run|code|execution|call|fallback) paths?\b/gi,
+  /\b(?:concurrent (?:changes?|push(?:es)?|work|fix(?:es)?|runs?)|wir(?:e[sd]?|ing) (?:up|into|through))\b/gi,
   // People do know API keys: they paste them into the settings.
   /\bAPIs?\b(?! keys?\b)(?: (?:routes?|calls?|layers?|responses?|requests?)\b)?/g,
   /\b(?:JSON|SQL|CLI|SDK|ORM|CRUD|RPC|DOM|HTTP(?: \d{3})?|CI|MCP|QA)\b/g,
