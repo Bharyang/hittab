@@ -22,6 +22,7 @@ pub fn words(trouble: Trouble) -> Option<&'static str> {
         Trouble::NoModel => t!("rune.trouble.noModel"),
         Trouble::GoneModel => t!("rune.trouble.goneModel"),
         Trouble::Setup => t!("rune.trouble.setup"),
+        Trouble::TooLong => t!("rune.trouble.tooLong"),
     })
 }
 

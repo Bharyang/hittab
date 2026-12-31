@@ -76,13 +76,19 @@ pub enum Trouble {
     Setup = 16,
     /// HitTab's own website said it, in words for people.
     Told = 17,
+    /// The chat is longer than this AI can read, and no summary made it fit.
+    TooLong = 18,
 }
 
 impl Trouble {
-    const NAMED: [Trouble; 16] = [
+    const NAMED: [Trouble; 17] = [
         Self::UsedUp, Self::Offline, Self::Silent, Self::Lost, Self::Certificate, Self::Key, Self::Credit, Self::Busy,
         Self::Provider, Self::Refused, Self::Request, Self::Answer, Self::NoModel, Self::GoneModel, Self::Setup, Self::Told,
+        Self::TooLong,
     ];
+
+    /// How providers say that a chat is longer than their AI can read.
+    const TOO_LONG: [&str; 5] = ["context length", "context window", "too many tokens", "prompt is too long", "prompt too long"];
 
     /// The names HitTab's own website gives the refusals it writes itself.
     const TOLD: [&str; 9] = [
@@ -99,6 +105,8 @@ impl Trouble {
             _ if message.starts_with("This model isn't available right now.") => Self::Told,
             // Some providers answer an empty account as a wrong request or key.
             "provider.auth" | "provider.invalid-request" if message.contains("credit") => Self::Credit,
+            "provider.invalid-request" if Self::TOO_LONG.iter().any(|said| message.to_ascii_lowercase().contains(said)) => Self::TooLong,
+            "compaction.failed" => Self::TooLong,
             "provider.transport" if message.contains("NODE_EXTRA_CA_CERTS") => Self::Certificate,
             "provider.transport" if message.starts_with("Can't reach ") => Self::Offline,
             "provider.transport" if message.contains("ECONNREFUSED") => Self::Silent,

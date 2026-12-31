@@ -383,6 +383,7 @@ rune_register::register!(crate::stories::scenes::SCENE_LIST: crate::stories::sce
     }),
     // The AI gave up: the clear sentence, what the person can do and the provider's own message.
     ("failed-credit", |s| failed(s, "provider.quota", "Insufficient Balance")),
+    ("failed-long", |s| failed(s, "compaction.failed", "The compaction request cannot be reduced further without losing the latest exchange or checkpoint")),
     ("failed-told", |s| failed(s, "provider.internal", "This model isn't available right now. Try another model, or try again later.")),
     ("failed-offline", |s| failed(s, "provider.transport", "Can't reach api.deepseek.com. Check the network connection. (getaddrinfo ENOTFOUND api.deepseek.com)")),
     ("failed-request", |s| failed(s, "provider.invalid-request", "messages.14.content.0: This model does not support image input. Remove the image from the conversation, or choose a model that can look at pictures, then send the request again.")),

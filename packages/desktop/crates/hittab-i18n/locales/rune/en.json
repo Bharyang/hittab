@@ -1378,6 +1378,7 @@
   "rune.trouble.request": "This AI didn't accept the request. Another one might.",
   "rune.trouble.setup": "HitTab couldn't start this AI. Check it in Settings › Providers.",
   "rune.trouble.silent": "This AI isn't answering. If it runs on your own computer, start it first.",
+  "rune.trouble.tooLong": "This chat got too long for this AI. Start a new chat, or use another AI.",
   "rune.live.reading": "Reading the files",
   "rune.live.looking": "Looking through the project",
   "rune.live.editing": "Making changes",

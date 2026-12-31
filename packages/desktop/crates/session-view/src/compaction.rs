@@ -4,13 +4,13 @@
 //! Every compaction is a quiet divider: light gathers along its lines toward the label while it
 //! runs, the label reads Compacting, then Compacted, and pressing it opens the summary (Desktop's
 //! `quiet-compaction`). One that failed is loud: a divider opens it, a divider saying how it
-//! ended closes it, and an error card follows. One the server admitted but hasn't started is a
-//! divider of its own.
+//! ended closes it, and an error card follows where a person asked for it. One the server admitted
+//! but hasn't started is a divider of its own.
 
 use std::f32::consts::FRAC_PI_2;
 use std::sync::OnceLock;
 
-use hittab_kit::model::{Compaction, CompactionStatus, Tokens};
+use hittab_kit::model::{Compaction, CompactionStatus, Tokens, Trouble};
 use rune::{AnimExt, Color, Curve, Cursor, Cycle, Easing, Effect, El, LoopSpec, Spring, SpringPair, Transition, Tx, col, el, row, text};
 use rune::text::segmenter::grapheme_indices;
 
@@ -317,10 +317,12 @@ fn summary(c: &Compaction) -> &str {
     if c.status == CompactionStatus::Failed { "" } else { c.summary.trim() }
 }
 
-/// What a failure says in its card: none for a cancel or an interruption, which the divider says.
+/// What a failure says in its card: none for a cancel or an interruption, which the divider says,
+/// nor for an automatic one, since the run ends there and says why itself.
 fn error(c: &Compaction) -> Option<&str> {
-    let (ty, message) = c.error.as_ref().filter(|_| c.status == CompactionStatus::Failed)?;
-    (!matches!(ty.as_str(), "aborted" | "compaction.interrupted") && !message.is_empty()).then_some(message.as_str())
+    let (ty, message) = c.error.as_ref().filter(|_| c.manual && c.status == CompactionStatus::Failed)?;
+    let said = hittab_runtime::trouble::words(Trouble::of(ty, message, None)).unwrap_or(message);
+    (!matches!(ty.as_str(), "aborted" | "compaction.interrupted") && !message.is_empty()).then_some(said)
 }
 
 pub fn outcome(c: &Compaction) -> &'static str {
