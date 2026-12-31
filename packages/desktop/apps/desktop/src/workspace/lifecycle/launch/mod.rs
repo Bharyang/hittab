@@ -23,6 +23,8 @@ pub use boot::start_first_reads;
 pub use saved::{catalog as saved_catalog, gutters as saved_gutters, list as saved_list};
 #[cfg(windows)]
 pub use boot::warm_gpu_if_asked;
+#[cfg(target_os = "macos")]
+pub use boot::stage_warm::stage_warm_if_asked;
 
 /// Base address of the PE image this code is linked into (the exe, or `hittab-desktop.dll` in
 /// packaged thin-launcher builds).

@@ -567,11 +567,7 @@ pub fn run_native() {
     install::run_if_asked();
     launch::print_version_if_asked();
     #[cfg(target_os = "macos")]
-    rune::handoff::stage_warm_macos_if_asked(Some(&format!(
-        "hittab-rune {} ({})",
-        updater::build_version(),
-        updater::build_channel(),
-    )));
+    launch::stage_warm_if_asked();
     // SAFETY: called once on the main thread at startup before any worker thread is spawned;
     // scrubs `RUNE_READY_DIR`, `RUNE_UPDATE_*`, and `HITTAB_UPDATE_*` so child PTYs never inherit them.
     #[allow(unsafe_code)]
