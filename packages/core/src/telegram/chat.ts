@@ -26,6 +26,7 @@ import { Rpc } from "../rpc.js"
 import { Session } from "../session.js"
 import { SessionBackground } from "../session/background.js"
 import { SessionMessage } from "../session/message.js"
+import { SessionTrouble } from "../session/trouble.js"
 import { TelegramFormat } from "./format.js"
 import { TelegramLive } from "./live.js"
 import type { TelegramRelay } from "./relay.js"
@@ -824,7 +825,7 @@ export const make = (deps: Deps) => {
     const model = stopped && (yield* modelOf(stopped))
     const title = model && (yield* modelsIn(session.location.directory)).find((x) => x.id === model.id && x.providerID === model.providerID)?.name
     yield* say(
-      `⏳ ${title ?? "The AI"} isn't answering${sessionID === session.id ? "" : " a helper"} in ${name(session)}: ${TelegramFormat.line(error, 300)}\n\n${again} by itself. You can also switch to another AI now.`,
+      `⏳ ${title ?? "The AI"} isn't answering${sessionID === session.id ? "" : " a helper"} in ${name(session)}. ${error}\n\n${again} by itself. You can also switch to another AI now.`,
       {
         session: session.id,
         buttons: [
@@ -1326,7 +1327,8 @@ export const make = (deps: Deps) => {
       again !== undefined &&
         `⏳ The goal isn't lost. HitTab tries again by itself in ${TelegramLive.time(Math.max(again - now, 10_000))}, and goes on as soon as the AI answers.`,
       changed?.status === "complete" && `🎯 Goal done: ${changed.reason ?? changed.objective}`,
-      changed?.status === "paused" && `⏸ Goal paused: ${changed.reason ?? changed.objective}`,
+      changed?.status === "paused" &&
+        (error ? "⏸ The goal waits until you press Resume." : `⏸ Goal paused: ${changed.reason ?? changed.objective}`),
     ].filter(Boolean)
     const buttons = [
       ...(error || changed?.status === "paused"
@@ -1419,7 +1421,7 @@ export const make = (deps: Deps) => {
             ? Effect.void
             : doing(sessionID, () => TelegramLive.inner(event.data.metadata))
         if (event.type === "session.retry.scheduled")
-          return quietly(waiting(sessionID, event.data.attempt, event.data.at, event.data.error.message))
+          return quietly(waiting(sessionID, event.data.attempt, event.data.at, SessionTrouble.words(event.data.error)))
         if (event.type === "session.execution.started")
           return Effect.sync(() => void started.set(sessionID, DateTime.toEpochMillis(DateTime.makeUnsafe(event.created)))).pipe(
             Effect.andThen(quietly(showStarted(sessionID))),
@@ -1442,7 +1444,7 @@ export const make = (deps: Deps) => {
               Effect.flatMap((left) => (left.length > 0 ? sessions.resume(sessionID) : Effect.void)),
             ),
           )
-        const error = event.type === "session.execution.failed" ? event.data.error.message || "an error" : undefined
+        const error = event.type === "session.execution.failed" ? SessionTrouble.words(event.data.error) : undefined
         if (!error && !ran) return quietly(settle.pipe(Effect.andThen(settleWorking(sessionID))))
         return quietly(settle.pipe(Effect.andThen(finished(sessionID, error, ran, since))))
       }),

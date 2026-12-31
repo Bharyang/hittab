@@ -14,6 +14,7 @@ import { SessionContext } from "@hittab/core/session/context"
 import type { SessionEvent } from "@hittab/core/session/event"
 import type { SessionMessage } from "@hittab/core/session/message"
 import { SessionStore } from "@hittab/core/session/store"
+import { SessionTrouble } from "@hittab/core/session/trouble"
 import type { SessionError } from "@hittab/schema/session-error"
 import { LayerNode } from "@hittab/util/effect/layer-node"
 import { tempLocationLayer } from "../fixture/location"
@@ -235,7 +236,7 @@ describe("goal plugin waiting", () => {
   it.effect("keeps a goal paused that the restart can't bring back, or that the user stopped", () =>
     Effect.gen(function* () {
       const crashed = yield* run(earlier, { end: { outcome: "failed", error: { type: "aborted", message: "Too often." } } })
-      expect(crashed.goal()).toMatchObject({ status: "paused", reason: "The session failed: Too often." })
+      expect(crashed.goal()).toMatchObject({ status: "paused", reason: "Too often." })
       const stopped = yield* run(earlier, { end: { outcome: "interrupted" } })
       expect(stopped.goal()).toMatchObject({ status: "paused", stopped: true })
     }),
@@ -265,7 +266,7 @@ describe("goal plugin waiting", () => {
       expect(plugin.goal()?.retryAt).toBe(2 * 60_000)
 
       yield* Effect.forEach(Array.from({ length: GoalPlugin.MAX_RETRIES }), () => plugin.fail(down))
-      expect(plugin.goal()).toMatchObject({ status: "paused", reason: `The session failed: ${down.message}` })
+      expect(plugin.goal()).toMatchObject({ status: "paused", reason: SessionTrouble.words(down) })
     }),
   )
 
@@ -274,7 +275,7 @@ describe("goal plugin waiting", () => {
       const plugin = yield* run()
       yield* plugin.command("Ship the release")
       yield* plugin.fail({ type: "provider.auth", message: "The key is wrong." })
-      expect(plugin.goal()).toMatchObject({ status: "paused", reason: "The session failed: The key is wrong." })
+      expect(plugin.goal()).toMatchObject({ status: "paused", reason: SessionTrouble.words({ type: "provider.auth", message: "The key is wrong." }) })
 
       yield* plugin.command("resume")
       yield* plugin.fail(down)

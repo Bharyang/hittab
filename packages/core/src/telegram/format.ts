@@ -11,7 +11,7 @@ const ACTIONS: Readonly<Record<string, string>> = {
   webfetch: "open this web page",
   websearch: "search the web for this",
   external_directory: "use this folder outside of the project",
-  external_agent: "let another agent do this",
+  external_agent: "let another AI app do this",
   computer: "use your computer",
   artifact_publish: "publish this page",
   machine_forward: "connect to this computer",

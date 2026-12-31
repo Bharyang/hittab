@@ -16,6 +16,7 @@ import { SessionInbox } from "../session/inbox.js"
 import { SessionRunnerRetry } from "../session/runner/retry.js"
 import type { SessionMessage } from "../session/message.js"
 import { SessionStore } from "../session/store.js"
+import { SessionTrouble } from "../session/trouble.js"
 import ADDITION from "./goal/addition.txt"
 import CONTINUATION from "./goal/continuation.txt"
 import JUDGE from "./goal/judge.txt"
@@ -619,7 +620,8 @@ export const Plugin = define({
       const tries = (failures.get(sessionID) ?? 0) + 1
       if (!end.error || !PASSING.has(end.error.type) || tries > MAX_RETRIES) {
         failures.delete(sessionID)
-        return yield* settle(sessionID, goal, "paused", `The session failed: ${end.error?.message ?? "unknown error"}`)
+        const reason = end.error ? SessionTrouble.words(end.error) : "Something went wrong."
+        return yield* settle(sessionID, goal, "paused", reason)
       }
       failures.set(sessionID, tries)
       const wait = Duration.max(

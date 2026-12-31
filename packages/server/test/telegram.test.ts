@@ -419,7 +419,7 @@ it.live(
       const told = () => phone.sent.filter((x) => phone.text(x).includes("It stopped")).length
       let from = phone.write("/goal Try a sleeping AI")
       const stopped = yield* phone.shows("The goal isn't lost", from)
-      expect(phone.text(stopped)).toContain("❗ It stopped: Down for a moment")
+      expect(phone.text(stopped)).toContain("❗ It stopped: This AI has a problem on its side right now. (Down for a moment)")
       expect(phone.text(stopped)).toContain("tries again by itself in")
       expect(phone.buttons(stopped).map((x) => x.text)).toEqual(["▶️ Try now", "🤖 Switch AI"])
       // Trying in vain again is no news.
@@ -451,7 +451,7 @@ it.live(
       const { phone } = yield* connected()
       let from = phone.write("try a busy AI")
       const waiting = yield* phone.shows("Test model isn't answering", from)
-      expect(phone.text(waiting)).toContain("Too many requests")
+      expect(phone.text(waiting)).toContain("This AI is getting too many requests right now. (Too many requests)")
       expect(phone.text(waiting)).toContain("It tries again in")
       from = phone.tap(waiting, "Switch AI")
       yield* phone.shows("Choose the AI for", from)
