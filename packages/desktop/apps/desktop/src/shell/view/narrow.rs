@@ -93,7 +93,8 @@ pub(crate) struct Toolbar {
     pub effort: bool,
     /// The agent's button: its name, an icon, or gone (⌘. still cycles it).
     pub agent: Agent,
-    /// The model's name shows whole; otherwise it fades at its edge from `MODEL_FLOOR` down.
+    /// The model's name shows whole, after its provider; otherwise it stands alone and fades at its
+    /// edge from `MODEL_FLOOR` down.
     pub model_whole: bool,
     /// The dictation mic shows (⇧⌘M still dictates).
     pub mic: bool,

@@ -154,11 +154,13 @@ fn trigger_label<'a>(pk: &'a Pickers, sel: &'a ModelRef) -> TriggerLabel<'a> {
     }
 }
 
-/// Composer trigger for the model preset menu (`ModelPresetControl`).
+/// Composer trigger for the model preset menu (`ModelPresetControl`). Where the model's name has no
+/// room to show `whole`, its provider makes room for it.
 #[inline]
-pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool) -> El {
+pub fn trigger<S: PickerHost>(s: &S, p: &Pal, chevron: bool, whole: bool) -> El {
     let sel = s.selection();
-    let label = trigger_label(s.pickers(), &sel.model);
+    let mut label = trigger_label(s.pickers(), &sel.model);
+    label.provider = label.provider.filter(|_| whole);
     let open = s.pickers().open() == Some(Kind::Model);
     let button = trigger_inner(p, label, chevron, open, s.picker_uses_drawer(Kind::Model));
     button.on_press(|s: &mut S, tx: &mut Tx| {

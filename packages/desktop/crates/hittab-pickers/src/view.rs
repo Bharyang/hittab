@@ -497,7 +497,7 @@ pub fn triggers<S: PickerHost>(s: &S, p: &Pal) -> Vec<El> {
     }
     if s.picker_model_presets() {
         out.push(
-            super::presets::view::trigger(s, p, true)
+            super::presets::view::trigger(s, p, true, true)
                 .shrink()
                 .min_w(0.0),
         );

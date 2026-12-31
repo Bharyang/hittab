@@ -295,14 +295,14 @@ fn items_inner(
     out.extend(crate::approvals::trigger(s, p).map(hidden));
     out.extend(agent.map(hidden));
     if meta.presets {
-        out.push(hidden(hittab_pickers::presets::view::trigger(s, p, fold.chevrons).shrink().min_w(0.0)));
+        out.push(hidden(hittab_pickers::presets::view::trigger(s, p, fold.chevrons, fold.model_whole).shrink().min_w(0.0)));
     } else {
         out.push(hidden(
             hittab_pickers::view::model_trigger(
                 s,
                 p,
                 model,
-                m.provider.as_deref(),
+                m.provider.as_deref().filter(|_| fold.model_whole),
                 &m.model_name,
                 m.badge.as_ref().map(|(l, d)| (l.as_str(), *d)),
                 fold.chevrons,
