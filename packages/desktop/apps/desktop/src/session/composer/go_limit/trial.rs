@@ -44,7 +44,7 @@ pub(crate) fn leave_model(s: &mut App) {
 }
 
 /// Asks for the rest of the task, on the model the chat already uses.
-pub(super) fn carry_on(s: &mut App, tx: &mut Tx) {
+pub(crate) fn carry_on(s: &mut App, tx: &mut Tx) {
     dispatch(s, Event::Dismiss);
     if s.composer.text.trim().is_empty() {
         s.composer.insert(t!("rune.trial.resume.ask"));

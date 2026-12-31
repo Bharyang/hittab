@@ -173,8 +173,8 @@ impl PluginFsNetHost for App {
 
     fn goal_settlement_sink(&self) -> GoalSettlementSink {
         let queue = crate::plugin_host::runtime::event_wakes::goal_settlement_queue(self);
-        GoalSettlementSink::new(move |srv_id, sid, epoch, is_empty| {
-            queue.push(srv_id, sid, epoch, is_empty);
+        GoalSettlementSink::new(move |srv_id, sid, epoch, standing| {
+            queue.push(srv_id, sid, epoch, standing);
         })
     }
 }

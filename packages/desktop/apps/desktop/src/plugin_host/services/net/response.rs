@@ -4,6 +4,7 @@
 use hittab_kit::client::Server;
 use hittab_kit::model::ModelRef;
 use hittab_plugin_runtime::bindings::EncodeData as _;
+use hittab_plugin_runtime::dormant::GoalStanding;
 use hittab_plugin_runtime::js::{Completer, Data, JsError, JsResult, encode_uri, json_into_data, map};
 use hittab_plugin_spec as spec;
 
@@ -257,21 +258,13 @@ fn normalize_method(method: &str) -> &'static str {
     }
 }
 
-fn goal_response_is_empty(json: Option<&serde_json::Value>) -> Option<bool> {
+fn goal_standing(json: Option<&serde_json::Value>) -> Option<GoalStanding> {
     let obj = json?.as_object()?;
     let output = match obj.get("output") {
         Some(v) => v,
         None => obj.get("data")?.as_object()?.get("output")?,
     };
-    if output.is_null() {
-        return Some(true);
-    }
-    let has_goal = output
-        .as_object()
-        .and_then(|g| g.get("status"))
-        .and_then(serde_json::Value::as_str)
-        .is_some_and(|s| matches!(s, "active" | "paused" | "complete"));
-    has_goal.then_some(false)
+    GoalStanding::of(output)
 }
 
 type PluginResponse = (u16, Option<serde_json::Value>, String);
@@ -315,9 +308,9 @@ fn complete_plugin_response(
             let ok = (200..300).contains(&status);
             if ok
                 && let Some((srv_id, sid, epoch, queue)) = goal_probe
-                && let Some(is_empty) = goal_response_is_empty(json.as_ref())
+                && let Some(standing) = goal_standing(json.as_ref())
             {
-                queue.push(srv_id, sid, epoch, is_empty);
+                queue.push(srv_id, sid, epoch, standing);
             }
             let err = (!ok).then(|| {
                 json.as_ref()

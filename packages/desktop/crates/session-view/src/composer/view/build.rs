@@ -16,7 +16,7 @@ use crate::TimelineHost;
 use crate::palette::Pal;
 
 pub(super) type PadBuilder<'a> = &'a mut dyn FnMut(&Pal, &str) -> El;
-pub(super) type SubmitBuilder<'a> = &'a mut dyn FnMut(&Pal, &str, bool) -> El;
+pub(super) type SubmitBuilder<'a> = &'a mut dyn FnMut(&Pal, &str) -> El;
 
 pub(super) trait ComposerOps: 'static {
     fn composer_edit(&self) -> &TextEdit;
@@ -266,7 +266,7 @@ pub(super) fn composer_build_inner(
                 // thread-local, so it must run first within this build.
                 let trailing_items = s.composer_toolbar_trailing(p, scope);
                 let items = s.composer_toolbar_items(p, scope, busy);
-                let submit = if !docked { Some(make_submit(p, scope, shell)) } else { None };
+                let submit = if !docked { Some(make_submit(p, scope)) } else { None };
                 Some(toolbar_frame(face_tr, flight.as_deref(), items, trailing_items, submit))
             } else {
                 None

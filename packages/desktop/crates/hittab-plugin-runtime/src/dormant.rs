@@ -75,6 +75,32 @@ pub enum Wait {
     Next,
 }
 
+/// How a session's goal stands, as the server last said (`Goal.State["status"]`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GoalStanding {
+    /// It has none, as far as anyone knows.
+    #[default]
+    None,
+    Active,
+    Paused,
+    Complete,
+}
+
+impl GoalStanding {
+    /// Reads `goal` as `hittab.goal/get` answers it and `rpc.hittab.goal.changed` carries it.
+    pub fn of(goal: &serde_json::Value) -> Option<Self> {
+        if goal.is_null() {
+            return Some(Self::None);
+        }
+        match goal.get("status")?.as_str()? {
+            "active" => Some(Self::Active),
+            "paused" => Some(Self::Paused),
+            "complete" => Some(Self::Complete),
+            _ => None,
+        }
+    }
+}
+
 /// A dormant plugin's side of the host: its record, the server events kept for it, and when it
 /// starts unless used first.
 #[derive(Default)]

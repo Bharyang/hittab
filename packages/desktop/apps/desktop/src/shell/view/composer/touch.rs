@@ -3,7 +3,8 @@
 //! duplicate submit path. Its actions keep the field's focus so the keyboard doesn't collapse.
 use super::*;
 use crate::add_menu::Item;
-use session_view::composer::{ready, stopping};
+use session_view::TimelineHost as _;
+use session_view::composer::{Face, cat, face, press_face, ready};
 
 const LABEL: TextStyle = TextStyle::new(15.0, 530.0).lh(20.0);
 const SYMBOL: TextStyle = TextStyle::new(17.0, 440.0).mono().lh(20.0);
@@ -29,22 +30,24 @@ pub(super) fn mounted(s: &App) -> bool {
 }
 
 #[derive(Clone, Copy)]
-enum Delivery { Send, Stop, Steer, Queue }
+enum Delivery { Send, Pause, Resume, Steer, Queue }
 
 impl Delivery {
     fn label(self) -> &'static str {
         match self {
-            Self::Send => t!("ui.promptInput.send"), Self::Stop => t!("ui.promptInput.stop"),
+            Self::Send => t!("ui.promptInput.send"), Self::Pause => t!("automations.action.pause"),
+            Self::Resume => t!("automations.action.resume"),
             Self::Steer => t!("ui.promptInput.steer"), Self::Queue => t!("ui.promptInput.queue"),
         }
     }
 }
 
 pub(in crate::shell::view) fn bar(s: &App, p: &Pal) -> Option<El> {
+    let face = face(s);
     // Show the touch bar only while composing (composer focused) or while a run can be stopped,
     // while keeping `mounted(s)` / `composer_docked_actions()` true for the touch composer
     // (`packages/app/src/composer/editor/editor.tsx:144,465,531,637`, `hittab#69175`).
-    if !mounted(s) || (!s.composer.focused && !stopping(s)) { return None; }
+    if !mounted(s) || (!s.composer.focused && face != Face::Awake) { return None; }
     let shell = s.kernel.slots.get(&crate::add_menu::ADD_MENU).shell();
     // `h-14` under its 1 pt rule, `px-2`; the page's `p-px` root (`view::shell`) keeps it 1 pt in.
     let mut bar = row().key("composer-touch-bar").w_full().min_h(57.0).h(57.0).pt(1.0).px(8.0).gap(4.0).center_y()
@@ -71,7 +74,8 @@ pub(in crate::shell::view) fn bar(s: &App, p: &Pal) -> Option<El> {
     }
     let sendable = ready(s) || s.composer_dictating();
     let editing = s.composer_editing();
-    let (action, alternate) = if stopping(s) && !editing { (Delivery::Stop, None) }
+    let (action, alternate) = if face == Face::Awake && !editing { (Delivery::Pause, None) }
+        else if face == Face::Asleep { (Delivery::Resume, None) }
         else if !shell && editing { (Delivery::Queue, sendable.then_some(Delivery::Steer)) }
         else if !shell && sendable && s.composer_busy() {
             if s.settings.follow_up == crate::settings::FollowUp::Queue { (Delivery::Queue, Some(Delivery::Steer)) }
@@ -85,22 +89,19 @@ pub(in crate::shell::view) fn bar(s: &App, p: &Pal) -> Option<El> {
             }).child(text(alt.label()).font(LABEL).color(p.text)));
     }
     let submit = control(p, "touch-submit", action.label()).radius(12.0).px(16.0).gap(6.0);
-    let stop = matches!(action, Delivery::Stop);
-    let ink = if stop { p.text } else { session_view::composer::submit_ink(p, p.bg_base, sendable) };
-    let submit = if stop { submit.fill(p.layer1) } else { session_view::composer::submit_surface(submit, p, sendable) };
-    let mark = icon(if stop { &ic::STOP } else if shell { &ic::ARROW_UNDO_DOWN } else { &ic::ARROW_UP }, 16.0).color(ink);
-    let submit = if stop { submit.child(mark).child(text(action.label()).font(LABEL).color(ink)) }
-        else { submit.child(text(action.label()).font(LABEL).color(ink)).child(mark) };
+    let holds = matches!(action, Delivery::Pause | Delivery::Resume);
+    let ink = if holds { p.text } else { session_view::composer::submit_ink(p, p.bg_base, sendable) };
+    let submit = if holds { submit.fill(p.layer1) } else { session_view::composer::submit_surface(submit, p, sendable) };
+    let label = text(action.label()).font(LABEL).color(ink);
+    let submit = if holds {
+        let still = s.reduced_motion() || s.software_decorative_reduced();
+        submit.child(el().size(28.0, 28.0).child(cat(p, face, true, still))).child(label)
+    } else {
+        submit.child(label).child(icon(if shell { &ic::ARROW_UNDO_DOWN } else { &ic::ARROW_UP }, 16.0).color(ink))
+    };
     let surface = session_view::composer::submit_id(s, "touch-submit");
-    Some(bar.child(if sendable || stop {
-        submit.on_press(move |s: &mut App, tx: &mut Tx| {
-            if stop {
-                session_view::composer::stop_from_click(s, surface, tx);
-            } else {
-                s.send(tx);
-                session_view::composer::record_send_click(s, surface, tx);
-            }
-        })
+    Some(bar.child(if sendable || holds {
+        submit.on_press(move |s: &mut App, tx: &mut Tx| press_face(s, face, surface, tx))
     } else {
         submit.disabled(true)
     }))

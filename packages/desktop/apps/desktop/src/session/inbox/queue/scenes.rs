@@ -24,10 +24,23 @@ pub(super) fn scene(s: &mut App, n: usize, ask: bool) {
     }
 }
 
+/// The `paused*` scenes: the person stopped the open session's work.
+fn paused_scene(s: &mut App) {
+    crate::scenes::busy_scene(s);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let Some(step) = s.transcripts.get(&id).and_then(|t| t.messages.last()).map(|m| m.id().to_owned()) else { return };
+    s.running.remove(&id);
+    s.apply_event("session.step.failed", &json!({ "sessionID": &id, "assistantMessageID": step, "error": { "type": "aborted", "message": "Step interrupted" } }));
+}
+
 /// The `goal*` scenes: the open session follows a goal, with `n` prompts queued. A `waiting` goal is
-/// active, and tries again soon because the AI service failed.
+/// active, and tries again soon because the AI service failed. It and a paused one have no run.
 fn goal_scene(s: &mut App, n: usize, status: &str) {
-    scene(s, n, false);
+    if status == "active" {
+        scene(s, n, false);
+    } else {
+        crate::scenes::open_settled(s);
+    }
     let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0);
     let goal = json!({
@@ -400,6 +413,12 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("goal-queue", |s| goal_scene(s, 2, "active")),
     ("goal-paused", |s| goal_scene(s, 0, "paused")),
     ("goal-waiting", |s| goal_scene(s, 0, "waiting")),
+    // A stopped chat's sleeping cat, and its Send again once there are words.
+    ("paused", paused_scene),
+    ("paused-typing", |s| {
+        paused_scene(s);
+        s.composer.insert("Make the buttons bigger too");
+    }),
     ("goal-round", |s| round_scene(s, "Done so far\n✓ Customers can log in\n✓ The menu works on phones\nStill to do\n○ Customers can pay by card\n○ Receipts go out by email\nCarrying on.")),
     ("goal-round-long", |s| {
         let done = "✓ Customers can make an account, log in and change their password when they forget it\n✓ The menu works on phones\n✓ People can fill a basket\n✓ and 3 more";

@@ -435,7 +435,7 @@ fn composer_body_hash(
                 || crate::plugin_host::has_slot(s, hittab_plugin_spec::SlotName::ComposerToolbar))
                 .then_some(route_id),
             is_session_route,
-            busy,
+            (busy, crate::stop::work(s)),
             has_queued,
             has_queue_rows,
             editing,

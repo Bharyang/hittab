@@ -16,6 +16,7 @@ use hittab_kit::async_task::BoxFuture;
 use hittab_kit::client::Server;
 use hittab_kit::model::ModelRef;
 use hittab_plugin_runtime::capabilities::{self, CapabilitySet};
+use hittab_plugin_runtime::dormant::GoalStanding;
 use hittab_plugin_runtime::js::{Completer, JsError, JsResult};
 use hittab_plugin_runtime::sources::Tier;
 use hittab_plugin_spec as spec;
@@ -37,15 +38,15 @@ pub(super) type RequireCap = Box<dyn Fn(spec::Capability, &str) -> JsResult<()>>
 
 /// Opaque one-shot sink recording a settled `hittab.goal/get` probe into the host's dormant
 /// settlement queue without exposing desktop-only `event_wakes` types.
-pub(super) struct GoalSettlementSink(Box<dyn FnOnce(String, String, u64, bool) + Send>);
+pub(super) struct GoalSettlementSink(Box<dyn FnOnce(String, String, u64, GoalStanding) + Send>);
 
 impl GoalSettlementSink {
-    pub(super) fn new(f: impl FnOnce(String, String, u64, bool) + Send + 'static) -> Self {
+    pub(super) fn new(f: impl FnOnce(String, String, u64, GoalStanding) + Send + 'static) -> Self {
         Self(Box::new(f))
     }
 
-    pub(super) fn push(self, server_id: String, session_id: String, epoch: u64, is_empty: bool) {
-        (self.0)(server_id, session_id, epoch, is_empty);
+    pub(super) fn push(self, server_id: String, session_id: String, epoch: u64, standing: GoalStanding) {
+        (self.0)(server_id, session_id, epoch, standing);
     }
 }
 

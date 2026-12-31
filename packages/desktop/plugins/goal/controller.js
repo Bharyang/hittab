@@ -393,6 +393,22 @@ controller.create = function (deps) {
         return null;
     }
 
+    // Pause and Resume as commands: the send button's cat runs them, and so does the palette.
+    function isStanding(status) {
+        const session = Sessions.Routed();
+        const goal = session == null ? null : machine.goal(state, keyFor(session.id));
+        return goal != null && goal.status === status;
+    }
+
+    function runAction(action, status) {
+        if (!isStanding(status)) {
+            return false;
+        }
+        const session = Sessions.Routed();
+        dispatch({ type: "command", key: keyFor(session.id), session: session.id, action });
+        return null;
+    }
+
     return {
         I18n,
         changed,
@@ -415,6 +431,8 @@ controller.create = function (deps) {
         isClearHidden,
         isClearEnabled,
         runClear,
+        isStanding,
+        runAction,
     };
 };
 

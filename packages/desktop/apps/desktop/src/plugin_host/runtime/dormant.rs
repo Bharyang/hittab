@@ -37,7 +37,7 @@ pub(in crate::plugin_host) use hittab_feature_plugin_dormancy::dormant::core::la
 use super::dormant_sweep;
 use super::event_wakes;
 pub(crate) use super::event_wakes::{
-    buffer_deferred_event, bump_goal_epoch, composer_pill_needs_wake, goal_epoch, goal_needs_wake,
+    buffer_deferred_event, bump_goal_epoch, composer_pill_needs_wake, goal_epoch, goal_needs_wake, goal_standing,
     invalidate_goal_server, launchers_visible, note_badge_scope, on_server_event,
     prune_mismatched_badges, wake_for_pane,
 };

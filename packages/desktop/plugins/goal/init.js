@@ -123,4 +123,19 @@ module.exports = plugin.defineWindow((ctx) => {
         enabled: () => shared.hasGoal && getController().isClearEnabled(),
         run: () => (shared.hasGoal ? getController().runClear() : false),
     });
+
+    for (const [id, status] of [
+        ["pause", "active"],
+        ["resume", "paused"],
+    ]) {
+        ctx.AddCommand({
+            id,
+            title: I18n.T(id),
+            keywords: "goal",
+            section: "session",
+            requiresSession: true,
+            hidden: () => !shared.hasGoal || !getController().isStanding(status),
+            run: () => (shared.hasGoal ? getController().runAction(id, status) : false),
+        });
+    }
 });

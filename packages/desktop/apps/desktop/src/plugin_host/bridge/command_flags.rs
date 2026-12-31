@@ -65,8 +65,8 @@ fn lookup(plugin_id: &str, key: &str, flag: &str) -> Option<NativeFlag> {
         // `plugins/usage/init.js`: `enabled: () => Composer.Active() || Server.IsLive()`.
         ("usage", "usage.view", "enabled") => Some(NativeFlag::ComposerOrLive),
         // `plugins/goal/init.js`: `goal` stays awake whenever the routed session has a goal;
-        // while dormant, the routed session has no goal so `goal.clear` is hidden and disabled.
-        ("goal", "goal.clear", "hidden") => Some(NativeFlag::AlwaysTrue),
+        // while dormant, the routed session has no goal so its commands are hidden and disabled.
+        ("goal", "goal.clear" | "goal.pause" | "goal.resume", "hidden") => Some(NativeFlag::AlwaysTrue),
         ("goal", "goal.clear", "enabled") => Some(NativeFlag::AlwaysFalse),
         // `plugins/media/init.js`: `enabled = () => Diagnostics.Get("media.enabled") === "on"`.
         ("media", "media.open", "enabled") => Some(NativeFlag::TranscriptMediaEnabled),

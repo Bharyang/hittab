@@ -67,6 +67,7 @@ function changing(messages) {
   const recent = messages.slice(messages.findLastIndex((message) => message.role === "assistant") + 1).filter((message) => message.role === "user")
   const said = recent.length > 0 ? recent.map(words).join("\n") : words(messages.findLast((message) => message.role === "user"))
   const ran = recent.length === 0
+  if (said.includes("Go on with the task")) return (log("CARRIED ON"), { text: "I carried on, and it's done." })
   if (said.includes("Do this first")) return (log("DID FIRST"), { text: "That one came first." })
   if (said.includes("Do this later")) return (log("DID LATER"), { text: "And this one came after it." })
   if (said.includes("Leave a preview running"))

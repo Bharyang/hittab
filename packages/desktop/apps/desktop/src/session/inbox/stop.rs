@@ -7,13 +7,19 @@
 //! confirmed within `hittab_runtime::machines::stop::CONFIRM_SECS`, puts the run back and says so. Each stop has its attempt,
 //! which its interrupt's answer carries back (`Ticket`), so the answer to an earlier stop never
 //! touches a later one.
+//!
+//! A stop reads as a pause: the same button then carries on ([`wake`]), with the paused goal or
+//! with the task that was stopped.
 
 use hittab_kit::client::{Ticket, TicketKind, Write};
 use hittab_kit::model::Message;
+use hittab_plugin_runtime::dormant::GoalStanding;
 use hittab_runtime::machines::stop::{Effect, Event, Readiness, StopMachine};
 use rune::machine::Attempt;
 use serde_json::json;
+use session_view::composer::Work;
 
+use crate::plugin_host::dormant::goal_standing;
 use crate::send_failed::State as SendState;
 use crate::{App, Route, Source};
 
@@ -216,10 +222,47 @@ pub fn key(s: &mut App, ev: &rune::KeyEvent, tx: &mut rune::Tx) -> bool {
     s.stopping(&id)
 }
 
-/// A press of Stop: everything it changes starts in this frame. Stop's square shrinks into
-/// Send's arrow, Working goes, and Interrupted rises into its place ([`interrupted`]).
+/// What the open session's work is doing. A goal goes on by itself between two rounds, and when
+/// it waits to try again, so its session works then too.
+pub(crate) fn work(s: &App) -> Work {
+    let Route::Session { id, .. } = rune::Tracked::untracked(&s.route) else { return Work::Done };
+    if s.busy(id) {
+        return Work::Going;
+    }
+    let _paused = rune::tracked::Paused::new();
+    match goal_standing(s, id) {
+        GoalStanding::Paused => Work::Paused,
+        GoalStanding::Active if !s.stops.has(id) => Work::Going,
+        _ if session_view::run_state::derive_raw(s, id).stopped() => Work::Paused,
+        _ => Work::Done,
+    }
+}
+
+/// A press of Pause: everything it changes starts in this frame. The button's cat falls asleep,
+/// Working goes, and Interrupted rises into its place ([`interrupted`]). Between two rounds there
+/// is no run to stop, so the goal itself pauses.
 pub fn press(s: &mut App, tx: &mut rune::Tx) {
+    let waits = matches!(
+        rune::Tracked::untracked(&s.route),
+        Route::Session { id, .. } if !s.busy(id) && goal_standing(s, id) == GoalStanding::Active
+    );
+    if waits {
+        crate::plugin_host::run_command(s, "goal.pause", tx);
+        return;
+    }
     s.stop_tx(tx);
+}
+
+/// A press of Resume. While a stop settles it does nothing: the server still ends that run.
+pub(crate) fn wake(s: &mut App, tx: &mut rune::Tx) {
+    let Route::Session { id, .. } = (*s.route).clone() else { return };
+    if s.stopping(&id) {
+        return;
+    }
+    let resumes = goal_standing(s, &id) == GoalStanding::Paused && crate::plugin_host::run_command(s, "goal.resume", tx);
+    if !resumes {
+        crate::go_limit::trial::carry_on(s, tx);
+    }
 }
 
 /// Whether steer or compaction work waits in `inbox` for the resumed run to deliver it.

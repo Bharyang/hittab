@@ -1,13 +1,15 @@
 //! Shared HitTab session composer (`p254`): HitTab (Rune)'s auto-growing editor (`180pt` cap
 //! with internal edge-faded scroll), attachment chips & image paste, prompt history (`history`),
-//! `+` attach button, and instant Send / Stop button with `stop_glyph_swap()`.
+//! `+` attach button, and the Send / Pause / Resume button (`cat`).
 
 pub mod attachments;
+mod cat;
 mod field_menu;
 mod view;
+pub use cat::{Face, cat};
 pub use hittab_runtime::composer_mode as mode;
 pub use hittab_ui::prompt_history as history;
-pub use hittab_ui::widgets::{submit_button, submit_ink, submit_surface};
+pub use hittab_ui::widgets::{submit_ink, submit_surface};
 pub use view::{composer, composer_in, composer_with_region, request_dock};
 
 use hittab_kit::client::PathAttachment;
@@ -59,7 +61,7 @@ mod ops {
     use hittab_kit::model::{Attachment, Inbox, Transcript};
     use rune::{TextEdit, Tx};
 
-    use super::{ComposerHost, attachments};
+    use super::{ComposerHost, Work, attachments};
     use crate::TimelineHost;
     use crate::jump::Ends;
     use crate::working::Working;
@@ -117,8 +119,7 @@ mod ops {
     pub(super) trait ComposerOps: 'static {
         fn composer_edit(&self) -> &TextEdit;
         fn composer_edit_mut(&mut self) -> &mut TextEdit;
-        fn composer_busy(&self) -> bool;
-        fn composer_stop(&mut self, tx: &mut Tx);
+        fn composer_work(&self) -> Work;
         fn composer_attachments(&self) -> &[Attachment];
         fn composer_paste_attachment(&mut self, attachment: Attachment) -> bool;
         fn composer_accepts_images(&self) -> bool;
@@ -147,8 +148,7 @@ mod ops {
         fn composer_edit_mut(&mut self) -> &mut TextEdit {
             <S as ComposerHost>::composer_edit_mut(self)
         }
-        fn composer_busy(&self) -> bool { <S as ComposerHost>::composer_busy(self) }
-        fn composer_stop(&mut self, tx: &mut Tx) { <S as ComposerHost>::composer_stop(self, tx); }
+        fn composer_work(&self) -> Work { <S as ComposerHost>::composer_work(self) }
         fn composer_attachments(&self) -> &[Attachment] {
             <S as ComposerHost>::composer_attachments(self)
         }
@@ -384,9 +384,9 @@ pub fn dock<S: ComposerHost>(s: &S, p: &Pal) -> El {
 
 pub use hittab_ui::style::composer_fill;
 
-/// The two glyphs of the submit button changing places: the leaving one shrinks away as the
-/// arriving one grows in, quickly and without bounce.
-pub fn stop_glyph_swap() -> Transition {
+/// Two faces of the button changing places: the leaving one shrinks away as the arriving one
+/// grows in, quickly and without bounce.
+fn stop_glyph_swap() -> Transition {
     Transition::scale(0.5)
         .allow_small_scale()
         .springs(SpringPair::new(Spring::new(0.2, 0.0), Spring::new(0.14, 0.0)))
@@ -485,7 +485,14 @@ pub trait ComposerHost: TimelineHost {
     fn composer_active_attachment(&self) -> Option<String> { None }
     /// Inserts an inline `@` mention pill for composer attachment `key` (`hittab#68157`).
     fn composer_mention_attachment(&mut self, _key: &str, _tx: &mut Tx) {}
+    /// What the open chat's work is doing, which the button shows while nothing is written.
+    fn composer_work(&self) -> Work {
+        if self.composer_busy() { Work::Going } else { Work::Done }
+    }
+    /// Pauses the work that goes on.
     fn composer_stop(&mut self, tx: &mut Tx);
+    /// Carries on with the paused work.
+    fn composer_wake(&mut self, _tx: &mut Tx) {}
 
     fn composer_attachments(&self) -> &[Attachment] { &[] }
     /// Shared surface for the first file card when a file-only draft goes to the queue.
@@ -596,28 +603,48 @@ fn ready_inner(s: &dyn ops::ComposerOps) -> bool {
     !s.composer_edit().text.trim().is_empty() || (has_extra && !s.composer_shell_mode())
 }
 
-/// Whether Send shows as Stop: the open session is busy and there's nothing to send.
+/// What the open chat's work is doing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Work {
+    /// Nothing runs, and nothing waits to go on.
+    #[default]
+    Done,
+    /// The agent works, or its goal goes on by itself in a moment.
+    Going,
+    /// The person paused it.
+    Paused,
+}
+
+/// What the button shows: Send while there is something to send, else what the work is doing. A
+/// shell command never carries on with the work, so a paused chat keeps Send in shell mode.
 #[inline]
-pub fn stopping<S: ComposerHost>(s: &S) -> bool { stopping_inner(s) }
+pub fn face<S: ComposerHost>(s: &S) -> Face { face_inner(s) }
 
 #[inline(never)]
-fn stopping_inner(s: &dyn ops::ComposerOps) -> bool {
-    s.composer_busy() && !ready_inner(s) && !s.composer_dictating()
+fn face_inner(s: &dyn ops::ComposerOps) -> Face {
+    let (shell, writing) = (s.composer_shell_mode(), ready_inner(s) || s.composer_dictating());
+    match s.composer_work() {
+        Work::Going if !writing => Face::Awake,
+        Work::Paused if !writing && !shell => Face::Asleep,
+        _ if shell => Face::Run,
+        _ => Face::Send,
+    }
 }
 
 /// Match packages/app/src/composer/editor/editor.tsx's 400 ms double-click
-/// protection, scoped to one button and one pair of pointer presses.
-pub const STOP_AFTER_SEND_SECS: f64 = 0.4;
+/// protection, scoped to one button and one pair of pointer presses: the button changes what it
+/// does under the pointer, so a double click's second press must not undo its first.
+const DOUBLE_CLICK_SECS: f64 = 0.4;
 
 #[derive(Clone, Copy, Default)]
-enum StopGuard {
+enum ClickGuard {
     #[default]
     Ready,
-    Sent { surface: u64, at: f64, point: rune::PointerEvent },
+    Pressed { surface: u64, at: f64, point: rune::PointerEvent },
 }
 
 thread_local! {
-    static SUBMIT_STOP_GUARD: std::cell::Cell<StopGuard> = const { std::cell::Cell::new(StopGuard::Ready) };
+    static CLICK_GUARD: std::cell::Cell<ClickGuard> = const { std::cell::Cell::new(ClickGuard::Ready) };
 }
 
 /// Capture the mounted button, then resolve its session at press time. Send
@@ -641,35 +668,36 @@ fn submit_target(s: &dyn ops::ComposerOps, surface: u64) -> u64 {
     hash.finish()
 }
 
-#[inline]
-pub fn record_send_click<S: ComposerHost>(s: &S, surface: u64, tx: &Tx) {
-    record_send_click_inner(s, surface, tx);
+/// A press on the button `surface` while it showed `face`, which says what to do.
+pub fn press_face<S: ComposerHost>(s: &mut S, face: Face, surface: u64, tx: &mut Tx) {
+    match face {
+        Face::Awake | Face::Asleep if is_second_click(s, surface, tx) => return,
+        Face::Awake => s.composer_stop(tx),
+        Face::Asleep => s.composer_wake(tx),
+        Face::Send | Face::Run if s.composer_shift_held() => s.composer_send_in_place(tx),
+        Face::Send | Face::Run => s.composer_send(tx),
+    }
+    record_click(s, surface, tx);
 }
 
 #[inline(never)]
-fn record_send_click_inner(s: &dyn ops::ComposerOps, surface: u64, tx: &Tx) {
-    SUBMIT_STOP_GUARD.set(match tx.press_point() {
-        Some(point) => StopGuard::Sent { surface: submit_target(s, surface), at: s.clock(), point },
-        None => StopGuard::Ready,
+fn record_click(s: &dyn ops::ComposerOps, surface: u64, tx: &Tx) {
+    CLICK_GUARD.set(match tx.press_point() {
+        Some(point) => ClickGuard::Pressed { surface: submit_target(s, surface), at: s.clock(), point },
+        None => ClickGuard::Ready,
     });
 }
 
-#[inline]
-pub fn stop_from_click<S: ComposerHost>(s: &mut S, surface: u64, tx: &mut Tx) {
-    stop_from_click_inner(s, surface, tx);
-}
-
 #[inline(never)]
-fn stop_from_click_inner(s: &mut dyn ops::ComposerOps, surface: u64, tx: &mut Tx) {
+fn is_second_click(s: &dyn ops::ComposerOps, surface: u64, tx: &Tx) -> bool {
     // Consume once. Rune pairs clicks within four window points. Keyboard and
-    // accessibility activation have no press point and always reach Stop.
-    if let StopGuard::Sent { surface: sent, at, point } = SUBMIT_STOP_GUARD.take()
-        && sent == submit_target(s, surface) && (0.0..STOP_AFTER_SEND_SECS).contains(&(s.clock() - at))
-        && let Some(p) = tx.press_point()
-        && p.pointer_kind() == point.pointer_kind() && p.pointer_id() == point.pointer_id()
-        && (p.window_x - point.window_x).hypot(p.window_y - point.window_y) <= 4.0
-    {
-        return;
-    }
-    s.composer_stop(tx);
+    // accessibility activation have no press point and are never a second click.
+    let ClickGuard::Pressed { surface: pressed, at, point } = CLICK_GUARD.take() else { return false };
+    pressed == submit_target(s, surface)
+        && (0.0..DOUBLE_CLICK_SECS).contains(&(s.clock() - at))
+        && tx.press_point().is_some_and(|p| {
+            p.pointer_kind() == point.pointer_kind()
+                && p.pointer_id() == point.pointer_id()
+                && (p.window_x - point.window_x).hypot(p.window_y - point.window_y) <= 4.0
+        })
 }

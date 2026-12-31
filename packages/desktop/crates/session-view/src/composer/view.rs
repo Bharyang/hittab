@@ -2,14 +2,10 @@ mod build;
 
 use std::borrow::Cow;
 
-use rune::{Color, El, TextEdit, TextStyle, Transition, col, el, icon, row};
-use rune_theme_opencode::icons as ic;
+use rune::{Color, El, TextEdit, TextStyle, Transition, col, el, row};
 
-use super::{
-    COMPOSER_MAX_H, ComposerHost, RADIUS, attachments, composer_fill, field_menu,
-    ready, record_send_click, stop_from_click, stop_glyph_swap, stopping, submit_button,
-    submit_ink,
-};
+use super::{COMPOSER_MAX_H, ComposerHost, Face, RADIUS, attachments, cat, composer_fill, face, field_menu, press_face, ready};
+use crate::focus::FocusExt as _;
 use crate::palette::{Elevate as _, Pal};
 use crate::user_parts::composer_pill_style;
 
@@ -65,36 +61,28 @@ fn apply_card_surface_in(
 }
 
 #[inline(never)]
-fn submit_button_face(p: &Pal, stop: bool, shell: bool, live: bool) -> El {
-    let glyph = match (stop, shell) {
-        (true, _) => icon(&ic::STOP, 16.0).key("stop-glyph"),
-        (false, true) => icon(&ic::ARROW_UNDO_DOWN, 16.0).key("send-glyph"),
-        (false, false) => icon(&ic::ARROW_UP, 16.0).key("send-glyph"),
+fn submit_button_face(p: &Pal, face: Face, live: bool, still: bool) -> El {
+    let label = match face {
+        Face::Send | Face::Run => hittab_i18n::t!("ui.promptInput.send"),
+        Face::Awake => hittab_i18n::t!("automations.action.pause"),
+        Face::Asleep => hittab_i18n::t!("automations.action.resume"),
     };
-    let label = if stop {
-        hittab_i18n::t!("ui.promptInput.stop")
-    } else {
-        hittab_i18n::t!("ui.promptInput.send")
-    };
-    let b = submit_button(p, live).label_static(label).child(
-        glyph
-            .color(submit_ink(p, composer_fill(p), live))
-            .transition(stop_glyph_swap()),
-    );
+    let b = el()
+        .key("submit")
+        .role("button")
+        .label_static(label)
+        .size(28.0, 28.0)
+        .radius(8.0)
+        .child(cat::cat(p, face, live, still));
     // Official `<Tooltip placement="top" inactive={!stopping && disabled}>` and
     // `tabIndex={mode === "normal" ? undefined : -1}` (`editor.tsx:1546-1569`).
-    if live {
-        let mut b = if shell { b.tab_index(-1) } else { b }.help(label);
-        if !stop {
-            let keys = hittab_ui::keymap::Bind::Submit.keycaps();
-            if !keys.is_empty() {
-                b = b.help_keys(keys);
-            }
-        }
-        b.help_above()
-    } else {
-        b
+    if !live {
+        return hittab_ui::widgets::not_allowed(b.disabled(true).focusable(false), true);
     }
+    let b = b.hover_group_pointer().press_scale(0.9).focus_default(p).help(label).help_above();
+    let b = if face == Face::Run { b.tab_index(-1) } else { b };
+    let keys = hittab_ui::keymap::Bind::Submit.keycaps();
+    if keys.is_empty() || matches!(face, Face::Awake | Face::Asleep) { b } else { b.help_keys(keys) }
 }
 
 struct ComposerBoxSpec<'a> {
@@ -501,29 +489,17 @@ fn build_prompt_pad<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
     finish_prompt_pad(s, p, prep)
 }
 
-fn build_submit_button<S: ComposerHost>(s: &S, p: &Pal, scope: &str, shell: bool) -> El {
-    let ready = ready(s);
-    let stop = stopping(s);
+fn build_submit_button<S: ComposerHost>(s: &S, p: &Pal, scope: &str) -> El {
+    let face = face(s);
     // Send finishes a dictation and sends its words, so it stays live while one runs.
-    let live = ready || stop || s.composer_dictating();
-    let b = submit_button_face(p, stop, shell, live);
-    if live {
-        let surface = super::submit_id(s, scope);
-        b.on_press(move |s: &mut S, tx: &mut rune::Tx| {
-            if stop {
-                stop_from_click(s, surface, tx);
-            } else {
-                if s.composer_shift_held() {
-                    s.composer_send_in_place(tx);
-                } else {
-                    s.composer_send(tx);
-                }
-                record_send_click(s, surface, tx);
-            }
-        })
-    } else {
-        b
+    let live = matches!(face, Face::Awake | Face::Asleep) || ready(s) || s.composer_dictating();
+    let still = s.reduced_motion() || s.software_decorative_reduced();
+    let b = submit_button_face(p, face, live, still);
+    if !live {
+        return b;
     }
+    let surface = super::submit_id(s, scope);
+    b.on_press(move |s: &mut S, tx: &mut rune::Tx| press_face(s, face, surface, tx))
 }
 
 /// Renders the shared composer (`key("composer")`).
@@ -569,7 +545,7 @@ pub fn composer_with_region<S: ComposerHost, P: std::ops::Deref<Target = Pal>>(
                     rune::region_with("editor-pad", ver, || finish_prompt_pad(s, &p, prep))
                 })
         },
-        move |s, p, scope, shell| match submit_region {
+        move |s, p, scope| match submit_region {
             Some(sr) => el()
                 .key("submit-host")
                 .transition(Transition::none())
@@ -577,9 +553,9 @@ pub fn composer_with_region<S: ComposerHost, P: std::ops::Deref<Target = Pal>>(
                 .retained(sr, move |s: &S, cx: &mut rune::Cx<S>| {
                     let p = sync_submit(s, cx);
                     on_submit(s);
-                    build_submit_button(s, &p, "", s.composer_shell_mode())
+                    build_submit_button(s, &p, "")
                 }),
-            None => build_submit_button(s, p, scope, shell),
+            None => build_submit_button(s, p, scope),
         },
     )
 }
@@ -596,7 +572,7 @@ fn composer_build<S: ComposerHost>(
     scope: &str,
     multiline_fade: Option<&std::cell::Cell<bool>>,
     make_pad: impl FnOnce(&S, &Pal, &str) -> El,
-    make_submit: impl FnOnce(&S, &Pal, &str, bool) -> El,
+    make_submit: impl FnOnce(&S, &Pal, &str) -> El,
 ) -> El {
     let mut make_pad = Some(make_pad);
     let mut make_submit = Some(make_submit);
@@ -604,8 +580,8 @@ fn composer_build<S: ComposerHost>(
         Some(f) => f(s, p, scope),
         None => col(),
     };
-    let mut submit_fn = |p: &Pal, scope: &str, shell: bool| match make_submit.take() {
-        Some(f) => f(s, p, scope, shell),
+    let mut submit_fn = |p: &Pal, scope: &str| match make_submit.take() {
+        Some(f) => f(s, p, scope),
         None => col(),
     };
     build::composer_build_inner(s, p, scope, multiline_fade, &mut pad_fn, &mut submit_fn)

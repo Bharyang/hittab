@@ -2,6 +2,7 @@ use hittab_kit::client::PathAttachment;
 use hittab_kit::model::Attachment;
 use rune::{KeyEvent, TextEdit, Transition};
 pub use session_view::composer::ComposerHost;
+use session_view::composer::Work;
 
 use super::*;
 use hittab_i18n::t;
@@ -30,7 +31,7 @@ thread_local! {
     /// Set while building a stamped composer body (`dock::composer` / `dock::composer_retained`)
     /// so `App`'s attachment-queue `ComposerHost` getters do not subscribe the enclosing
     /// `region_with` to the window-wide `queue_tracked()` cell, while every external caller
-    /// (`ready`, `stopping`, `touch::bar`, and unstamped `composer_in`) stays tracked.
+    /// (`ready`, `face`, `touch::bar`, and unstamped `composer_in`) stays tracked.
     static ATTACH_QUEUE_UNTRACKED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -364,8 +365,18 @@ impl ComposerHost for App {
         self.composer.focused = true;
         tx.instant();
     }
+    fn composer_work(&self) -> Work {
+        match crate::stop::work(self) {
+            // A queued prompt open for an edit keeps Send, which puts it back in the queue.
+            Work::Paused if self.composer_editing() => Work::Done,
+            work => work,
+        }
+    }
     fn composer_stop(&mut self, tx: &mut Tx) {
         crate::stop::press(self, tx);
+    }
+    fn composer_wake(&mut self, tx: &mut Tx) {
+        crate::stop::wake(self, tx);
     }
     fn composer_attachments(&self) -> &[Attachment] {
         &attach_queue(self).files

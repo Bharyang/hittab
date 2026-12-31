@@ -2,18 +2,22 @@
 //! dormant bundled `goal` (asleep on sessions confirmed to have no `/goal`, bounded by count,
 //! bytes, and TTL) and `usage` (asleep while the Model Picker is closed), waking on matching SSE
 //! events so live `/goal` pills and `hittab#66845` low-credit / Go usage indicators stay current.
+//! The same entries tell the composer's button how the open session's goal stands
+//! ([`goal_standing`]), with no VM asked.
 
 #[cfg(feature = "perf-monitor")]
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use hittab_plugin_runtime::dormant::GoalStanding;
+
 use crate::App;
 use crate::plugin_host::server_id_str;
 
-/// Maximum `(server_id, session_id)` pairs remembered as confirmed no-goal sessions.
+/// Maximum `(server_id, session_id)` pairs whose goal's standing is remembered.
 const MAX_GOAL_EMPTY_ENTRIES: usize = 64;
-/// Maximum heap bytes retained by confirmed no-goal entries.
+/// Maximum heap bytes retained by those entries.
 const MAX_GOAL_EMPTY_BYTES: usize = 16 * 1024;
 /// Minimum capacity retained after shrink hysteresis.
 const GOAL_EMPTY_MIN_CAP: usize = 16;
@@ -21,13 +25,14 @@ const GOAL_EMPTY_MIN_CAP: usize = 16;
 const GOAL_EMPTY_TTL_SECS: f64 = 600.0;
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct EmptyGoalEntry {
+pub(super) struct GoalEntry {
     server_id: String,
     session_id: String,
+    standing: GoalStanding,
     confirmed_at: f64,
 }
 
-impl EmptyGoalEntry {
+impl GoalEntry {
     fn heap_bytes(&self) -> usize {
         std::mem::size_of::<Self>()
             .saturating_add(self.server_id.capacity())
@@ -44,7 +49,7 @@ struct PendingGoalSettlement {
     server_id: String,
     session_id: String,
     epoch: u64,
-    is_empty: bool,
+    standing: GoalStanding,
 }
 
 /// Thread-safe, untracked completion queue delivering background `hittab.goal/get` outcomes
@@ -56,12 +61,12 @@ pub(crate) struct GoalSettlementQueue {
 }
 
 impl GoalSettlementQueue {
-    pub(crate) fn push(&self, server_id: String, session_id: String, epoch: u64, is_empty: bool) {
+    pub(crate) fn push(&self, server_id: String, session_id: String, epoch: u64, standing: GoalStanding) {
         if let Ok(mut queue) = self.pending.lock() {
             if queue.len() >= MAX_GOAL_EMPTY_ENTRIES {
                 queue.remove(0);
             }
-            queue.push(PendingGoalSettlement { server_id, session_id, epoch, is_empty });
+            queue.push(PendingGoalSettlement { server_id, session_id, epoch, standing });
             self.has_pending.store(true, Ordering::Release);
         }
     }
@@ -110,13 +115,13 @@ enum GoalDormancyState {
     #[default]
     Empty,
     Tracking {
-        entries: Vec<EmptyGoalEntry>,
+        entries: Vec<GoalEntry>,
         bytes: usize,
     },
 }
 
-/// Confirmed no-goal `(server_id, session_id)` state machine and background settlement queue
-/// suppressing the dormant `goal` window VM.
+/// How each `(server_id, session_id)`'s goal stands, and the background settlement queue. A
+/// confirmed no-goal session keeps the dormant `goal` window VM asleep.
 #[derive(Default)]
 pub(super) struct GoalDormancy {
     state: GoalDormancyState,
@@ -124,7 +129,7 @@ pub(super) struct GoalDormancy {
 }
 
 pub(super) enum GoalEvent<'a> {
-    NoteEmpty { server_id: &'a str, session_id: &'a str, now: f64 },
+    Note { server_id: &'a str, session_id: &'a str, standing: GoalStanding, now: f64 },
     InvalidateSession { server_id: &'a str, session_id: &'a str },
     InvalidateServer { server_id: &'a str },
     Clear,
@@ -137,13 +142,17 @@ pub(super) enum GoalEffect {
 }
 
 impl GoalDormancyState {
-    fn is_confirmed_empty(&self, server_id: &str, session_id: &str, now: f64) -> bool {
+    fn entry(&self, server_id: &str, session_id: &str) -> Option<&GoalEntry> {
         match self {
-            Self::Empty => false,
-            Self::Tracking { entries, .. } => entries
-                .iter()
-                .any(|e| e.server_id == server_id && e.session_id == session_id && e.fresh_at(now)),
+            Self::Empty => None,
+            Self::Tracking { entries, .. } => {
+                entries.iter().find(|e| e.server_id == server_id && e.session_id == session_id)
+            }
         }
+    }
+
+    fn is_confirmed_empty(&self, server_id: &str, session_id: &str, now: f64) -> bool {
+        self.entry(server_id, session_id).is_some_and(|e| e.standing == GoalStanding::None && e.fresh_at(now))
     }
 
     fn step(&mut self, event: GoalEvent<'_>) -> GoalEffect {
@@ -158,18 +167,20 @@ impl GoalDormancyState {
             GoalEvent::InvalidateServer { server_id } => {
                 self.retain_entries(|e| e.server_id != server_id)
             }
-            GoalEvent::NoteEmpty { server_id, session_id, now } => {
+            GoalEvent::Note { server_id, session_id, standing, now } => {
                 let mut entries = match std::mem::replace(self, Self::Empty) {
                     Self::Empty => Vec::new(),
                     Self::Tracking { entries, .. } => entries,
                 };
                 entries.retain(|e| {
-                    e.fresh_at(now) && !(e.server_id == server_id && e.session_id == session_id)
+                    (e.standing != GoalStanding::None || e.fresh_at(now))
+                        && !(e.server_id == server_id && e.session_id == session_id)
                 });
-                let mut bytes: usize = entries.iter().map(EmptyGoalEntry::heap_bytes).sum();
-                let entry = EmptyGoalEntry {
+                let mut bytes: usize = entries.iter().map(GoalEntry::heap_bytes).sum();
+                let entry = GoalEntry {
                     server_id: server_id.to_owned(),
                     session_id: session_id.to_owned(),
+                    standing,
                     confirmed_at: now,
                 };
                 let entry_bytes = entry.heap_bytes();
@@ -193,7 +204,7 @@ impl GoalDormancyState {
         }
     }
 
-    fn retain_entries(&mut self, keep: impl Fn(&EmptyGoalEntry) -> bool) -> GoalEffect {
+    fn retain_entries(&mut self, keep: impl Fn(&GoalEntry) -> bool) -> GoalEffect {
         let Self::Tracking { entries, bytes } = self else {
             return GoalEffect::None;
         };
@@ -206,7 +217,7 @@ impl GoalDormancyState {
             *self = Self::Empty;
             return GoalEffect::Changed;
         }
-        *bytes = entries.iter().map(EmptyGoalEntry::heap_bytes).sum();
+        *bytes = entries.iter().map(GoalEntry::heap_bytes).sum();
         if entries.capacity() > MAX_GOAL_EMPTY_ENTRIES
             && entries.len().saturating_mul(4) <= entries.capacity()
         {
@@ -221,7 +232,7 @@ impl GoalDormancyState {
             Self::Empty => 0,
             Self::Tracking { entries, bytes } => {
                 let spare = entries.capacity().saturating_sub(entries.len());
-                bytes.saturating_add(spare.saturating_mul(std::mem::size_of::<EmptyGoalEntry>()))
+                bytes.saturating_add(spare.saturating_mul(std::mem::size_of::<GoalEntry>()))
             }
         }
     }
@@ -262,7 +273,7 @@ fn bump_goal_epoch_host(plugins: &crate::plugin_host::PluginHost) {
     cell.set(cell.get().wrapping_add(1));
 }
 
-/// Steps the confirmed no-goal `GoalDormancy` machine (its `GoalEffect` is informational).
+/// Steps the `GoalDormancy` machine (its `GoalEffect` is informational).
 fn goal_step(plugins: &crate::plugin_host::PluginHost, event: GoalEvent<'_>) {
     plugins.dormant.active.goal_empty.borrow_mut().step(event);
 }
@@ -303,8 +314,16 @@ pub(crate) fn drain_goal_settlements(app: &App) {
         Arc::clone(&empty.queue)
     };
     for item in queue.drain() {
-        note_goal_settled(app, &item.server_id, &item.session_id, item.epoch, item.is_empty);
+        note_goal_settled(app, &item.server_id, &item.session_id, item.epoch, item.standing);
     }
+}
+
+/// How `session`'s goal stands on the active server. Reads nothing tracked: the goal's bar
+/// redraws the composer with every change.
+pub(crate) fn goal_standing(app: &App, session: &str) -> GoalStanding {
+    drain_goal_settlements(app);
+    let goals = rune::Tracked::untracked(&app.plugins).dormant.active.goal_empty.borrow();
+    goals.state.entry(active_server_id(app), session).map_or(GoalStanding::None, |e| e.standing)
 }
 
 /// Whether dormant bundled plugin `id`'s composer pill can render anything for `session` right
@@ -337,18 +356,21 @@ fn note_goal_settled(
     server_id: &str,
     session_id: &str,
     epoch: u64,
-    is_empty: bool,
+    standing: GoalStanding,
 ) {
     let plugins = rune::Tracked::untracked(&app.plugins);
-    if plugins.dormant.active.goal_epoch.get() != epoch {
+    let goals = &plugins.dormant.active;
+    // An answer from before some change still counts for a session nothing was heard of since.
+    let heard = goals.goal_empty.borrow().state.entry(server_id, session_id).is_some();
+    if goals.goal_epoch.get() != epoch && (heard || standing == GoalStanding::None) {
         return;
     }
-    if !is_empty {
+    if standing != GoalStanding::None {
         bump_goal_epoch_host(plugins);
-        goal_step(plugins, GoalEvent::InvalidateSession { server_id, session_id });
-    } else if connected(app) && active_server_id(app) == server_id {
-        goal_step(plugins, GoalEvent::NoteEmpty { server_id, session_id, now: *app.clock });
+    } else if !connected(app) || active_server_id(app) != server_id {
+        return;
     }
+    goal_step(plugins, GoalEvent::Note { server_id, session_id, standing, now: *app.clock });
 }
 
 pub(super) fn collect_file_viewers(app: &App, file_instances: &[&str], plugins: &mut Vec<String>) {
@@ -520,7 +542,7 @@ pub(super) fn note_goal_slept(app: &App) {
         return;
     };
     let srv = active_server_id(app);
-    let event = GoalEvent::NoteEmpty { server_id: srv, session_id: session, now: *app.clock };
+    let event = GoalEvent::Note { server_id: srv, session_id: session, standing: GoalStanding::None, now: *app.clock };
     goal_step(rune::Tracked::untracked(&app.plugins).as_ref(), event);
 }
 
@@ -698,13 +720,14 @@ pub(crate) fn on_server_event(app: &mut App, srv: &str, ty: &str, data: &serde_j
         "rpc.hittab.goal.changed" => {
             let payload = event_payload(data);
             let sid = payload.get("sessionID").and_then(serde_json::Value::as_str);
-            let is_null_goal = matches!(payload.get("goal"), Some(serde_json::Value::Null));
+            let standing = payload.get("goal").and_then(GoalStanding::of);
+            let is_null_goal = standing == Some(GoalStanding::None);
             let plugins = rune::Tracked::untracked(&app.plugins);
             let goal_waiting = plugins.dormant.asleep.contains_key("goal") || plugins.is_deferred("goal");
             bump_goal_epoch_host(plugins);
-            let event = match (sid, is_null_goal) {
-                (Some(s), true) if connected(app) => {
-                    GoalEvent::NoteEmpty { server_id: srv, session_id: s, now: *app.clock }
+            let event = match (sid, standing) {
+                (Some(s), Some(standing)) if !is_null_goal || connected(app) => {
+                    GoalEvent::Note { server_id: srv, session_id: s, standing, now: *app.clock }
                 }
                 (Some(s), _) => GoalEvent::InvalidateSession { server_id: srv, session_id: s },
                 (None, _) => GoalEvent::InvalidateServer { server_id: srv },
