@@ -104,7 +104,7 @@ pub fn sleep_recorded(host: &mut dyn PluginDormancyHost, id: &str) -> bool {
 /// A window at rest (`App::rest`): sleeps the private window half of every non-busy bundled plugin
 /// not currently shown in the window, using its recorded contributions so commands, keys, and menus
 /// stay listed. Process-wide `app_half` VMs stay alive while another live window exists or while
-/// they hold active work (`app_half_busy`, including `pairing` holding `Power.KeepAwake`).
+/// they hold active work (`app_half_busy`, such as holding `Power.KeepAwake`).
 pub fn sleep_unused(host: &mut dyn PluginDormancyHost) {
     if host.query(HostQuery::EventsPendingUntracked) {
         return;

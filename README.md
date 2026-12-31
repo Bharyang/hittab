@@ -52,12 +52,14 @@ AppImage, allow it to run as a program in its file properties, then open it.
 - **Works in your project.** It reads your code, edits files, runs commands and tests, and shows every change.
 - **Shows its steps.** You see what it is doing, what is done and what comes next, in everyday words.
 - **Keeps track of what you ask.** Write while it works and it fits that in, then goes back to the earlier job.
+- **Pause any time.** Click the cat on the send button and it takes a nap. Click again and it carries on where it stopped.
 - **Clear first steps.** The app shows three ways to get an AI, and can install a free local one for you.
 - **Git without the terminal.** Commit, push and open a pull request in the app. The AI can write the message.
 - **Runs your project.** Start its commands with one press, in a terminal beside the chat.
 - **Uses the web by itself.** It tests the page it just changed, or compares prices, in its own browser while you watch.
 - **Picks up where it stopped.** A task that hits a limit waits, and carries on when your usage comes back.
-- **Works from your phone.** Connect Telegram with one scan, then give it work, approve what it asks and pause it from anywhere.
+- **Works from your phone.** Connect Telegram with one scan, then give it work, approve what it asks, pause it and update
+  the app from anywhere.
 - **Any AI model.** Bring a key for Anthropic, OpenAI, Google, OpenRouter and many other providers, or add your own endpoint.
 - **Local models.** Run with Ollama or LM Studio and keep your code on your machine.
 - **You set the permissions.** Choose what it may do alone, what it must ask about and what it may never do.

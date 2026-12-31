@@ -11,7 +11,7 @@ use hittab_plugin_runtime::dormant::{Record, parse_records};
 use hittab_plugin_spec::Channel;
 use serde_json::Value;
 
-/// Pre-baked English `dormant::Record`s (`dormant::VERSION == 4`) for all 18 bundled desktop
+/// Pre-baked English `dormant::Record`s (`dormant::VERSION == 4`) for all 17 bundled desktop
 /// plugins (including `browser`, whose cross-platform `local`/`dev` engine-enabled base record is
 /// patched in [`apply_browser_patches`] and `apply_platform_binds`). Entries are accepted only
 /// when `locale == "en"` and `record.hash` matches `sources::embedded_hash(id)`; stale entries
@@ -87,6 +87,7 @@ pub(super) fn seed(mut found: Option<BTreeMap<String, Record>>) -> Option<BTreeM
                 };
                 rec = patched;
             }
+            super::dormant::keep_for_channel(&id, &mut rec);
             if let Cow::Owned(hash) = expected_hash {
                 rec.hash = hash;
             }

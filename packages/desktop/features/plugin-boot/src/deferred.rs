@@ -208,11 +208,10 @@ fn step_one_later(host: &mut dyn PluginBootHost, tx: &mut Tx) -> StepOutcome {
                 && ro.query(HostQuery::StoreAnswersFor(id))
                 && (cfg!(not(all(target_arch = "wasm32", rune_wasm_split)))
                     || ro.query(HostQuery::EngineReady)))
-            .then(|| (entry.to_owned(), first.manifest.id.clone()))
+            .then(|| entry.to_owned())
         })
     };
-    if let Some((entry, id)) = app_entry {
-        host.run(BootAction::MigratePairingKeepScreenActive(&id));
+    if let Some(entry) = app_entry {
         let before = host.app_half_visible_stamp();
         host.run(BootAction::EnsureEngineReady(tx));
         let ro: &dyn PluginBootHost = &*host;

@@ -7,8 +7,5 @@
   "pause": "Pausar",
   "paused": "Objetivo en pausa",
   "reached": "Objetivo alcanzado",
-  "resume": "Reanudar",
-  "statusActive": "Activo",
-  "statusFinished": "Finalizado",
-  "statusPaused": "En pausa"
+  "resume": "Reanudar"
 }

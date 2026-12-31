@@ -259,6 +259,10 @@ pub fn key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if crate::keys::is_bare_escape(ev, tx) || !is_chord(ev, tx) {
         return false;
     }
+    // Rewind is for HitTab's own makers: in the released app its keys never turn it on.
+    if crate::updater::RELEASE && !s.settings.record_glitches {
+        return false;
+    }
     if !s.diag.glitch.is_attached() {
         if !s.settings.record_glitches {
             s.change_settings(|st| st.record_glitches = true);

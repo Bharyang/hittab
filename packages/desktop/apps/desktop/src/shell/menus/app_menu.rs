@@ -243,6 +243,8 @@ fn menu(s: &App) -> Menu {
         for (r, row) in rows.iter().enumerate() {
             match row {
                 None => sub = sub.separator(),
+                // The tuning panel is for HitTab's own makers.
+                Some((_, Act::DevTools, _)) if crate::updater::RELEASE => {}
                 Some((row_title, act, keys)) => {
                     sub = sub.item(Item::new(id(m, r), hittab_i18n::I18N.text(words(s, *row_title, *act))).shortcut(label(*keys)).enabled(enabled(s, *act)));
                     let slug = act_slug(*act);

@@ -651,9 +651,13 @@ pub(super) fn apply_arg_host(host: &mut dyn AppearanceHost, pair: &str) {
     }
 }
 
-/// Toggles the ⌥⇧⌘K tuning layer when built with the `knobs` feature.
+/// Toggles the ⌥⇧⌘K tuning layer when built with the `knobs` feature. In the released app its
+/// keys do nothing: the layer is for HitTab's own makers.
 #[cfg(feature = "knobs")]
 pub(super) fn toggle_host(host: &mut dyn AppearanceHost, tx: &mut Tx) -> bool {
+    if crate::updater::RELEASE && !host.knobs().open {
+        return false;
+    }
     sync_host(host, tx);
     host.knobs_mut().toggle();
     tx.instant();

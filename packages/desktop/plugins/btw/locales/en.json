@@ -1,6 +1,6 @@
 {
   "working": "Working",
-  "requestFailed": "Request failed",
+  "requestFailed": "That didn't work",
   "copied": "Copied",
   "copyMessage": "Copy message",
   "modelVariant": "{{model}} ({{variant}})",
@@ -8,12 +8,12 @@
   "duration.minutesSeconds": "{{minutes}}m {{seconds}}s",
   "category.session": "Chat",
   "command.title": "Ask a side question",
-  "command.description": "Get a one-shot answer without adding to the conversation",
+  "command.description": "Get a quick answer without changing the chat",
   "tab.title": "/btw",
   "tab.unread": "New answer",
   "question.required": "Add a question after /btw",
   "error": "Couldn’t answer that question",
-  "error.empty": "The model replied without any text.",
+  "error.empty": "The AI sent back no answer.",
   "retry": "Retry",
   "copy": "Copy answer"
 }

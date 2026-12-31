@@ -223,7 +223,7 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
         };
         let keywords = match page {
             Page::Shortcuts => "keybind keyboard hotkey",
-            Page::Telegram => "phone mobile remote bot qr scan messages",
+            Page::Telegram => "phone mobile remote bot qr scan messages sleep awake power",
             Page::About => "version license credits",
             Page::Founders => "support donate sponsor pledge logo",
             Page::Experimental => "experiments preview beta",
@@ -259,6 +259,9 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
     }
     for (page, target, title, section, description, keywords) in CUSTOM_ROWS {
         if matches!(page, Page::Servers) && !selected.availability.can_index() {
+            continue;
+        }
+        if *target == "settings-text-renderer" && !pages::appearance::text_rendering_visible(s) {
             continue;
         }
         add(page.clone(), target, *title, *section, *description, keywords);
@@ -314,7 +317,9 @@ fn build_index(s: &dyn SettingsHost, inputs: &cache::IndexInputs<'_>) -> Vec<Ent
             "mcp apps interactive views ui tools widgets",
         );
     }
-    add(Page::Experimental, "record-glitches", key!("rune.settings.developer.rewind.title"), Some(key!("rune.settings.developer.title")), None, "glitch record frames developer");
+    if crate::host::build_channel() != "stable" || s.settings().record_glitches {
+        add(Page::Experimental, "record-glitches", key!("rune.settings.developer.rewind.title"), Some(key!("rune.settings.developer.title")), None, "glitch record frames developer");
+    }
     for (tab, id, title, keywords) in [
         (ExtensionsTab::Discover, "discover", t!("rune.plugins.tab.discover"), "plugin github install connect canva notion apps"),
         (ExtensionsTab::Mcps, "mcps", t!("settings.extensions.tab.mcps"), "model context protocol tools"),

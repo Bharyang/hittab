@@ -9,10 +9,10 @@
 //! touches a later one.
 //!
 //! A stop reads as a pause: the same button then carries on ([`wake`]), with the paused goal or
-//! with the task that was stopped.
+//! with the task that was stopped. So does work that broke off because the AI didn't answer.
 
 use hittab_kit::client::{Ticket, TicketKind, Write};
-use hittab_kit::model::Message;
+use hittab_kit::model::{Message, NoticeKind};
 use hittab_plugin_runtime::dormant::GoalStanding;
 use hittab_runtime::machines::stop::{Effect, Event, Readiness, StopMachine};
 use rune::machine::Attempt;
@@ -233,9 +233,20 @@ pub(crate) fn work(s: &App) -> Work {
     match goal_standing(s, id) {
         GoalStanding::Paused => Work::Paused,
         GoalStanding::Active if !s.stops.has(id) => Work::Going,
-        _ if session_view::run_state::derive_raw(s, id).stopped() => Work::Paused,
+        _ if session_view::run_state::derive_raw(s, id).stopped() || broke_off(s, id) => Work::Paused,
         _ => Work::Done,
     }
+}
+
+/// Whether the chat ends with an error. A used-up plan or free try has a card with its own way on.
+fn broke_off(s: &App, id: &str) -> bool {
+    let Some(t) = rune::Tracked::untracked(&s.transcripts).get(id) else { return false };
+    let failed = t.messages.iter().rev().find_map(|m| match m {
+        Message::Notice(n) => matches!(n.kind, NoticeKind::Idle(Some(_))).then_some(true),
+        Message::Assistant(a) => Some(a.failure().is_some()),
+        _ => Some(false),
+    });
+    failed == Some(true) && !crate::go_limit::shown_for(s, id)
 }
 
 /// A press of Pause: everything it changes starts in this frame. The button's cat falls asleep,

@@ -78,14 +78,12 @@ pub(crate) fn groups_with(s: &dyn SettingsHost, plugin_pages: &[PluginPageMeta])
         ai.push(Page::Roles);
     }
     ai.extend([Page::Behavior, Page::Extensions]);
-    let mut server = vec![Page::Projects, Page::Worktrees, Page::Servers];
+    let server = vec![Page::Projects, Page::Worktrees, Page::Servers];
     let mut plugins = Vec::new();
     let mut last = Vec::new();
     for p in plugin_pages {
         if p.in_about_group {
             last.push(Page::Plugin(p.id.clone()));
-        } else if p.in_server_group {
-            server.push(Page::Plugin(p.id.clone()));
         } else {
             plugins.push(Page::Plugin(p.id.clone()));
         }
@@ -421,7 +419,7 @@ fn nav_region_inputs(s: &dyn SettingsHost, p: &Pal, width: f32, height: f32, fra
     let plugin_tabs = frame.plugin_pages(s);
     plugin_tabs.len().hash(&mut h);
     for meta in plugin_tabs {
-        (&meta.id, &meta.title, meta.in_about_group, meta.in_server_group).hash(&mut h);
+        (&meta.id, &meta.title, meta.in_about_group).hash(&mut h);
         match &meta.icon {
             rune::IconSource::Static(ic) => (0u8, ic.name).hash(&mut h),
             rune::IconSource::Dynamic(ic) => (1u8, ic.view().to_bits(), ic.body()).hash(&mut h),

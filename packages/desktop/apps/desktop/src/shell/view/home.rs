@@ -571,6 +571,7 @@ pub(crate) fn home_modifiers(s: &mut App, mods: rune::Mods, tx: &mut Tx) {
     tx.instant();
 }
 
+/// For the browser app, which HitTab for the terminal serves; the desktop app brings no command.
 /// `--service` writes the server's address and password to `service.json`, where the app finds them;
 /// a plain `hittab serve` (2.x) makes up a password the app can't know, and shows Signed out.
 const SERVE_CMD: &str = "hittab serve --service";
@@ -588,6 +589,7 @@ fn no_server_home(s: &App, p: &Pal) -> El {
     #[cfg(target_arch = "wasm32")]
     let refused = false;
     let checking = crate::launch::checking(s);
+    let command = local && cfg!(target_arch = "wasm32");
     let copy_key = "no-server-copy";
     let cmd_row = row()
         .key("no-server-cmd")
@@ -646,20 +648,25 @@ fn no_server_home(s: &App, p: &Pal) -> El {
             .build(kit)
             .key("no-server-add")
     });
-    let help = refused.then(|| {
-        crate::widgets::button(t!("rune.home.refused.help"), ButtonVariant::Contrast)
-            .on_press(|_: &mut App, tx: &mut Tx| {
-                crate::open_in::open_external(tx, "https://hittab.com/help#windows-blocked");
+    let help = (local && !command).then(|| {
+        let part = if refused { "windows-blocked" } else { "illegal-instruction-at-startup" };
+        let variant = if refused { ButtonVariant::Contrast } else { ButtonVariant::Neutral };
+        crate::widgets::button(t!("rune.home.refused.help"), variant)
+            .on_press(move |_: &mut App, tx: &mut Tx| {
+                crate::open_in::open_external(tx, &format!("https://hittab.com/help#{part}"));
             })
             .build(kit)
             .key("no-server-help")
     });
-    let disable_local = (local && !refused && crate::servers::has_local_server_slot()).then(|| {
-        crate::widgets::button(t!("rune.server.menu.disableLocal"), ButtonVariant::GhostMuted)
-            .on_press(|s: &mut App, tx: &mut Tx| s.set_disable_local_server(true, tx))
-            .build(kit)
-            .key("no-server-disable-local")
-    });
+    let (title, description) = if refused {
+        (t!("rune.home.refused.title"), t!("rune.home.refused.description").to_owned())
+    } else if command {
+        (t!("rune.home.noServer.title"), t!("rune.home.noServer.description").to_owned())
+    } else if local {
+        (t!("rune.home.noServer.title"), t!("rune.home.noServer.again").to_owned())
+    } else {
+        (t!("rune.home.noServer.remoteTitle"), t!("rune.home.noServer.remoteDescription", address = addr))
+    };
 
     let card = col()
         .key("no-server")
@@ -674,16 +681,11 @@ fn no_server_home(s: &App, p: &Pal) -> El {
             col()
                 .w_full()
                 .gap(6.0)
-                .child(text(if refused { t!("rune.home.refused.title") } else if local { t!("rune.home.noServer.title") } else { t!("rune.home.noServer.remoteTitle") }).font(H2).color(p.text))
-                .child(
-                    text(if refused { t!("rune.home.refused.description").to_owned() } else if local { t!("rune.home.noServer.description").to_owned() } else { t!("rune.home.noServer.remoteDescription", address = addr) })
-                        .font(PROMPT)
-                        .color(p.muted)
-                        .wrap(),
-                ),
+                .child(text(title).font(H2).color(p.text))
+                .child(text(description).font(PROMPT).color(p.muted).wrap()),
         )
-        .children((local && !refused).then_some(cmd_row))
-        .child(row().w_full().gap(8.0).center_y().child(retry).children(help).children(add_server).children(disable_local));
+        .children(command.then_some(cmd_row))
+        .child(row().w_full().gap(8.0).center_y().child(retry).children(help).children(add_server));
 
     // `connect-server`: a plain `overflow: auto` box's bar (`servers/connect/screen.css:5-7`).
     session_view::scroller::scroller("home").build::<App>(p, col().grow(1.0).w_full().clip_soft(0.0), col().key("home-content").w_full().center().px(24.0).pt(96.0).child(card))

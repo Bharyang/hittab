@@ -1,14 +1,14 @@
 {
   "tree.all": "All files",
   "tab.notFound": "File not found: {{name}}",
-  "load.failed": "Failed to load file",
+  "load.failed": "Couldn't open the file",
   "load.timeout": "Opening {{name}} took too long.",
   "mobile.title": "Files",
   "mobile.openTabs": "Open files",
   "view.preview": "Preview",
   "view.fit": "Fit",
-  "view.source": "Source",
-  "view.viewSource": "View source",
+  "view.source": "Code",
+  "view.viewSource": "View code",
   "view.viewPreview": "View preview",
   "view.copyContent": "Copy content",
   "view.actions": "File actions",
@@ -50,7 +50,7 @@
   "open.fileExplorer": "File Explorer",
   "open.fileManager": "File Manager",
   "command.open": "Open file",
-  "search.failed": "Couldn't search files",
-  "search.timeout": "The server took too long to answer",
-  "search.offline": "Can't reach this server"
+  "search.failed": "Couldn't search the files",
+  "search.timeout": "HitTab took too long to answer",
+  "search.offline": "HitTab isn't answering"
 }

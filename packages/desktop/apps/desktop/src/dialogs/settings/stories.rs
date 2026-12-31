@@ -240,7 +240,6 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
         super::pages::telegram::seed(s, super::pages::telegram::Info::Linked { person: "Sam Lee".into(), computer: "STUDIO-PC".into(), problem: None });
     }),
     ("settings-shortcuts", |s| on(s, Page::Shortcuts)),
-    ("settings-pairing", |s| on(s, Page::Plugin("pairing.pairing".into()))),
     ("settings-server", |s| on(s, Page::Servers)),
     ("settings-experimental", |s| on(s, Page::Experimental)),
     ("settings-about", |s| on(s, Page::About)),

@@ -281,7 +281,6 @@ pub enum BootAction<'a> {
     #[cfg(target_arch = "wasm32")]
     MergeDormantRecords(BTreeMap<String, Record>),
     PrintContribIndex,
-    MigratePairingKeepScreenActive(&'a str),
     BumpAsleepWait {
         id: &'a str,
         wait: Wait,

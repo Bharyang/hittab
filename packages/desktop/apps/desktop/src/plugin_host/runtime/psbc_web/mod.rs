@@ -59,7 +59,7 @@ pub(super) fn seed_prebaked(
     if prebaked.is_empty() {
         return found;
     }
-    for (id, rec) in prebaked {
+    for (id, mut rec) in prebaked {
         if rec.locale != "en" || super::sources::embedded_hash(&id) != Some(rec.hash.as_str()) {
             continue;
         }
@@ -68,6 +68,7 @@ pub(super) fn seed_prebaked(
             .and_then(|map| map.get(&id))
             .is_none_or(|cur| cur.hash != rec.hash || cur.locale != "en");
         if needs_seed {
+            super::dormant::keep_for_channel(&id, &mut rec);
             found.get_or_insert_with(BTreeMap::new).insert(id, rec);
         }
     }

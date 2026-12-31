@@ -2,21 +2,25 @@
 //! (`session-timeline-row.tsx`: `Error`, `Retry`, `Notice`; `session-error.tsx`,
 //! `session-retry.tsx`, `timeline-separator.tsx`).
 //!
-//! An error is a warning mark and its message, or for a spent allowance or budget one muted
-//! line saying when it comes back, with Switch model for a budget. While the server waits to try
-//! a step again, the turn's tail says what failed and counts down to the next attempt in place
-//! (`timeline::tail`, from [`retry_copy_for`]).
+//! An error is a warning mark, what went wrong in everyday words and, below, the provider's own
+//! message, or for a spent allowance or budget one muted line saying when it comes back, with
+//! Switch model for a budget. While the server waits to try a step again, the turn's tail says what
+//! failed and counts down to the next attempt in place (`timeline::tail`, from [`retry_copy_for`]).
 
 use hittab_kit::model::{
     Assistant, GoActionKind, GoFundingSource, GoProduct, GoReason, GoWindow, Message, Notice, NoticeKind,
-    Retry, StepError, capitalize, decode_go_refusal, effort_label, has_raw_go_action,
+    Retry, StepError, Trouble, capitalize, decode_go_refusal, effort_label, has_raw_go_action,
     is_default_effort, parse_iso_ms,
 };
-use rune::{El, Link, LinkPaint, LocalTime, Span, Tx, col, icon, row, text};
+use hittab_runtime::trouble;
+use rune::{El, Link, LinkPaint, LocalTime, Span, Tx, col, row, text};
+
+mod message;
 
 use crate::TimelineHost;
 use crate::palette::Pal;
 use crate::style::{UI, readable};
+use message::{error_row, titled, unwrap_error};
 
 /// Desktop drops a provider's wait past 45 days as bogus (`packages/session-ui/src/timeline-next/errors.ts:34`).
 const MAX_RETRY_AFTER_MS: i64 = 45 * 86_400_000;
@@ -123,48 +127,6 @@ pub fn limit_copy(kind: Limit, at: Option<i64>, now: i64) -> (String, Option<&'s
             Some(t!("ui.sessionTurn.budgetLimit.switchModel")),
         ),
     }
-}
-
-/// Desktop's `unwrapErrorMessage`: a provider's JSON error envelope as `type: message`.
-pub fn unwrap_error(message: &str) -> String {
-    let text = message.strip_prefix("Error:").unwrap_or(message).trim();
-    let read = |v: &str| -> Option<serde_json::Value> {
-        let first: serde_json::Value = serde_json::from_str(v).ok()?;
-        match first.as_str() {
-            Some(inner) => serde_json::from_str(inner.trim()).ok(),
-            None => Some(first),
-        }
-    };
-    let json = read(text).or_else(|| {
-        let (a, b) = (text.find('{')?, text.rfind('}')?);
-        (b > a).then(|| read(&text[a..=b])).flatten()
-    });
-    let Some(env) = json.filter(|j| j.is_object()) else { return message.to_owned() };
-    let e = &env["error"];
-    let field = |k: &str| e[k].as_str().filter(|x| !x.is_empty());
-    match (field("type"), field("message")) {
-        (Some(t), Some(m)) => format!("{t}: {m}"),
-        (None, Some(m)) => m.to_owned(),
-        (Some(t), None) => t.to_owned(),
-        _ => field("code")
-            .or_else(|| env["message"].as_str())
-            .or_else(|| e.as_str())
-            .map_or_else(|| message.to_owned(), str::to_owned),
-    }
-}
-
-/// A message with what's before its first colon in bold, as `SessionErrorMessage` sets it.
-fn titled(p: &Pal, message: &str) -> El {
-    let mut t = text(message.to_owned()).key("message").font(UI).color(p.text);
-    if let Some(at) = message.find(':') {
-        t = t.spans(vec![Span::new(0, at + 1).weight(530.0)]);
-    }
-    readable(p, t.wrap().grow(1.0).shrink().min_w(0.0))
-}
-
-fn mark(p: &Pal) -> El {
-    // On the first line's middle, as `items-start` puts it beside 16 pt lines.
-    icon(&rune_theme_opencode::icons::OUTLINE_HEXAGONAL_WARNING, 16.0).key("mark").color(p.danger)
 }
 
 const SWITCH_MODEL_HREF: &str = "switch-model";
@@ -347,11 +309,16 @@ enum InlineAction {
 }
 
 fn status_line<S: TimelineHost>(p: &Pal, words: String, actions: Vec<InlineAction>) -> El {
-    let line = if actions.is_empty() {
-        text(words.clone()).key("words").font(UI).color(p.muted).wrap().w_full()
+    let line = readable(p, flowing::<S>(p, words.clone(), actions, p.muted));
+    row().key("limit").w_full().role("status").label(words).child(line)
+}
+
+/// Actions flow on in the same paragraph separated by ` · `, as Desktop's inline links do.
+fn flowing<S: TimelineHost>(p: &Pal, words: String, actions: Vec<InlineAction>, color: rune::Color) -> El {
+    if actions.is_empty() {
+        text(words).key("words").font(UI).color(color).wrap().w_full()
     } else {
-        // Actions flow on in the same paragraph separated by ` · `, as Desktop's inline links do.
-        let mut full = words.clone();
+        let mut full = words;
         let mut spans = Vec::with_capacity(actions.len());
         let mut links = Vec::with_capacity(actions.len());
         for action in actions {
@@ -366,7 +333,7 @@ fn status_line<S: TimelineHost>(p: &Pal, words: String, actions: Vec<InlineActio
             spans.push(Span::new(at, end).weight(530.0).color(p.text));
             links.push((at..end, href, role, label));
         }
-        let mut t = text(full).key("words").font(UI).color(p.muted).wrap().w_full().spans(spans);
+        let mut t = text(full).key("words").font(UI).color(color).wrap().w_full().spans(spans);
         for (range, href, role, label) in links {
             t = t.link(Link::new(range, href).role(role).label(label).hover(LinkPaint::new().underline(p.text)));
         }
@@ -384,8 +351,7 @@ fn status_line<S: TimelineHost>(p: &Pal, words: String, actions: Vec<InlineActio
                 s.open_external(href, tx);
             }
         })
-    };
-    row().key("limit").w_full().role("status").label(words).child(readable(p, line))
+    }
 }
 
 /// The turn's error row: a limit or Go access notice, or the warning mark and the error.
@@ -461,18 +427,30 @@ pub(crate) fn step_error_impl<S: TimelineHost>(s: &S, p: &Pal, failure: Option<&
         return status_line::<S>(p, words, action.into_iter().collect());
     }
     let message = unwrap_error(failure.map_or(fallback, |f| f.message.as_str()));
-    row().key("error").w_full().gap(8.0).role("alert").label(message.clone()).child(mark(p)).child(titled(p, &message))
+    let why = failure.map(StepError::trouble).unwrap_or_default();
+    // The provider's own message stays for who wants to look it up; no AI chosen leaves nothing to look up.
+    let (words, detail) = match trouble::words(why) {
+        Some(words) => (words.to_owned(), Some(message).filter(|m| !m.is_empty() && why != Trouble::NoModel)),
+        None if why == Trouble::Told => (message, None),
+        None => return error_row(p, &message, titled(p, &message)),
+    };
+    let switch = (s.can_switch_model() && trouble::another_helps(why))
+        .then(|| InlineAction::SwitchModel(hittab_i18n::t!("ui.sessionTurn.budgetLimit.switchModel").to_owned()));
+    let said = col().key("said").gap(4.0).grow(1.0).shrink().min_w(0.0)
+        .child(readable(p, flowing::<S>(p, words.clone(), switch.into_iter().collect(), p.text)))
+        .children(detail.map(|m| readable(p, text(m).key("detail").font(UI).color(p.faint).wrap().w_full())));
+    error_row(p, &words, said)
 }
 
 fn retry_copy_secs(r: &Retry, secs: i64, now: i64) -> (String, String) {
-    if r.used_up {
+    if r.trouble == Trouble::UsedUp {
         let info = if secs > 0 { hittab_i18n::t!("rune.retry.resets", time = reset_time(r.at, now)) } else { hittab_i18n::t!("rune.retry.continuing").to_owned() };
         return (r.message.clone(), info);
     }
     let message = if r.message.contains("exceeded your current quota") && r.message.contains("gemini") {
         hittab_i18n::t!("ui.sessionTurn.retry.geminiHot").to_owned()
     } else {
-        unwrap_error(&r.message)
+        trouble::words(r.trouble).map_or_else(|| unwrap_error(&r.message), str::to_owned)
     };
     let info = if secs > 0 {
         hittab_i18n::plural!("ui.sessionTurn.retry.attemptWaiting", secs, attempt = r.attempt)
@@ -542,7 +520,7 @@ pub(crate) fn retry_copy_impl<S: TimelineHost>(s: &S, r: &Retry) -> (String, Str
 /// A used-up plan resets hours away and shows a clock time, so only its last second changes the line.
 fn shown_secs(r: &Retry, now: i64) -> i64 {
     let secs = countdown(r.at, now);
-    if r.used_up { secs.min(1) } else { secs }
+    if r.trouble == Trouble::UsedUp { secs.min(1) } else { secs }
 }
 
 /// Whole seconds to the next attempt, as Desktop rounds them.

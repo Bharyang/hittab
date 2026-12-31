@@ -439,6 +439,10 @@ pub fn register_shell_commands(b: &mut KernelBuilder<App>) {
         order::LOGS_EXPORT,
         |s, _| s.export_logs(),
     ));
+    // The rest is for HitTab's own makers.
+    if crate::updater::RELEASE {
+        return;
+    }
     // Privacy-safe `.runecap` v1 diagnostic capture (`docs/diagnostic-capture.md`).
     #[cfg(not(target_arch = "wasm32"))]
     b.add_command(

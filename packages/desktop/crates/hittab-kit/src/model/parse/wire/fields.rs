@@ -3,7 +3,7 @@ use serde_json::{Map, Number, Value};
 
 use super::super::lenient::{Atom, KeyStr, map_visitor, seq_visitor};
 use super::{WireErrorResponse, atom_f64};
-use crate::model::{ModelRef, Retry, Tokens};
+use crate::model::{ModelRef, Retry, Tokens, Trouble};
 
 #[derive(Default)]
 pub(super) struct WireEnvTime {
@@ -179,12 +179,9 @@ map_visitor!('de, WireRetry, WireRetry(None), |map| {
             _ => { map.next_value::<IgnoredAny>()?; }
         }
     }
-    Ok(WireRetry(attempt.map(|n| Retry {
-        attempt: n as u32,
-        at,
-        used_up: error.kind == "provider.go-limit",
-        message: error.message.unwrap_or_default(),
-    })))
+    let message = error.message.unwrap_or_default();
+    let trouble = Trouble::of(&error.kind, &message, error.body.as_deref());
+    Ok(WireRetry(attempt.map(|n| Retry { attempt: n as u32, at, message, trouble })))
 });
 
 #[derive(Default)]

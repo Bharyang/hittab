@@ -14,7 +14,7 @@ use crate::model::preview::{
 use crate::model::{
     Assistant, AssistantCold, Compaction, CompactionStatus, Finished, Message, Notice, NoticeKind,
     OptTimestamp, Outcome, PackedTokens, Part, Parts, ProseText, ReasoningText, Retry, ShellFinished, StepError, TextPhase,
-    ToolPart, ToolPayload, ToolStatus, intern_agent, intern_tool_name,
+    ToolPart, ToolPayload, ToolStatus, Trouble, intern_agent, intern_tool_name,
 };
 
 /// Measures one or more **complete turns** from `messages` using the zero-allocation,
@@ -158,8 +158,8 @@ pub(in crate::model) fn write_assistant_core(w: &mut W, a: &Assistant, lossless_
     w.b(failure.is_some());
     if let Some(f) = failure { write_step_error(w, f); }
     // One byte for both, so what an older build stored still reads.
-    w.push(retry.as_ref().map_or(0, |r| 1 + u8::from(r.used_up)));
-    if let Some(Retry { attempt, at, message, used_up: _ }) = retry { w.u64(u64::from(*attempt)); w.i(*at); w.s(message); }
+    w.push(retry.as_ref().map_or(0, |r| r.trouble as u8));
+    if let Some(Retry { attempt, at, message, trouble: _ }) = retry { w.u64(u64::from(*attempt)); w.i(*at); w.s(message); }
     w.i(*created); w.oi(first_token.get()); w.oi(streamed.get());
     write_model(w, model.as_deref()); w.os(agent.as_deref());
     w.n(changed.len()); for c in changed { w.s(c); }
@@ -192,7 +192,7 @@ pub(in crate::model) fn read_assistant_core(
     let failure = if r.b()? { Some(read_step_error(r, preview_version.is_some())?) } else { None };
     let retry = match r.u8()? {
         0 => None,
-        mark => Some(Retry { attempt: u32::try_from(r.u64()?).ok()?, at: r.i()?, message: r.s()?, used_up: mark == 2 }),
+        mark => Some(Retry { attempt: u32::try_from(r.u64()?).ok()?, at: r.i()?, message: r.s()?, trouble: Trouble::stored(mark) }),
     };
     let (created, first_token, streamed, model, agent) = (
         r.i()?, OptTimestamp::from_option(r.oi()?), OptTimestamp::from_option(r.oi()?),

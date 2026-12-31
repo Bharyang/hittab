@@ -312,22 +312,27 @@ fn edit() -> Vec<MenuItem<App>> {
 }
 
 /// Reload and Toggle Full Screen take the keys Electron's roles give them; Developer Tools are
-/// Rune's knobs (`Bind::Knobs`).
+/// Rune's knobs (`Bind::Knobs`), which the released app leaves out.
 fn view() -> Vec<MenuItem<App>> {
     let m = Some("View");
-    vec![
+    let mut items = vec![
         keyed(act_item(m, "View/ToggleSidebar", t!("desktop.menu.toggleSidebar"), Act::ToggleSidebar), Bind::Sidebar).keys_first(),
         keyed_plugin(act_item(m, "View/ToggleTerminal", t!("desktop.menu.toggleTerminal"), Act::ToggleTerminal), crate::keymap::TERMINAL_TOGGLE).keys_first(),
         MenuItem::separator().menu("View"),
         fixed(act_item(m, "View/Reload", t!("desktop.menu.reload"), Act::Reload), "mod+r").keys_first(),
-        keyed(act_item(m, "View/ToggleDeveloperTools", t!("desktop.menu.toggleDeveloperTools"), Act::DevTools), Bind::Knobs).keys_first(),
+    ];
+    if !crate::updater::RELEASE {
+        items.push(keyed(act_item(m, "View/ToggleDeveloperTools", t!("desktop.menu.toggleDeveloperTools"), Act::DevTools), Bind::Knobs).keys_first());
+    }
+    items.extend([
         MenuItem::separator().menu("View"),
         keyed(act_item(m, "View/ActualSize", t!("desktop.menu.actualSize"), Act::ActualSize), Bind::ZoomReset).keys_first(),
         keyed(act_item(m, "View/ZoomIn", t!("desktop.menu.zoomIn"), Act::ZoomIn), Bind::ZoomIn).keys_first(),
         keyed(act_item(m, "View/ZoomOut", t!("desktop.menu.zoomOut"), Act::ZoomOut), Bind::ZoomOut).keys_first(),
         MenuItem::separator().menu("View"),
         fixed(act_item(m, "View/ToggleFullScreen", t!("desktop.menu.toggleFullScreen"), Act::FullScreen), "ctrl+mod+f").keys_first(),
-    ]
+    ]);
+    items
 }
 
 /// After Back and Forward (`history::menu_items`).

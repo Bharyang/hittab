@@ -69,8 +69,8 @@ fn error_open(s: &mut App, tx: &mut Play<App>) {
         let resets = "2026-11-01T07:00:00.000Z";
         let body = format!(r#"{{"error":{{"type":"budget_exceeded","message":"Budget reached","metadata":{{"resetsAt":"{resets}"}}}}}}"#);
         let error = match v {
-            0 => json!({ "type": "provider", "message": "Bad Request: The model `claude-opus-9` does not exist or you do not have access to it." }),
-            1 => json!({ "type": "provider", "message": r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"# }),
+            0 => json!({ "type": "provider.invalid-request", "message": "Bad Request: The model `claude-opus-9` does not exist or you do not have access to it." }),
+            1 => json!({ "type": "provider.internal", "message": r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"# }),
             2 => json!({ "type": "provider.free-limit", "message": "Free limit reached", "retryAfterMs": 4 * 3_600_000 }),
             3 => json!({ "type": "provider.go-limit", "message": "Go limit reached", "retryAfterMs": 3 * 86_400_000 }),
             4 => json!({ "type": "provider.budget-limit", "message": "Budget reached", "response": { "body": body } }),
@@ -87,7 +87,7 @@ fn error_open(s: &mut App, tx: &mut Play<App>) {
 
 fn schedule(s: &mut App, attempt: u32, wait_ms: i64, message: &str, tx: &mut Tx) {
     let at = *s.now_ms + wait_ms;
-    emit(s, "session.retry.scheduled", json!({ "assistantMessageID": STEP, "attempt": attempt, "at": at, "error": { "type": "provider", "message": message } }), tx);
+    emit(s, "session.retry.scheduled", json!({ "assistantMessageID": STEP, "attempt": attempt, "at": at, "error": { "type": "provider.rate-limit", "message": message } }), tx);
 }
 
 fn retry_open(s: &mut App, tx: &mut Play<App>) {
@@ -347,6 +347,23 @@ rune_register::register!(crate::stories::STORY_LIST: Story = [
     Story::session("Timeline/Notices", NOTICE_KEYS).knobs(crate::stories::ROW_KNOBS).variants(NOTICE_VARIANTS),
 ]);
 
+fn failed(s: &mut App, kind: &str, message: &str) {
+    crate::stories::scenes::open_settled(s);
+    let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+    let event = |ty: &str, mut data: Value| {
+        data["sessionID"] = id.clone().into();
+        (0.2, ty.to_owned(), data)
+    };
+    let error = json!({ "type": kind, "message": message });
+    *s.fixture_run.playback = [
+        event("session.prompted", json!({ "messageID": "msg_storyerrorprompt", "text": "Make the basket add up the prices" })),
+        event("session.step.started", json!({ "assistantMessageID": STEP })),
+        event("session.step.failed", json!({ "assistantMessageID": STEP, "error": error.clone() })),
+        event("session.execution.failed", json!({ "error": error })),
+    ]
+    .into();
+}
+
 rune_register::register!(crate::stories::scenes::SCENE_LIST: crate::stories::scenes::Scene = [
     // The open session waiting to try a step again: the Retry row, a minute on its countdown.
     ("retry", |s| {
@@ -360,8 +377,13 @@ rune_register::register!(crate::stories::scenes::SCENE_LIST: crate::stories::sce
         *s.fixture_run.playback = [
             event("session.prompted", json!({ "messageID": "msg_storyerrorprompt", "text": "Run the migration again" })),
             event("session.step.started", json!({ "assistantMessageID": STEP })),
-            event("session.retry.scheduled", json!({ "assistantMessageID": STEP, "attempt": 2, "at": at, "error": { "type": "provider", "message": RATE } })),
+            event("session.retry.scheduled", json!({ "assistantMessageID": STEP, "attempt": 2, "at": at, "error": { "type": "provider.rate-limit", "message": RATE } })),
         ]
         .into();
     }),
+    // The AI gave up: the clear sentence, what the person can do and the provider's own message.
+    ("failed-credit", |s| failed(s, "provider.quota", "Insufficient Balance")),
+    ("failed-told", |s| failed(s, "provider.internal", "This model isn't available right now. Try another model, or try again later.")),
+    ("failed-offline", |s| failed(s, "provider.transport", "Can't reach api.deepseek.com. Check the network connection. (getaddrinfo ENOTFOUND api.deepseek.com)")),
+    ("failed-request", |s| failed(s, "provider.invalid-request", "messages.14.content.0: This model does not support image input. Remove the image from the conversation, or choose a model that can look at pictures, then send the request again.")),
 ]);

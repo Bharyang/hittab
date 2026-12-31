@@ -1,5 +1,7 @@
 //! System-only background-activity keep-awake & macOS App Nap assertion while local active
-//! sessions or local browser RPC work are running.
+//! sessions or local browser RPC work are running, or for as long as the app is open when the
+//! person asked for that (Settings › Telegram, `Settings::keep_awake`): Telegram gets no answer
+//! from a computer that fell asleep.
 //!
 //! Only sessions executing on this machine (the built-in local sidecar, an independent direct HTTP
 //! server bound to loopback such as a local `hittab serve` on another port, or a Windows WSL
@@ -25,9 +27,9 @@
 //! unreachable state (`Offline`, `SignedOut`, `Incompatible`, `Intercepted`) do not hold the
 //! guard, while independent running background subagents still do.
 //!
-//! Releases the guard immediately as soon as all local active runs and browser RPC work settle to
-//! idle (or when the window closes) so battery is never drained at rest. Multiple windows refcount
-//! independent system guards cleanly via OS/Rune assertion refcounting.
+//! Without that setting the guard is released as soon as all local active runs and browser RPC
+//! work settle to idle (or when the window closes) so battery is never drained at rest. Multiple
+//! windows refcount independent system guards cleanly via OS/Rune assertion refcounting.
 
 #![forbid(unsafe_code)]
 
@@ -49,7 +51,7 @@ mod imp {
     use super::KEEP_AWAKE;
     use crate::{App, Source};
 
-    const REASON: &str = "HitTab active sessions";
+    const REASON: &str = "HitTab keeps this computer awake";
 
     /// Explicit lifecycle state machine for one window's system-only activity keep-awake lease.
     #[derive(Default)]
@@ -85,6 +87,7 @@ mod imp {
 
     #[derive(Clone, Copy, PartialEq, Eq)]
     struct KeepAwakeStamp {
+        wanted: bool,
         live: bool,
         active_local: bool,
         local_server_ver: u64,
@@ -220,8 +223,10 @@ mod imp {
     }
 
     fn current_stamp(s: &App, live: bool, active_local: bool) -> KeepAwakeStamp {
+        let wanted = Tracked::untracked(&s.settings).keep_awake;
         if !live {
             return KeepAwakeStamp {
+                wanted,
                 live: false,
                 active_local: false,
                 local_server_ver: 0,
@@ -243,6 +248,7 @@ mod imp {
             ((0, 0), (0, 0), (0, 0))
         };
         KeepAwakeStamp {
+            wanted,
             live: true,
             active_local,
             local_server_ver: crate::servers::local_server_version(),
@@ -328,8 +334,9 @@ mod imp {
         stamp: Cell<Option<KeepAwakeStamp>>,
     }
 
-    /// Synchronizes this window's system-only keep-awake / App Nap assertion against active local
-    /// sessions (active and parked servers running on this machine) and active browser RPC work.
+    /// Synchronizes this window's system-only keep-awake / App Nap assertion against the person's
+    /// wish, active local sessions (active and parked servers running on this machine) and active
+    /// browser RPC work.
     /// O(1) stamp-gated on quiet frames; never triggers a UI redraw or bumps `Tracked` mutation
     /// epochs.
     pub fn poll(s: &mut App) -> bool {
@@ -351,7 +358,7 @@ mod imp {
         if slot.stamp.get() == Some(cur) {
             return false;
         }
-        let active = has_active_work(s, live, active_local);
+        let active = cur.wanted || has_active_work(s, live, active_local);
         slot.stamp.set(Some(cur));
         let effect = step_hold(&slot.state.borrow(), HoldEvent::Sync { active });
         match effect {

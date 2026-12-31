@@ -22,7 +22,7 @@ use std::collections::HashSet;
 use hittab_kernel::{Feature, KernelBuilder, Slot};
 use hittab_kit::model::{
     GoAction, GoActionKind, GoFundingSource, GoProduct, GoReason, GoWindow, Message, ModelRef,
-    NoticeKind, decode_go_limit_legacy, decode_go_refusal, has_raw_go_action, legacy_go_link,
+    NoticeKind, Trouble, decode_go_limit_legacy, decode_go_refusal, has_raw_go_action, legacy_go_link,
 };
 use hittab_kit::servers::ServerKey;
 use hittab_ui::palette::Pal;
@@ -671,7 +671,7 @@ fn poll(s: &mut App, _now: f64, _tx: &mut Tx) -> bool {
             .iter()
             .rfind(|m| !matches!(m, Message::Notice(n) if matches!(n.kind, NoticeKind::Idle(_))))?;
         let Message::Assistant(a) = last else { return None };
-        if let Some(retry) = a.retry().filter(|r| r.used_up && a.completed.get().is_none()) {
+        if let Some(retry) = a.retry().filter(|r| r.trouble == Trouble::UsedUp && a.completed.get().is_none()) {
             waiting = Some((server.clone(), id.to_owned(), a.id.clone(), retry.at));
             return None;
         }

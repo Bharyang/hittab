@@ -36,6 +36,90 @@ impl StepError {
             body: v["response"]["body"].as_str().map(str::to_owned),
         })
     }
+
+    pub fn trouble(&self) -> Trouble {
+        Trouble::of(&self.kind, &self.message, self.body.as_deref())
+    }
+}
+
+/// Why the AI didn't answer, from an error's `type` and, where that covers several cases, from what
+/// the server wrote. A stored transcript keeps the numbers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Trouble {
+    #[default]
+    Other = 1,
+    /// The plan's usage ran out.
+    UsedUp = 2,
+    /// This computer has no way to the provider.
+    Offline = 3,
+    /// Nothing listens at the address, such as a local AI that isn't started.
+    Silent = 4,
+    /// The connection broke off or took too long.
+    Lost = 5,
+    Certificate = 6,
+    /// No key or sign-in, or one the provider refused.
+    Key = 7,
+    Credit = 8,
+    /// Too many requests.
+    Busy = 9,
+    /// The provider's own fault.
+    Provider = 10,
+    /// Its safety rules.
+    Refused = 11,
+    Request = 12,
+    /// An answer nobody can read.
+    Answer = 13,
+    NoModel = 14,
+    GoneModel = 15,
+    /// The chosen AI can't start with its settings.
+    Setup = 16,
+    /// HitTab's own website said it, in words for people.
+    Told = 17,
+}
+
+impl Trouble {
+    const NAMED: [Trouble; 16] = [
+        Self::UsedUp, Self::Offline, Self::Silent, Self::Lost, Self::Certificate, Self::Key, Self::Credit, Self::Busy,
+        Self::Provider, Self::Refused, Self::Request, Self::Answer, Self::NoModel, Self::GoneModel, Self::Setup, Self::Told,
+    ];
+
+    /// The names HitTab's own website gives the refusals it writes itself.
+    const TOLD: [&str; 9] = [
+        "\"CreditsError\"", "\"GoError\"", "\"ModelError\"", "\"MonthlyLimitError\"", "\"RateLimitError\"",
+        "\"RequestError\"", "\"TeamNotice\"", "\"TrialEndedError\"", "\"UserLimitError\"",
+    ];
+
+    /// The server's names are in `packages/core/src/session/to-session-error.ts`, and
+    /// `trouble.ts` beside it sorts them the same way for Telegram and goals.
+    pub fn of(kind: &str, message: &str, body: Option<&str>) -> Self {
+        match kind {
+            "provider.go-limit" => Self::UsedUp,
+            _ if body.is_some_and(|b| Self::TOLD.iter().any(|name| b.contains(name))) => Self::Told,
+            _ if message.starts_with("This model isn't available right now.") => Self::Told,
+            // Some providers answer an empty account as a wrong request or key.
+            "provider.auth" | "provider.invalid-request" if message.contains("credit") => Self::Credit,
+            "provider.transport" if message.contains("NODE_EXTRA_CA_CERTS") => Self::Certificate,
+            "provider.transport" if message.starts_with("Can't reach ") => Self::Offline,
+            "provider.transport" if message.contains("ECONNREFUSED") => Self::Silent,
+            "provider.transport" | "provider.timeout" => Self::Lost,
+            "provider.auth" => Self::Key,
+            "provider.quota" => Self::Credit,
+            "provider.rate-limit" => Self::Busy,
+            "provider.internal" | "provider.unknown" => Self::Provider,
+            "provider.content-filter" => Self::Refused,
+            "provider.invalid-request" | "provider.unsupported-operation" => Self::Request,
+            "provider.invalid-output" => Self::Answer,
+            "provider.no-route" if message.starts_with("No model is available") => Self::NoModel,
+            "provider.no-route" if message.starts_with("Model unavailable") => Self::GoneModel,
+            "provider.no-route" => Self::Setup,
+            _ => Self::Other,
+        }
+    }
+
+    pub(super) fn stored(mark: u8) -> Self {
+        Self::NAMED.into_iter().find(|t| *t as u8 == mark).unwrap_or_default()
+    }
 }
 
 /// The server is about to try a failed step again.
@@ -46,8 +130,8 @@ pub struct Retry {
     pub at: i64,
     /// What failed.
     pub message: String,
-    /// The plan's usage ran out, so `at` is when it resets.
-    pub used_up: bool,
+    /// For [`Trouble::UsedUp`], `at` is when the plan's usage resets.
+    pub trouble: Trouble,
 }
 
 impl Retry {
@@ -56,7 +140,9 @@ impl Retry {
         // JSON numbers from a JavaScript clock can carry a fraction (`Date.now() + delay` in
         // floating point): read either, or the countdown never ticks.
         let at = v["at"].as_i64().or_else(|| v["at"].as_f64().filter(|f| f.is_finite()).map(|f| f.round() as i64)).unwrap_or(0);
-        Some(Retry { attempt, at, message: s(&v["error"]["message"]), used_up: v["error"]["type"].as_str() == Some("provider.go-limit") })
+        let message = s(&v["error"]["message"]);
+        let trouble = Trouble::of(v["error"]["type"].as_str().unwrap_or_default(), &message, v["error"]["response"]["body"].as_str());
+        Some(Retry { attempt, at, message, trouble })
     }
 }
 

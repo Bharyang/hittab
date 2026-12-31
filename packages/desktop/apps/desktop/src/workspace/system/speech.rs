@@ -761,7 +761,10 @@ fn hear(app: &App, ty: &str, data: &Value, sid: &str) -> Option<Heard> {
             Heard::Tool { session, step: crate::agent_rows::step_of(name, &data["input"]), now: *app.clock }
         }
         "session.execution.succeeded" if open => Heard::Succeeded { session, reply: split::reply_summary(app, sid) },
-        "session.execution.failed" if open => Heard::Failed { session, error: data["error"]["message"].as_str().or(data["error"].as_str()).map(str::to_owned) },
+        "session.execution.failed" if open => {
+            let plain = hittab_kit::model::StepError::parse(&data["error"]).and_then(|e| hittab_runtime::trouble::words(e.trouble()));
+            Heard::Failed { session, error: plain.or(data["error"]["message"].as_str()).or(data["error"].as_str()).map(str::to_owned) }
+        }
         "session.execution.interrupted" if open => Heard::Interrupted { session },
         "session.execution.succeeded" | "session.execution.failed" if eligible() => {
             let title = app.session(sid).filter(|s| s.parent.is_none()).map(|s| fallback_title(&s.title))?;

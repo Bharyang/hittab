@@ -1,6 +1,6 @@
 //! Settings › Appearance (`settings/appearance/appearance.tsx`): Color scheme, Theme (with Learn
 //! more), the UI, Code and Terminal fonts as 220 pt fields in their own faces, Zoom, Reduce
-//! motion, Smooth timeline, Text rendering, and Renderer.
+//! motion, Smooth timeline, Text rendering (in test builds), and Renderer.
 
 use std::rc::Rc;
 
@@ -364,7 +364,7 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
         t.family = family;
         t
     };
-    let rows = vec![
+    let mut rows = vec![
         (
             "settings-theme",
             setting_with(
@@ -452,7 +452,9 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
         ops.pref_row(p, &REDUCE_MOTION),
         ops.pref_row(p, &SCREEN_READER),
         ops.pref_row(p, &SMOOTH_TIMELINE),
-        (
+    ];
+    if text_rendering_visible(s) {
+        rows.push((
             "settings-text-renderer",
             setting(
                 p,
@@ -473,28 +475,34 @@ fn view_inner(s: &dyn SettingsHost, ops: &dyn AppearanceOps, p: &Pal) -> El {
                     pick: pick_text_renderer,
                 }),
             ),
-        ),
-        (
+        ));
+    }
+    rows.push((
+        "settings-renderer",
+        setting_with(
+            p,
             "settings-renderer",
-            setting_with(
-                p,
-                "settings-renderer",
-                t!("rune.renderer.title"),
-                ops.renderer_about_el(p),
-                ops.select_row(p, SelectArgs {
-                    key: "settings-renderer-select",
-                    label: t!("rune.renderer.title"),
-                    options: Renderer::ALL.iter().map(|r| (r.name().to_owned(), r.label().to_owned())).collect(),
-                    current: st.renderer.name(),
-                    pick: pick_renderer,
-                }),
-                false,
-            ),
+            t!("rune.renderer.title"),
+            ops.renderer_about_el(p),
+            ops.select_row(p, SelectArgs {
+                key: "settings-renderer-select",
+                label: t!("rune.renderer.title"),
+                options: Renderer::ALL.iter().map(|r| (r.name().to_owned(), r.label().to_owned())).collect(),
+                current: st.renderer.name(),
+                pick: pick_renderer,
+            }),
+            false,
         ),
-    ];
+    ));
     let gallery = super::revealable(s, p, "settings-color-scheme", 0.0, ops.theme_gallery(p));
     let card = col().w_full().gap(32.0).child(gallery).child(list(p, "appearance-list", super::rows(s, p, 20.0, rows)));
     page(p, "settings-appearance-page", header(p, t!("settings.general.section.appearance"), t!("settings.appearance.description")), card)
+}
+
+/// Text rendering compares nine ways to draw letters, for HitTab's own makers. The released app
+/// shows it only to who chose one before, so they can go back.
+pub(crate) fn text_rendering_visible(s: &dyn SettingsHost) -> bool {
+    crate::host::build_channel() != "stable" || s.settings().text_renderer != TextRenderer::Default
 }
 
 /// Text rendering's description, and what the choice falls back to here when it does.

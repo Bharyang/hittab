@@ -237,17 +237,19 @@ impl Feature<App> for CaptureViewerFeature {
     fn register(&self, builder: &mut KernelBuilder<App>) {
         builder.register_slot(&CAPTURE_VIEWER);
         builder.add_close("diag_viewer.closing", |s| viewer::on_close(s));
-        builder.add_command(
-            CommandEntry::<App>::from_key(
-                "diag.open_capture",
-                hittab_i18n::key!("rune.command.diag.openCapture"),
-                crate::commands::order::DIAG_OPEN_CAPTURE,
-                |s, tx| viewer::open_picker(s, tx),
-            )
-            .describe(hittab_i18n::key!(
-                "rune.command.diag.openCapture.description"
-            )),
-        );
+        if !crate::updater::RELEASE {
+            builder.add_command(
+                CommandEntry::<App>::from_key(
+                    "diag.open_capture",
+                    hittab_i18n::key!("rune.command.diag.openCapture"),
+                    crate::commands::order::DIAG_OPEN_CAPTURE,
+                    |s, tx| viewer::open_picker(s, tx),
+                )
+                .describe(hittab_i18n::key!(
+                    "rune.command.diag.openCapture.description"
+                )),
+            );
+        }
         builder.register_overlay(
             OverlayRegistration::<App>::new(viewer::OVERLAY_ID)
                 .with_render(crate::overlays::layer::DIALOG, |s, cx| {

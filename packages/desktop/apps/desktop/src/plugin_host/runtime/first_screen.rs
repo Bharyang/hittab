@@ -43,7 +43,7 @@ use serde_json::Value;
 
 use super::lifecycle::host::{
     ActiveRoute, FindPlugin, HostAction as A, HostQuery as Q, HostText, PluginLifeKind,
-    PluginLifecycleHost, ReadMode, RoAction as R,
+    PluginLifecycleHost, ReadMode,
 };
 
 /// Target slot name recorded on a dormant `slots` contribution entry.
@@ -188,39 +188,17 @@ pub(super) fn needs_file_viewer(record: &Record, file_instances: &[&str]) -> boo
 /// exceeding this budget returns conservative `true` so huge transcripts never stall the UI thread.
 pub(super) const CODE_BLOCK_SCAN_BUDGET_BYTES: usize = 2 * 1024 * 1024;
 
-/// Moves the legacy `settings.keep_screen_active` flag into `plugin.pairing` once before starting.
-pub(super) fn migrate_pairing_keep_screen_active(host: &dyn PluginLifecycleHost, id: &str) {
-    if id == "pairing"
-        && host.query(Q::KeepScreenActive)
-        && !host.query(Q::StoreHasKey { plugin: "pairing", ns: "plugin.pairing", key: "keepScreenActive" })
-    {
-        host.run_ro(R::SetStore { ns: "plugin.pairing", key: "keepScreenActive", json: "true" });
-    }
-}
-
-/// Whether Pairing should boot its `app_half` to hold `Power.KeepAwake` from launch.
-fn pairing_keep_screen_active(host: &dyn PluginLifecycleHost) -> bool {
-    if !host.query(Q::StoreAnswersFor("pairing")) {
-        return false;
-    }
-    if let Some(v) = host.store_text("pairing", "plugin.pairing", "keepScreenActive") {
-        return matches!(&*v, "true" | "\"true\"");
-    }
-    host.query(Q::KeepScreenActive)
-}
-
 /// First-screen boot split for bundled plugins: full window-half boots plus remembered
-/// `ServerSource` plugins and keep-awake `pairing` that boot `app_half`-only with their
-/// already-resolved dormant records.
+/// `ServerSource` plugins that boot `app_half`-only with their already-resolved dormant records.
 pub(super) struct Plan {
     pub full: Vec<&'static str>,
     pub app_only: Vec<(&'static str, Record)>,
 }
 
-/// Returns the cached dormant `Record` when a remembered `ServerSource` plugin or `pairing`
-/// (with Keep Screen Active enabled) should boot `app_half`-only, leaving its `window_half`
-/// dormant until Settings, a non-`Ready` tab cover, or an action needs it. First-ever launches
-/// (no cached record) and `--plugins-eager` return `None` so contributions are recorded first.
+/// Returns the cached dormant `Record` when a remembered `ServerSource` plugin should boot
+/// `app_half`-only, leaving its `window_half` dormant until Settings, a non-`Ready` tab cover, or
+/// an action needs it. First-ever launches (no cached record) and `--plugins-eager` return `None`
+/// so contributions are recorded first.
 fn app_half_only_record<'a>(
     host: &'a dyn PluginLifecycleHost,
     found: &Found,
@@ -232,17 +210,13 @@ fn app_half_only_record<'a>(
         return None;
     }
     let id = found.manifest.id.as_str();
-    let is_server_source =
-        host.source_contributions(id).contains(&"ServerSource") && host.query(Q::ServerSourceRemembers(id));
-    let is_pairing_awake = id == "pairing" && pairing_keep_screen_active(host);
-    if !is_server_source && !is_pairing_awake {
+    if !host.source_contributions(id).contains(&"ServerSource") || !host.query(Q::ServerSourceRemembers(id)) {
         return None;
     }
     let rec = host.kept_dormant_record(id, &found.origin, found.tier)?;
-    if host.query(Q::RecordMatchesActiveSettingsPage { id, record: rec }) {
-        return None;
-    }
-    if is_server_source && host.query(Q::RouteOnNonReadyServerCover { id, record: Some(rec) }) {
+    if host.query(Q::RecordMatchesActiveSettingsPage { id, record: rec })
+        || host.query(Q::RouteOnNonReadyServerCover { id, record: Some(rec) })
+    {
         return None;
     }
     Some(rec)
@@ -268,18 +242,14 @@ pub(super) fn boot_app_halves(
     start_dormant_app_halves(host);
 }
 
-/// Dormant bundled plugins whose `app_half` should start (remembered `ServerSource` plugins and
-/// `pairing` with Keep Screen Active enabled).
+/// Dormant bundled plugins whose `app_half` should start: remembered `ServerSource` plugins.
 pub(super) fn dormant_app_half_ids(host: &dyn PluginLifecycleHost) -> Vec<String> {
-    let pairing_awake = pairing_keep_screen_active(host);
     let mut ids: Vec<String> = Vec::new();
     host.visit_plugins(&mut |id, s| {
         if s.tier != Tier::Bundled || !matches!(s.life, PluginLifeKind::Dormant) || !s.has_app_manifest {
             return;
         }
-        let server_source =
-            host.source_contributions(id).contains(&"ServerSource") && host.query(Q::ServerSourceRemembers(id));
-        if server_source || (id == "pairing" && pairing_awake) {
+        if host.source_contributions(id).contains(&"ServerSource") && host.query(Q::ServerSourceRemembers(id)) {
             ids.push(id.to_owned());
         }
     });
@@ -309,8 +279,8 @@ pub(super) fn start_dormant_app_half(host: &mut dyn PluginLifecycleHost, id: &st
 }
 
 /// Starts `app_half` only (leaving `window_half` dormant) for any dormant bundled `ServerSource`
-/// plugin with remembered servers or `pairing` with Keep Screen Active enabled whose store values
-/// are ready. Wakes `window_half` too when the active route views a non-`Ready` cover server.
+/// plugin with remembered servers whose store values are ready. Wakes `window_half` too when the
+/// active route views a non-`Ready` cover server.
 pub(super) fn start_dormant_app_halves(host: &mut dyn PluginLifecycleHost) {
     for id in dormant_app_half_ids(host) {
         let _ = start_dormant_app_half(host, &id);
@@ -328,14 +298,11 @@ pub(super) fn plan(host: &dyn PluginLifecycleHost, builtins: &[Found]) -> Plan {
     let builtin_ids = host.builtin_ids();
     let mut out: Vec<&'static str> = Vec::new();
     let mut app_only: Vec<(&'static str, Record)> = Vec::new();
-    let pairing_awake = pairing_keep_screen_active(host);
     for &id in &builtin_ids {
-        let server_source = has(id, &["ServerSource"]) && host.query(Q::ServerSourceRemembers(id));
-        let pairing = id == "pairing" && pairing_awake;
-        if server_source || pairing {
+        if has(id, &["ServerSource"]) && host.query(Q::ServerSourceRemembers(id)) {
             if let Some(rec) = builtins.iter().find(|f| f.manifest.id == id).and_then(|f| app_half_only_record(host, f)) {
                 app_only.push((id, rec.clone()));
-            } else if server_source {
+            } else {
                 out.push(id);
             }
         }

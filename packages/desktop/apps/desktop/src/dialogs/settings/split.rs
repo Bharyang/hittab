@@ -198,7 +198,8 @@ pub(crate) async fn load_settings_module() -> SettingsModule {
         plugin_page_view: plugin_page_view_impl,
         plugin_sections_for_page: plugin_sections_for_page_impl,
         plugin_extensions_section: |s, p| crate::plugin_host::settings_section(s, p),
-        developer_section: |s, p| Some(crate::glitch::settings_section(s, p)),
+        // Rewind is for HitTab's own makers; who turned it on can still turn it off.
+        developer_section: |s, p| (!crate::updater::RELEASE || s.settings.record_glitches).then(|| crate::glitch::settings_section(s, p)),
         about_info: about_info_impl,
         on_wordmark_tick: trace_about_wordmark,
         mcp_row_trailing: |s, p, dir, srv| crate::mcp::view::trailing(s, p, dir, srv),

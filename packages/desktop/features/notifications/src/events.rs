@@ -54,11 +54,16 @@ fn decide(host: &dyn NotificationsHost, ty: &str, data: &Value, sid: &str, runni
             }
             let title = host.tab_title(sid)?;
             let detail = if prefs.previews {
-                data["error"]["message"]
-                    .as_str()
-                    .or_else(|| data["error"].as_str())
-                    .filter(|s| !s.trim().is_empty())
-                    .and_then(preview::summarize_plain)
+                hittab_kit::model::StepError::parse(&data["error"])
+                    .and_then(|e| hittab_runtime::trouble::words(e.trouble()))
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        data["error"]["message"]
+                            .as_str()
+                            .or_else(|| data["error"].as_str())
+                            .filter(|s| !s.trim().is_empty())
+                            .and_then(preview::summarize_plain)
+                    })
                     .or_else(|| {
                         host.session_error_text(sid)
                             .and_then(|raw| preview::summarize_plain(&raw))

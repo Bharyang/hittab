@@ -229,7 +229,7 @@ impl NotificationsHost for App {
                 hittab_kit::model::Message::User { .. } => break,
                 hittab_kit::model::Message::Assistant(a) => {
                     if let Some(failure) = a.failure() {
-                        let detail = failure.message.trim();
+                        let detail = hittab_runtime::trouble::words(failure.trouble()).unwrap_or(failure.message.trim());
                         if !detail.is_empty() {
                             return Some(detail.to_owned());
                         }

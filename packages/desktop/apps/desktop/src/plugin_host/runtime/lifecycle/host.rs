@@ -194,7 +194,7 @@ pub(in crate::plugin_host::runtime) struct PollVmsInput {
 pub(in crate::plugin_host::runtime) enum HostQuery<'a> {
     EngineReady, EngineStale, HasBadgeScopesUntracked, MetricsFlagEnabled, BootStarted,
     Headless, HarnessWrites, HasPendingRequests, WakerMissing, PluginHotFlag, PluginsEagerFlag,
-    WindowIsSettings, SettingsOpen, KeepScreenActive, DebugBarShown,
+    WindowIsSettings, SettingsOpen, DebugBarShown,
     #[cfg(not(target_arch = "wasm32"))] BootLaterEmpty,
     #[cfg(not(target_arch = "wasm32"))] MenubarActive,
     #[cfg(not(target_arch = "wasm32"))] Realtime,
@@ -204,7 +204,6 @@ pub(in crate::plugin_host::runtime) enum HostQuery<'a> {
     IsDisabled(&'a str),
     StoreAnswersFor(&'a str),
     StoreAnswersForAt(usize),
-    StoreHasKey { plugin: &'a str, ns: &'a str, key: &'a str },
     AppHalfRuns(&'a str),
     #[cfg(not(target_arch = "wasm32"))] AppHalfIsPackage(&'a str),
     #[cfg(not(target_arch = "wasm32"))] AppHalfExists(&'a str),
@@ -303,7 +302,6 @@ pub(in crate::plugin_host::runtime) enum RoAction<'a> {
     #[cfg(not(target_arch = "wasm32"))] SettlePendingImageDecodes,
     #[cfg(feature = "alloc-sites")] PublishMemoryVms,
     SaveRecord(&'a str),
-    SetStore { ns: &'a str, key: &'a str, json: &'a str },
 }
 
 /// Shared-borrow (`&self`) boolean operations dispatched by [`PluginLifecycleHost::run_bool_ro`].
@@ -437,7 +435,6 @@ pub(in crate::plugin_host::runtime) trait PluginLifecycleHost {
     fn visit_plugins(&self, f: &mut dyn FnMut(&str, PluginSummary));
     fn shown_panel_tabs(&self, session: &str) -> Vec<(&str, &str)>;
     fn session_pane_state(&self, session: &str) -> FirstScreenPanes<'_>;
-    fn store_text(&self, plugin: &str, ns: &str, key: &str) -> Option<Arc<str>>;
     fn builtin_ids(&self) -> Vec<&'static str>;
     fn source_contributions(&self, id: &str) -> &'static [&'static str];
     fn source_code_languages(&self, id: &str) -> Option<&'static [&'static str]>;

@@ -529,7 +529,7 @@ mod imp {
         s.insert("developer".into(), json!({ "rewind": st.record_glitches }));
         s.insert("keepServiceRunning".into(), st.keep_service_running.into());
         s.insert("disableLocalServer".into(), st.disable_local_server.into());
-        s.insert("keepScreenActive".into(), st.keep_screen_active.into());
+        s.insert("keepAwake".into(), st.keep_awake.into());
         s.insert("notifications".into(), st.notify.to_json());
         s.insert("soundsInterfaceEnabled".into(), st.sounds.interface.into());
         s.insert(

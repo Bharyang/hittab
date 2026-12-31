@@ -123,8 +123,7 @@ pub(in crate::plugin_host::runtime) fn save_record(
 }
 
 /// Whether built-in `id` has window-half work of its own to do from launch without a use (the
-/// updater's What's New check on a new version). Pairing's `Power.KeepAwake` lives in `app.js`
-/// and boots `app_half`-only via `first_screen`.
+/// updater's What's New check on a new version).
 pub(in crate::plugin_host::runtime) fn background(id: &str) -> bool {
     id == "updater" && crate::updater::needs_whats_new()
 }
@@ -645,9 +644,6 @@ impl PluginBootHost for App {
                 self.plugins.dormant.records.merge_missing(parsed);
             }
             BootAction::PrintContribIndex => contrib::print_index(self),
-            BootAction::MigratePairingKeepScreenActive(id) => {
-                first_screen::migrate_pairing_keep_screen_active(self, id);
-            }
             BootAction::BumpAsleepWait { id, wait } => {
                 let should_bump = Tracked::untracked(&self.plugins)
                     .dormant

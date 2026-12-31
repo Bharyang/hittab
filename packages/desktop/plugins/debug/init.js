@@ -148,34 +148,37 @@ module.exports = plugin.defineWindow((ctx) => {
         runFocus({ type: "disposed" });
     });
 
-    ctx.AddCommand({
-        id: "toggle",
-        title: I18n.T("command.toggle"),
-        group: I18n.T("category.view"),
-        keywords: "dev bar developer tools diagnostics",
-        // Running diagnostics keep the bar open.
-        enabled: () => {
-            const [visible, closable] = barView();
-            return closable || !visible;
-        },
-        run: () => {
-            show(!bar.Get().visible);
-            return null;
-        },
-    });
+    // Only HitTab's own makers use these, so the released app doesn't list them.
+    if (debugBuild) {
+        ctx.AddCommand({
+            id: "toggle",
+            title: I18n.T("command.toggle"),
+            group: I18n.T("category.view"),
+            keywords: "dev bar developer tools diagnostics",
+            // Running diagnostics keep the bar open.
+            enabled: () => {
+                const [visible, closable] = barView();
+                return closable || !visible;
+            },
+            run: () => {
+                show(!bar.Get().visible);
+                return null;
+            },
+        });
 
-    ctx.AddCommand({
-        id: "heap",
-        title: I18n.T("command.heap"),
-        description: I18n.T("command.heap.description"),
-        group: I18n.T("category.settings"),
-        // One capture at a time.
-        enabled: () => runtime.heap.status === "idle",
-        run: () => {
-            runHeap({ type: "requested" });
-            return null;
-        },
-    });
+        ctx.AddCommand({
+            id: "heap",
+            title: I18n.T("command.heap"),
+            description: I18n.T("command.heap.description"),
+            group: I18n.T("category.settings"),
+            // One capture at a time.
+            enabled: () => runtime.heap.status === "idle",
+            run: () => {
+                runHeap({ type: "requested" });
+                return null;
+            },
+        });
+    }
 
     // The plugin console, as a side tab: local and Beta builds open it from the bar's CONSOLE.
     ctx.AddPanel({

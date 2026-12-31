@@ -1,5 +1,5 @@
 {
-  "requestFailed": "Request failed",
+  "requestFailed": "That didn't work",
   "active": "Working on goal",
   "waiting": "Trying again in {{time}}",
   "waitingNote": "The AI service isn't answering right now. HitTab keeps trying by itself and goes on as soon as it answers.",
@@ -10,7 +10,7 @@
   "clear": "Delete goal",
   "dismiss": "Close",
   "clearCommand": "Clear goal",
-  "clearDescription": "Dismiss or clear the current chat's goal",
+  "clearDescription": "Remove the goal of this chat",
   "edit": "Edit goal",
   "editTitle": "Edit goal",
   "editPlaceholder": "What should HitTab keep working on until it's done?",

@@ -51,8 +51,6 @@ pub struct PluginPageMeta {
     pub icon: rune::IconSource,
     /// Placed in the final group before Experimental and About.
     pub in_about_group: bool,
-    /// Placed at the end of the server group (e.g. Pairing).
-    pub in_server_group: bool,
 }
 
 /// An HTTP server added by address (`servers.json` / global `server.list`).

@@ -20,6 +20,7 @@ pub mod sections;
 pub mod server_machine;
 pub mod session_cost;
 pub mod transcript_edits;
+pub mod trouble;
 pub mod types;
 pub mod window;
 

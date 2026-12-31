@@ -57,7 +57,7 @@ Packing, sharing & collection rules:
   - `Precompiler` (`apps/desktop/src/plugin_host/runtime/precompile.rs`): maintenance evicts unused `State::Ready` bytecode while retaining queued `Wait::Next` entries; full rest evicts **all** ready bytecode.
   - Pin drawn plugin images during maintenance dehydration, and call `Script::close_completions()` on teardown.
 - **Per-plugin dormancy contracts:**
-  - **`ssh` / `wsl` (`ServerSource`) & `pairing` (`keepScreenActive`):** boot `app_half`-only when a cached dormant record exists and frame 0 needs no UI; run legacy setting migrations **before** `app_half::ensure`; do not let long-lived `Process.Spawn` tunnels pin window VMs (`app_half_busy` stays intact); gate `server_cover` wakes strictly on sources declaring `"cover"`.
+  - **`ssh` / `wsl` (`ServerSource`):** boot `app_half`-only when a cached dormant record exists and frame 0 needs no UI; run legacy setting migrations **before** `app_half::ensure`; do not let long-lived `Process.Spawn` tunnels pin window VMs (`app_half_busy` stays intact); gate `server_cover` wakes strictly on sources declaring `"cover"`.
   - **`updater` (`plugins/updater/app.js`):** stay alive on macOS zero-window (`ensure_menubar_halves`, `MENUBAR_EPOCH` + dormant `menubar_sig`, `InstalledNoticeState` dedup).
   - **`usage`:** preserve `model_badges` and `go_usage` across `Sleep` with `(server_id, composer_directory)` scoping, authoritative clear on wake, and cleanup on `dormant::forget` / `StartFailed` / reload.
   - **`goal` (`GoalDormancy`):** guard with `composer_pill_fresh`, `reconnect::down` gate, `10 min` (`600 s`) TTL, and pre-reconnect `goal.changed` discard.

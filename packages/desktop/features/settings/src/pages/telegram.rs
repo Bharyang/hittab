@@ -254,10 +254,31 @@ fn code<H: SettingsHost + 'static>(s: &H, p: &Pal, url: &str) -> El {
     row().key("telegram-waiting").w_full().py(20.0).gap(24.0).center_y().child(picture).child(steps)
 }
 
+/// Settings shows the computer the app runs on, the only one this app can keep awake.
+fn here(s: &dyn SettingsHost) -> bool {
+    !cfg!(target_arch = "wasm32") && s.settings_pages().server.key.is_sidecar()
+}
+
+/// Telegram gets no answer from a computer that fell asleep. The row stays in sight while it's on,
+/// so it can always be turned off.
+fn awake<H: SettingsHost + 'static>(s: &H, p: &Pal) -> Option<El> {
+    let on = s.settings().keep_awake;
+    let linked = matches!(s.settings_pages().telegram.stage, Stage::Linked { .. });
+    (here(s) && (on || linked)).then(|| {
+        let control = crate::switch(p, "telegram-awake-switch", on)
+            .on_press(|s: &mut H| crate::change_settings(s, |x| x.keep_awake = !x.keep_awake));
+        crate::setting(p, "telegram-awake", t!("rune.telegram.awake.title"), t!("rune.telegram.awake.description"), control)
+    })
+}
+
 fn linked<H: SettingsHost + 'static>(p: &Pal, person: &str, computer: &str, problem: Option<&str>) -> Vec<El> {
     let leave = button(t!("rune.telegram.disconnect"), ButtonVariant::GhostMuted)
         .on_press(|s: &mut H, tx: &mut Tx| {
             tx.instant();
+            // Nobody asks for anything from a phone any more, so it may sleep again.
+            if here(s) && s.settings().keep_awake {
+                crate::change_settings(s, |x| x.keep_awake = false);
+            }
             dispatch(s, Event::Disconnect);
         })
         .build(&kit(p))
@@ -286,12 +307,13 @@ fn uses(p: &Pal) -> El {
 }
 
 pub fn view<H: SettingsHost + 'static>(s: &H, p: &Pal) -> El {
-    let first = match &s.settings_pages().telegram.stage {
+    let mut first = match &s.settings_pages().telegram.stage {
         Stage::Unread | Stage::Reading { .. } | Stage::Linking | Stage::Leaving => vec![offer::<H>(p, None)],
         Stage::Off(why) => vec![offer::<H>(p, Some(why))],
         Stage::Waiting { url } => vec![code(s, p, url)],
         Stage::Linked { person, computer, problem } => linked::<H>(p, person, computer, problem.as_deref()),
     };
+    first.extend(awake(s, p));
     let body = col().w_full().gap(32.0)
         .child(catalog(p, "telegram-card", first))
         .child(uses(p))

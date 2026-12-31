@@ -276,12 +276,14 @@ impl Feature<App> for SettingsFeature {
             .when(|s: &App| s.can_pop_out_settings()),
         );
         // Flips Text rendering from the palette, to compare renderers on the same screen.
-        builder.add_command(CommandEntry::<App>::from_key(
-            "text-rendering.cycle",
-            hittab_i18n::key!("rune.textRendering.cycle"),
-            crate::commands::order::TEXT_RENDERING_CYCLE,
-            |s, _| s.set_text_renderer(s.settings.text_renderer.cycle()),
-        ));
+        if !crate::updater::RELEASE {
+            builder.add_command(CommandEntry::<App>::from_key(
+                "text-rendering.cycle",
+                hittab_i18n::key!("rune.textRendering.cycle"),
+                crate::commands::order::TEXT_RENDERING_CYCLE,
+                |s, _| s.set_text_renderer(s.settings.text_renderer.cycle()),
+            ));
+        }
         use super::split::{self, SettingsOverlay};
         builder.register_overlay(
             OverlayRegistration::<App>::new(ABOUT_NOTICES_OVERLAY_ID)

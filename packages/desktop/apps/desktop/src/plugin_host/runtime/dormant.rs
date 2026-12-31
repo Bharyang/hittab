@@ -95,6 +95,16 @@ pub struct Dormant {
     pub(super) idle_wake: DormantWake,
 }
 
+/// Drops from the prepared record of `id` what its plugin adds only to its makers' builds
+/// (`debugBuild` in `plugins/debug/init.js`).
+#[cfg(any(target_arch = "wasm32", not(disk_builtins)))]
+pub(super) fn keep_for_channel(id: &str, rec: &mut Record) {
+    use hittab_plugin_spec::Channel;
+    if id == "debug" && !matches!(super::super::services::app::channel(), Channel::Local | Channel::Beta) {
+        rec.window.remove("commands");
+    }
+}
+
 impl Dormant {
     pub(super) fn ensure_read(&mut self) {
         if self.records.is_unread() {

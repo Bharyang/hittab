@@ -111,9 +111,8 @@ impl LiveActivity {
             LiveActivity::Doing(doing) => doing.words(),
             LiveActivity::WaitingSubagents { count: 1 } => hittab_i18n::t!("rune.session.status.waitingSubagent"),
             LiveActivity::WaitingSubagents { count: 2.. } => hittab_i18n::t!("rune.session.status.waitingSubagents"),
-            LiveActivity::Working | LiveActivity::WaitingSubagents { count: 0 } | LiveActivity::Retrying => {
-                hittab_i18n::t!("session.timeline.status.working")
-            }
+            LiveActivity::Working | LiveActivity::WaitingSubagents { count: 0 } => hittab_i18n::t!("session.timeline.status.working"),
+            LiveActivity::Retrying => hittab_i18n::t!("rune.live.retry"),
         }
     }
 }

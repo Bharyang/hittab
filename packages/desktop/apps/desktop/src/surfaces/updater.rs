@@ -609,6 +609,9 @@ pub fn build_channel() -> &'static str {
     }
 }
 
+/// The app people install. It leaves out the tools only HitTab's own makers use.
+pub(crate) const RELEASE: bool = matches!(option_env!("HITTAB_RUNE_BUILD_CHANNEL"), Some(channel) if matches!(channel.as_bytes(), b"stable"));
+
 /// This build's version: `HITTAB_RUNE_VERSION` when the build set it, else the crate's.
 pub fn build_version() -> &'static str {
     match option_env!("HITTAB_RUNE_VERSION") {

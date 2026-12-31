@@ -223,6 +223,8 @@ pub(super) fn cached_index_with(s: &dyn SettingsHost, snap: &Snapshot<'_>) -> Ca
     let cfg = s.settings();
     let leader_key = cfg.terminal_leader_key.as_deref();
     let settings_bits = u8::from(cfg.model_roles())
+        | (u8::from(crate::pages::appearance::text_rendering_visible(s)) << 1)
+        | (u8::from(cfg.record_glitches) << 2)
         | (u8::from(crate::pages::experimental::mcp_apps_visible(s)) << 4);
 
     let mut vh = DefaultHasher::new();
@@ -270,7 +272,7 @@ pub(super) fn cached_index_with(s: &dyn SettingsHost, snap: &Snapshot<'_>) -> Ca
     let mut pgh = DefaultHasher::new();
     plugin_pages.len().hash(&mut pgh);
     for p in plugin_pages {
-        (p.id.as_str(), p.title.as_str(), p.in_about_group, p.in_server_group).hash(&mut pgh);
+        (p.id.as_str(), p.title.as_str(), p.in_about_group).hash(&mut pgh);
     }
     let plugin_pages_hash = pgh.finish();
 

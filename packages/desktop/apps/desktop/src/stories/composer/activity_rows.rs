@@ -10,7 +10,7 @@
 //! jobs alone and Videos the two videos alone, so the capsule names them. O opens and closes it, C
 //! drills into or leaves the script, R replays.
 
-use hittab_kit::model::{Assistant, Message, ModelRef, Pending, Retry, SessionInfo, Transcript};
+use hittab_kit::model::{Assistant, Message, ModelRef, Pending, Retry, SessionInfo, Transcript, Trouble};
 use rune::{Play, Tx};
 
 use crate::App;
@@ -144,7 +144,7 @@ fn open(s: &mut App, play: &mut Play<App>) {
             ..Default::default()
         };
         failed.set_error(Some("Provider overloaded".into()));
-        failed.set_retry(Some(Retry { attempt: 2, at: now + 8_000, message: "Provider overloaded".into(), used_up: false }));
+        failed.set_retry(Some(Retry { attempt: 2, at: now + 8_000, message: "Provider overloaded".into(), trouble: Trouble::Provider }));
         s.transcripts.insert(child(FAILED), Transcript::new(child(FAILED), vec![Message::Assistant(failed)]));
         let info = serde_json::json!({
             "id": SCRIPT_ID,

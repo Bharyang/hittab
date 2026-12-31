@@ -139,7 +139,6 @@ fn start_app_half_host(host: &mut dyn PluginLifecycleVmHost, id: &str) -> bool {
     if host.query(Q::AppHalfRuns(id)) || !host.query(Q::StoreAnswersFor(id)) {
         return false;
     }
-    super::super::first_screen::migrate_pairing_keep_screen_active(host.as_lifecycle(), id);
     let StartInputs { manifest, origin, tier, precompiled, options, provenance, server } =
         host.clone_start_inputs(i, false);
     let (catalogs, sources, compiled) = host.resolve_app_half(id, &origin, precompiled, &entry);
@@ -191,7 +190,6 @@ fn start_loaded_host(host: &mut dyn PluginLifecycleVmHost, i: usize) {
         host.run(A::MarkLifecycleDirty);
         return;
     }
-    super::super::first_screen::migrate_pairing_keep_screen_active(host.as_lifecycle(), &id);
     let StartInputs { manifest, origin, tier, precompiled, options, provenance, server } =
         host.clone_start_inputs(i, true);
     let folder = plugin_folder(&origin, &id);

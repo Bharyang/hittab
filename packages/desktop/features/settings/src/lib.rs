@@ -170,9 +170,8 @@ pub struct Settings {
     pub sounds: Sounds,
     /// Shortcuts the user changed (`keybinds`): command id to keybind, "none" for unbound.
     pub keybinds: BTreeMap<String, String>,
-    /// Keep screen active as the app kept it before the Pairing plugin: read once to move it into
-    /// the plugin's store.
-    pub keep_screen_active: bool,
+    /// Telegram › Keep this computer awake while the app is open, also when nothing runs.
+    pub keep_awake: bool,
     /// Preferences › Timeline: what of a turn's work shows (`chatLines`), the
     /// column (`timelineWidth`), where background work shows (`backgroundActivity`) and
     /// whether a finished turn lists its changed files (`showChangedFiles`; every profile once saved
@@ -248,7 +247,7 @@ impl Default for Settings {
             chatgpt_welcome_seen: false,
             sounds: Sounds::default(),
             keybinds: BTreeMap::new(),
-            keep_screen_active: false,
+            keep_awake: false,
             timeline_detail: hittab_runtime::detail::Detail::default(),
             timeline_width: TimelineWidth::default(),
             background_activity: BackgroundActivity::default(),
@@ -328,7 +327,7 @@ impl Settings {
         m.insert("chatgptPlanWelcomeSeen".into(), json!(self.chatgpt_welcome_seen));
         m.insert("sounds".into(), self.sounds.to_json());
         m.insert("keybinds".into(), json!(self.keybinds));
-        m.insert("keepScreenActive".into(), json!(self.keep_screen_active));
+        m.insert("keepAwake".into(), json!(self.keep_awake));
         m.insert("chatLines".into(), self.timeline_detail.to_json());
         m.insert("timelineWidth".into(), json!(self.timeline_width.name()));
         m.insert("backgroundActivity".into(), json!(self.background_activity.name()));
@@ -421,7 +420,7 @@ impl Settings {
             chatgpt_welcome_seen: v["chatgptPlanWelcomeSeen"].as_bool().unwrap_or(false),
             sounds: if v["sounds"].is_object() { Sounds::from_json(&v["sounds"]) } else { Sounds::default() },
             keybinds: parse_keybinds(&v["keybinds"]),
-            keep_screen_active: v["keepScreenActive"].as_bool().unwrap_or(false),
+            keep_awake: v["keepAwake"].as_bool().unwrap_or(false),
             timeline_detail: saved_detail(v),
             timeline_width: TimelineWidth::parse(v["timelineWidth"].as_str()),
             background_activity: BackgroundActivity::parse(v["backgroundActivity"].as_str()),
