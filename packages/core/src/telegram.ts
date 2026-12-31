@@ -7,6 +7,7 @@ import { HttpClient } from "effect/http"
 import { Telegram } from "@hittab/schema/telegram"
 import { makeGlobalNode } from "@hittab/util/effect/app-node"
 import { httpClient } from "@hittab/util/effect/app-node-platform"
+import { App } from "./app.js"
 import { Bus } from "./bus.js"
 import { Database } from "./database/database.js"
 import { Instance } from "./instance/service.js"
@@ -52,7 +53,8 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const kv = yield* KV.Service
     const scope = yield* Scope.Scope
-    const relay = TelegramRelay.make(yield* HttpClient.HttpClient)
+    const http = yield* HttpClient.HttpClient
+    const relay = TelegramRelay.make(http)
     const saved = decode(yield* kv.get(KEY))
     const state = yield* SubscriptionRef.make<State>(
       Option.isSome(saved) ? { status: "linked", link: saved.value } : { status: "off" },
@@ -82,6 +84,8 @@ const layer = Layer.effect(
     })
 
     const chat = TelegramChat.make({
+      app: yield* App.Service,
+      http,
       bus: yield* Bus.Service,
       sessions: yield* Session.Service,
       instances: yield* Instance.Service,
@@ -182,6 +186,7 @@ const layer = Layer.effect(
 
     yield* Effect.addFinalizer(() => giveUp)
     yield* chat.watch.pipe(Effect.forkScoped({ startImmediately: true }))
+    yield* chat.news.pipe(Effect.forkScoped)
     if (Option.isSome(saved)) yield* FiberHandle.run(loop, poll)
 
     return Service.of({
@@ -226,6 +231,7 @@ export const node = makeGlobalNode({
   service: Service,
   layer,
   deps: [
+    App.node,
     Bus.node,
     Database.node,
     httpClient,

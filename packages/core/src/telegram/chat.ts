@@ -10,6 +10,9 @@ import { Goal } from "@hittab/schema/goal"
 import { Permission as PermissionEvent } from "@hittab/schema/permission"
 import { AbsolutePath } from "@hittab/schema/schema"
 import { SessionEvent } from "@hittab/schema/session-event"
+import { TuiEvent } from "@hittab/schema/tui-event"
+import type { HttpClient } from "effect/http"
+import type { App } from "../app.js"
 import type { Bus } from "../bus.js"
 import { Form as Forms } from "../form.js"
 import type { Instance } from "../instance/service.js"
@@ -26,6 +29,7 @@ import { SessionMessage } from "../session/message.js"
 import { TelegramFormat } from "./format.js"
 import { TelegramLive } from "./live.js"
 import type { TelegramRelay } from "./relay.js"
+import { TelegramUpdate } from "./update.js"
 
 /** What is remembered about the person's chat with the bot. */
 export const Link = Schema.Struct({
@@ -41,10 +45,16 @@ export const Link = Schema.Struct({
   model: Model.Ref.pipe(Schema.optionalKey),
   /** Pictures of the work are sent unless they turned them off. */
   pictures: Schema.Boolean.pipe(Schema.optionalKey),
+  /** The newest version of HitTab they were told about. */
+  told: Schema.String.pipe(Schema.optionalKey),
+  /** The version that ran when they asked for a newer one. */
+  updatedFrom: Schema.String.pipe(Schema.optionalKey),
 })
 export type Link = typeof Link.Type
 
 export interface Deps {
+  readonly app: App.Info
+  readonly http: HttpClient.HttpClient
   readonly bus: Bus.Interface
   readonly sessions: Session.Interface
   readonly instances: Instance.Interface
@@ -88,6 +98,8 @@ const STUCK = 30_000
 const STUCK_TRIES = 4
 /** Someone at the computer answers there first. */
 const HEAD_START = "10 seconds"
+/** The app downloads the new version first. When it isn't open, nobody hears the request. */
+const UPDATE_TAKES = "10 minutes"
 const REMEMBERED = 500
 const LISTED = 8
 const MODELS = 12
@@ -142,6 +154,7 @@ export const make = (deps: Deps) => {
   let newest = 0
   let forms = 0
   let lists = 0
+  let updates = 0
 
   const post = Effect.fnUntraced(function* (method: string, body: object) {
     const link = yield* deps.link
@@ -848,6 +861,55 @@ export const make = (deps: Deps) => {
     )
   })
 
+  const sayNewer = (next: string) =>
+    say(
+      `🆕 HitTab ${next} is out. This computer has ${deps.app.version}.\n\nTo update, HitTab closes and opens again. Then it carries on with what it was doing.`,
+      { buttons: [[{ text: "⬆️ Update now", data: "v" }]] },
+    )
+
+  /** Says whether there is a newer HitTab. Once they tapped its button in `shown`, the app on this computer gets it. */
+  const updateApp = Effect.fnUntraced(function* (shown?: number) {
+    const next = yield* TelegramUpdate.newest(deps.http)
+    if (!next) return yield* say("HitTab couldn't look for a new version. Check that your computer is online, then send /update again.")
+    if (!TelegramUpdate.isNewer(next, deps.app.version))
+      return yield* say(`✅ This computer has the newest HitTab, version ${deps.app.version}.`)
+    if (shown === undefined) return yield* sayNewer(next)
+    const mine = ++updates
+    yield* edit(shown, `⏳ HitTab ${next} is on its way. Leave HitTab open on your computer: it closes and opens again by itself, and I'll write here when it's done.`)
+    yield* deps.save((link) => ({ ...link, updatedFrom: deps.app.version }))
+    yield* deps.bus.publish(TuiEvent.CommandExecute, { command: TelegramUpdate.COMMAND }, { global: true })
+    // The update ends this process, so whoever is still here after a while has to say that it didn't work.
+    yield* Effect.sleep(UPDATE_TAKES).pipe(
+      Effect.andThen(
+        Effect.suspend(() =>
+          mine === updates
+            ? say(
+                "HitTab isn't updated yet. If it's open on your computer, the download may just be slow. If it isn't, open it there and try again.",
+                { buttons: [[{ text: "⬆️ Try again", data: "v" }]] },
+              )
+            : Effect.void,
+        ),
+      ),
+      Effect.forkIn(deps.scope),
+    )
+  })
+
+  /** Tells that an update they asked for is done, and once about each new version. */
+  const news = Effect.gen(function* () {
+    const link = yield* deps.link
+    if (!link) return yield* Effect.sleep("3 seconds")
+    if (link.updatedFrom && link.updatedFrom !== deps.app.version) {
+      yield* deps.save(({ updatedFrom: _, ...rest }) => rest)
+      yield* say(`✅ Done. This computer has HitTab ${deps.app.version} now.`)
+    }
+    const next = yield* TelegramUpdate.newest(deps.http)
+    if (next && next !== link.told && TelegramUpdate.isNewer(next, deps.app.version)) {
+      yield* deps.save((link) => ({ ...link, told: next }))
+      yield* sayNewer(next)
+    }
+    yield* Effect.sleep("3 hours")
+  }).pipe(Effect.forever)
+
   const attach = Effect.fnUntraced(function* (file: { id: string; name: string; mime: string }) {
     const link = yield* deps.link
     const bytes = link && (yield* relay.file(link.device, file.id))
@@ -1033,6 +1095,8 @@ export const make = (deps: Deps) => {
         return yield* pictures()
       case "approvals":
         return yield* approvals()
+      case "update":
+        return yield* updateApp()
     }
     // The app's own commands and the project's, such as /review.
     const session = (yield* current()) ?? (yield* begin())
@@ -1124,6 +1188,7 @@ export const make = (deps: Deps) => {
       return yield* edit(update.message, choice.text, choiceButtons(one, choice, Number(two)))
     }
     if (kind === "w") return yield* chooseModel("", sessionID, two === "go")
+    if (kind === "v") return yield* updateApp(update.message)
     if (kind === "a") {
       const [mode, directory] = [MODES.find(([id]) => id === one), folders[0]]
       if (!mode || !directory) return yield* say("That list is too old. Send /approvals again.")
@@ -1392,6 +1457,7 @@ export const make = (deps: Deps) => {
 
   return {
     watch,
+    news,
     /** Does what the person wrote or tapped. */
     handle: (update: TelegramRelay.Update) =>
       Effect.suspend(() => (update.type === "tap" ? tap(update) : message(update))).pipe(

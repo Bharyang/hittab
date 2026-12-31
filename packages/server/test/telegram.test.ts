@@ -25,6 +25,7 @@ function outside() {
   let ids = 0
   let linked = false
   let gone = false
+  let newest = "1.0.0"
   let release = () => {}
   const relay: Record<string, (body: Json) => Promise<Response> | Response> = {
     link: () => Response.json({ device: "tgd_test", url: "https://t.me/test_bot?start=abc", expires: Date.now() + 600_000 }),
@@ -55,6 +56,7 @@ function outside() {
     idleTimeout: 60,
     async fetch(request) {
       const { pathname } = new URL(request.url)
+      if (pathname.endsWith("/hittab-update.json")) return Response.json({ release: { version: newest } })
       if (pathname.endsWith("/api/telegram/photo")) {
         const replace = Number(request.headers.get("x-picture-replace"))
         sent.push({ method: "photo", id: replace || ++ids, body: { text: Buffer.from(request.headers.get("x-picture-caption")!, "base64").toString(), replace, size: (await request.bytes()).length } })
@@ -122,6 +124,7 @@ function outside() {
     connect: () => void (linked = true),
     disconnect: () => void (gone = true),
     release: () => release(),
+    publish: (version: string) => void (newest = version),
     write: (words: string, extra: Json = {}) => {
       queue.push({ type: "message", seq: ++seq, time: 1, text: words, message: ++ids, ...extra })
       return sent.length
@@ -137,8 +140,11 @@ function outside() {
   }
 }
 
-const start = Effect.fnUntraced(function* (ready = false) {
-  const phone = yield* Effect.acquireRelease(Effect.sync(outside), (x) => Effect.promise(() => x.server.stop(true)))
+const phoneScoped = Effect.acquireRelease(Effect.sync(outside), (x) => Effect.promise(() => x.server.stop(true)))
+
+type Setup = { phone?: ReturnType<typeof outside>; database?: string; version?: string }
+const start = Effect.fnUntraced(function* (ready = false, setup: Setup = {}) {
+  const phone = setup.phone ?? (yield* phoneScoped)
   const [project, config] = [(yield* tmpdirScoped()).path, (yield* tmpdirScoped()).path]
   // Changes are only kept track of in a git project.
   if (ready) yield* Effect.promise(() => $`git init -q && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m start`.cwd(project).quiet())
@@ -163,7 +169,13 @@ const start = Effect.fnUntraced(function* (ready = false) {
     ),
   )
   const server = yield* serveRoutes(
-    { database: { path: ":memory:" }, config: { directory: config }, fs: { filewatcher: false }, models: { fetch: false } },
+    {
+      app: { version: setup.version },
+      database: { path: setup.database ?? ":memory:" },
+      config: { directory: config },
+      fs: { filewatcher: false },
+      models: { fetch: false },
+    },
     [
       httpClient.replace(
         makeGlobalNode({
@@ -171,7 +183,7 @@ const start = Effect.fnUntraced(function* (ready = false) {
           layer: Layer.effect(
             HttpClient.HttpClient,
             HttpClient.HttpClient.pipe(
-              Effect.map(HttpClient.mapRequest((x) => HttpClientRequest.setUrl(x, x.url.replace("https://hittab.com", base)))),
+              Effect.map(HttpClient.mapRequest((x) => HttpClientRequest.setUrl(x, x.url.replace(/https:\/\/(hittab|github)\.com/, base)))),
             ),
           ).pipe(Layer.provide(FetchHttpClient.layer)),
           deps: [],
@@ -192,7 +204,7 @@ const start = Effect.fnUntraced(function* (ready = false) {
     })
   // The project someone last worked in.
   const chat = yield* call("POST", "/api/session", { location: { directory: project } })
-  const all = { phone, call, project, chat: chat.body.data.id as string }
+  const all = { phone, call, project, chat: chat.body.data.id as string, fetch: server.fetch }
   if (!ready) return all
   yield* call("POST", "/api/experimental/telegram/link")
   const changed = yield* Effect.forkChild(call("GET", "/api/experimental/telegram/changed"), { startImmediately: true })
@@ -201,8 +213,8 @@ const start = Effect.fnUntraced(function* (ready = false) {
   return all
 })
 
-const connected = Effect.fnUntraced(function* () {
-  const all = yield* start()
+const connected = Effect.fnUntraced(function* (setup?: Setup) {
+  const all = yield* start(false, setup)
   yield* all.call("POST", "/api/experimental/telegram/link")
   const changed = yield* Effect.forkChild(all.call("GET", "/api/experimental/telegram/changed"), { startImmediately: true })
   all.phone.connect()
@@ -534,9 +546,49 @@ it.live(
     Effect.gen(function* () {
       const { phone } = yield* connected()
       const from = phone.write("leave a step open")
-      const last = phone.text(yield* phone.shows("Tool said", from))
+      // On a slow computer, the message about the work shows the same words first.
+      const last = phone.text(yield* phone.find((x) => phone.text(x).startsWith("Tool said"), from))
       expect(last).toContain("1 in progress")
       expect(last).toContain("You stopped, but the user still sees")
     }),
   40_000,
+)
+
+it.live(
+  "tells about a new version once, has the app install it, and says when that is done",
+  () =>
+    Effect.gen(function* () {
+      const [phone, folder] = [yield* phoneScoped, yield* tmpdirScoped()]
+      const database = path.join(folder.path, "hittab.db")
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const all = yield* connected({ phone, database, version: "1.0.18" })
+          const from = phone.write("/update")
+          yield* phone.shows("✅ This computer has the newest HitTab, version 1.0.18.", from)
+          phone.publish("1.0.19")
+          const asked = phone.write("/update")
+          const news = yield* phone.shows("HitTab 1.0.19 is out. This computer has 1.0.18.", asked)
+          const events = (yield* Effect.promise(() => all.fetch("http://hittab.local/api/event"))).body!.getReader()
+          const tapped = phone.tap(news, "Update now")
+          yield* phone.shows("⏳ HitTab 1.0.19 is on its way.", tapped)
+          yield* Effect.promise(async () => {
+            let heard = ""
+            while (!heard.includes('"command":"app.update"')) {
+              const next = await events.read()
+              if (next.done) throw new Error(`The app wasn't asked. It heard:\n${heard}`)
+              heard += new TextDecoder().decode(next.value)
+            }
+            await events.cancel()
+          })
+        }),
+      )
+      // Started again without an update, nothing is claimed. The version is news to them, though.
+      const again = phone.sent.length
+      yield* Effect.scoped(start(false, { phone, database, version: "1.0.18" }).pipe(Effect.andThen(phone.shows("HitTab 1.0.19 is out", again))))
+      const updated = phone.sent.length
+      yield* start(false, { phone, database, version: "1.0.19" })
+      yield* phone.shows("✅ Done. This computer has HitTab 1.0.19 now.", updated)
+      expect(phone.sent.slice(again).filter((x) => /is out|Done/.test(phone.text(x)))).toHaveLength(2)
+    }),
+  60_000,
 )

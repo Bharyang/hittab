@@ -21,6 +21,10 @@ on:
       systems:
         default: '["windows","mac","linux"]'
         type: string
+      telegram:
+        description: "Ask for the update from Telegram instead of in the app"
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -44,6 +48,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       OLD: ${{ fromJSON(inputs.old_runs)[matrix.system] }}
       NEW: ${{ fromJSON(inputs.new_runs)[matrix.system] }}
+      TELEGRAM: ${{ inputs.telegram }}
       HITTAB_RUNE_UPDATE_INITIAL_DELAY_MS: "3000"
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -133,16 +138,27 @@ jobs:
             export DISPLAY=:99
             Xvfb :99 -screen 0 1440x900x24 -noreset & sleep 3
           fi
-          # As people meet it: the new version is fetched by itself, then the button shows.
-          start
-          for _ in $(seq 24); do sleep 5; grep -q 'GET /hittab-update-\|GET /HitTab-x64.AppImage' server.log 2>/dev/null && break; done
-          sleep 40
-          shot button
-          stop
-          sleep 5
-          # What pressing the button does, without a hand to press it.
-          export HITTAB_RUNE_AUTO_INSTALL_ON_READY=1
-          start --env HITTAB_RUNE_AUTO_INSTALL_ON_READY=1
+          if [ "$TELEGRAM" = true ]; then
+            # Someone away from the computer taps the button that the bot shows.
+            ca=$PWD/ca.pem; [ "$SYSTEM" != windows ] || ca=$(cygpath -w "$ca")
+            export HITTAB_CONSOLE_URL=http://127.0.0.1:8790/console NODE_EXTRA_CA_CERTS=$ca
+            node .github/release/telegram-test-server.mjs "$HOME/.local/state/hittab/service.json" 8790 telegram.log > app-telegram.log 2>&1 &
+            start --env "HITTAB_CONSOLE_URL=$HITTAB_CONSOLE_URL" --env "NODE_EXTRA_CA_CERTS=$ca"
+            for _ in $(seq 48); do sleep 5; grep -q 'is on its way' telegram.log 2>/dev/null && break; done
+            sleep 2
+            shot asked
+          else
+            # As people meet it: the new version is fetched by itself, then the button shows.
+            start
+            for _ in $(seq 24); do sleep 5; grep -q 'GET /hittab-update-\|GET /HitTab-x64.AppImage' server.log 2>/dev/null && break; done
+            sleep 40
+            shot button
+            stop
+            sleep 5
+            # What pressing the button does, without a hand to press it.
+            export HITTAB_RUNE_AUTO_INSTALL_ON_READY=1
+            start --env HITTAB_RUNE_AUTO_INSTALL_ON_READY=1
+          fi
           for _ in $(seq 48); do
             sleep 5
             got=$("$APP" --version 2>/dev/null || true)
@@ -153,6 +169,11 @@ jobs:
           echo "now: $got"
           case $got in *"$VERSION"*) ;; *) echo "it did not update"; exit 1 ;; esac
           running || { echo "it updated and did not start again"; exit 1; }
+          if [ "$TELEGRAM" = true ]; then
+            for _ in $(seq 24); do grep -q "Done. This computer has HitTab $VERSION now" telegram.log && break; sleep 5; done
+            cat telegram.log
+            grep -q "Done. This computer has HitTab $VERSION now" telegram.log || { echo "the phone never heard that it's done"; exit 1; }
+          fi
       - if: matrix.system == 'windows'
         name: Start it after the computer went off
         run: |
@@ -172,7 +193,7 @@ jobs:
         name: Collect what it wrote
         run: |
           cat server.log || true
-          mkdir -p shots/logs; cp app-*.log server.log shots/logs/ 2>/dev/null || true
+          mkdir -p shots/logs; cp app-*.log server.log telegram.log shots/logs/ 2>/dev/null || true
           for d in "$HOME/.local/share" "$HOME/Library/Logs" "$HOME/Library/Application Support" "${LOCALAPPDATA:-/none}" "${APPDATA:-/none}"; do
             [ -d "$d" ] && find "$d" -ipath '*hittab*' -name '*.log' -size -4M -exec cp {} shots/logs/ \; || true
           done

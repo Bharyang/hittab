@@ -101,6 +101,7 @@ export const HELP = `Write what you want done, and HitTab does it on your comput
 /model switches to another AI, also while it works
 /pictures turns pictures of its work on or off
 /approvals chooses what it asks you about
+/update puts the newest HitTab on this computer
 /computers switches to another computer
 /disconnect disconnects this Telegram
 

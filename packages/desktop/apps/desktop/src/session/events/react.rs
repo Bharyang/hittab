@@ -528,6 +528,15 @@ impl App {
                     tx.as_deref_mut(),
                 );
             }
+            // Sent by Telegram's `/update` (`packages/core/src/telegram/update.ts`). Another
+            // computer's server asks for that computer's app, not this one.
+            "tui.command.execute"
+                if data["command"] == "app.update"
+                    && servers::runtime::is_local_sidecar(servers::runtime::active(self)) =>
+            {
+                crate::surfaces::updater::request_install(self);
+                changed = true;
+            }
             "location.shutdown" => {
                 if let Some(dir) = data["eventLocation"]["directory"]
                     .as_str()

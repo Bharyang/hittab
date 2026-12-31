@@ -41,6 +41,8 @@ use crate::App;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "updater_progress.rs"]
 mod progress;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use self::progress::request_install;
 
 #[cfg(target_arch = "wasm32")]
 #[path = "web_updater.rs"]

@@ -166,6 +166,18 @@ pub(crate) fn request(s: &mut App) {
     dispatch(s, Event::Requested, None);
 }
 
+/// Someone asked for the newest version from their phone (`/update` in Telegram): the check shows
+/// here as any other, and HitTab restarts into what it found with nobody around to press Restart Now.
+pub(crate) fn request_install(s: &mut App) {
+    request(s);
+    let deliver = s.deliverer();
+    hittab_feature_updater::check_with(s, move |view| {
+        if view.is_some_and(|view| view.phase == "ready") {
+            deliver(Box::new(|app: &mut App, _: &mut Tx| install(app)));
+        }
+    });
+}
+
 /// The updater moved on: the progress toast says where it is now.
 pub(crate) fn changed(s: &mut App, tx: &mut Tx) {
     if matches!(s.kernel.slots.untracked(&WATCH), Watch::Showing { .. }) && busy(s) {
