@@ -641,7 +641,7 @@ struct WorkingLivenessStamp {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct WorkingActiveStamp {
-    other: [u64; 7],
+    other: [u64; 8],
     working: u64,
     software_decorative_reduced: bool,
 }
@@ -679,7 +679,7 @@ fn working_stamp(s: &App) -> WorkingStamp {
                 Tracked::version(&s.route), Tracked::version(&s.settings),
                 Tracked::version(&s.timeline_fx.ends), Tracked::version(&s.appearance_state.reduced_motion),
                 Tracked::version(&s.appearance_state.language), Tracked::version(&s.diag.knobs),
-                s.kernel.slots.version(&crate::subagents::SHELLS),
+                s.kernel.slots.version(&crate::subagents::SHELLS), s.kernel.slots.version(&crate::plugin_host::services::app_meta::WINDOW_VISIBILITY),
             ],
             working: Tracked::version(&s.timeline_fx.working),
             software_decorative_reduced: session_view::TimelineHost::software_decorative_reduced(s),

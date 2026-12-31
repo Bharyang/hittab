@@ -306,7 +306,7 @@ fn build_pills(
     let reduced_motion = *rune::Tracked::untracked(&s.appearance_state.reduced_motion);
     let sw_quiet = {
         let _paused = rune::tracked::Paused::new();
-        session_view::TimelineHost::software_decorative_reduced(s)
+        hittab_feature_subagents::SubagentsHost::software_decorative_reduced(s)
     };
     let capsule_stamp = bg_enabled
         .then(|| super::capsule_pill_stamp(s, id))

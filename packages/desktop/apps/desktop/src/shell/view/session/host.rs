@@ -82,8 +82,10 @@ impl session_view::TimelineHost for App {
     fn now_second_ms(&self) -> i64 {
         App::now_second_ms(self)
     }
+    /// Also while other windows cover this one. Rune still draws it then, but nothing in it moves:
+    /// a changed word would lie over the old one, and what rolls or fades in would stay out of sight.
     fn reduced_motion(&self) -> bool {
-        *self.appearance_state.reduced_motion
+        *self.appearance_state.reduced_motion || !crate::plugin_host::services::app_meta::window_visible(self)
     }
     fn smooth_timeline(&self) -> bool {
         self.settings.effective_smooth_timeline(session_view::TimelineHost::is_settled_software(self))

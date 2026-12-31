@@ -416,6 +416,12 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("thinking-open", |s| unlisted_scene(s, false, true)),
     ("steps-browser", browser_scene),
     ("steps-long", |s| steps_scene(s, LONG, 6, false)),
+    // The same while other windows cover HitTab, where nothing in the chat moves.
+    ("steps-covered", |s| {
+        use crate::plugin_host::services::app_meta::{VisibilityEvent, step_visibility};
+        steps_scene(s, LONG, 6, false);
+        step_visibility(s, VisibilityEvent::OsShown(false));
+    }),
     ("steps-done", |s| steps_scene(s, SHOP, SHOP.len(), false)),
     ("steps-done-open", |s| steps_scene(s, SHOP, SHOP.len(), true)),
     ("shells", |s| shells_scene(s, false)),

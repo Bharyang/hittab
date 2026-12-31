@@ -409,7 +409,9 @@ impl SubagentsHost for App {
     fn running_sessions(&self) -> &HashSet<String> { &self.running }
     fn run_started(&self, child: &str, call: Option<i64>) -> i64 { App::run_started(self, child, call) }
     fn background_activity_enabled(&self) -> bool { self.settings.background_activity != crate::settings::BackgroundActivity::Off }
-    fn software_decorative_reduced(&self) -> bool { session_view::TimelineHost::software_decorative_reduced(self) }
+    fn software_decorative_reduced(&self) -> bool {
+        session_view::TimelineHost::software_decorative_reduced(self) || !crate::plugin_host::services::app_meta::window_visible(self)
+    }
     fn composer_is_empty(&self) -> bool {
         self.composer.text.trim().is_empty() && !self.composer_ext.attach.any() && !self.kernel.slots.get(&crate::quote::QUOTE).any()
     }

@@ -637,6 +637,7 @@ fn pills_region(s: &App, p: &Pal, id: &str, pills_inputs: impl std::hash::Hash) 
     let _ = (
         s.kernel.slots.get(&crate::subagents::SHELLS),
         s.kernel.slots.get(&crate::pill_menu::PILL_MENU),
+        s.kernel.slots.get(&crate::plugin_host::services::app_meta::WINDOW_VISIBILITY),
         &*s.running,
         &*s.settings,
         &*s.appearance_state.reduced_motion,

@@ -73,8 +73,8 @@ mod ops {
     }
 }
 
-/// Moves the open chat's clock on and wakes again at its next whole second. True when the time it
-/// shows changed.
+/// Moves the open chat's clock on and wakes again at its next whole second. While the window is out
+/// of sight it only moves on with whatever else happens. True when the time it shows changed.
 #[inline]
 pub(crate) fn poll<S: TimelineHost>(s: &mut S, tx: &mut Tx) -> bool {
     poll_ops(s, tx)
@@ -83,7 +83,7 @@ pub(crate) fn poll<S: TimelineHost>(s: &mut S, tx: &mut Tx) -> bool {
 #[inline(never)]
 fn poll_ops(s: &mut dyn ops::ClockOps, tx: &mut Tx) -> bool {
     let host: &dyn ops::ClockOps = s;
-    let next = host.active_session_id().filter(|_| host.is_timeline_visible() && tx.window_visible()).and_then(|id| {
+    let next = host.active_session_id().filter(|_| host.is_timeline_visible()).and_then(|id| {
         let since = host.working_state().since(id)?;
         let now = host.now_ms_untracked();
         let last = host.working_state().run_clock.as_ref().filter(|c| c.session == id && c.since == since);
@@ -105,7 +105,8 @@ fn poll_ops(s: &mut dyn ops::ClockOps, tx: &mut Tx) -> bool {
         let clock = RunClock { session: id.to_owned(), secs: ran / 1000, since, messages, began };
         Some((clock, (1000 - ran % 1000) as f64 / 1000.0))
     });
-    let event = next.as_ref().map_or(WakeEvent::Disarm, |(_, wait)| WakeEvent::Arm { now: tx.clock(), wait: *wait });
+    let wait = next.as_ref().map(|(_, wait)| *wait).filter(|_| tx.window_visible());
+    let event = wait.map_or(WakeEvent::Disarm, |wait| WakeEvent::Arm { now: tx.clock(), wait });
     let next = next.map(|(clock, _)| clock);
     apply_wake(&s.working_state().run_wake, event, tx);
     if s.working_state().run_clock == next {

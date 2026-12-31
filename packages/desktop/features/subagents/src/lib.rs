@@ -136,9 +136,9 @@ pub trait SubagentsHost: hittab_kernel::AppEnv + hittab_kernel::AppFeedback {
     fn background_activity_enabled(&self) -> bool {
         true
     }
-    /// Whether decorative capsule animations and 30-fps spinners should render in a static state
-    /// on settled software renderers (always `false` on hardware GPUs, pending handover frames, or
-    /// when `smoothTimelineV2` is explicitly enabled).
+    /// Whether decorative capsule animations and 30-fps spinners should render in a static state:
+    /// on settled software renderers (unless `smoothTimelineV2` is explicitly enabled), and while
+    /// other windows cover this one.
     fn software_decorative_reduced(&self) -> bool {
         false
     }
