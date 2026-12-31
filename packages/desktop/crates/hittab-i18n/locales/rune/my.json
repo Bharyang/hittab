@@ -436,5 +436,6 @@
   "rune.steps.title": "အဆင့်များ",
   "rune.steps.some.one": "အဆင့် {{count}} ခုအနက် {{done}} ခု ပြီးပါပြီ",
   "rune.steps.some.other": "အဆင့် {{count}} ခုအနက် {{done}} ခု ပြီးပါပြီ",
-  "rune.steps.all": "အဆင့်အားလုံး ပြီးပါပြီ"
+  "rune.steps.all": "အဆင့်အားလုံး ပြီးပါပြီ",
+  "rune.live.paused": "ခဏရပ်ထားသည်"
 }

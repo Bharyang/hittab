@@ -436,5 +436,6 @@
   "rune.steps.title": "चरणहरू",
   "rune.steps.some.one": "{{count}} मध्ये {{done}} चरण सकियो",
   "rune.steps.some.other": "{{count}} मध्ये {{done}} चरण सकिए",
-  "rune.steps.all": "सबै चरण सकिए"
+  "rune.steps.all": "सबै चरण सकिए",
+  "rune.live.paused": "पज गरिएको"
 }

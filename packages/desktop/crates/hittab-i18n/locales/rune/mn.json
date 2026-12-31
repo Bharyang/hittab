@@ -436,5 +436,6 @@
   "rune.steps.title": "Алхмууд",
   "rune.steps.some.one": "{{count}} алхмаас {{done}} нь дууссан",
   "rune.steps.some.other": "{{count}} алхмаас {{done}} нь дууссан",
-  "rune.steps.all": "Бүх алхам дууссан"
+  "rune.steps.all": "Бүх алхам дууссан",
+  "rune.live.paused": "Түр зогсоосон"
 }

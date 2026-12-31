@@ -451,5 +451,6 @@
   "rune.steps.some.one": "{{done}} de {{count}} pas fet",
   "rune.steps.some.many": "{{done}} de {{count}} passos fets",
   "rune.steps.some.other": "{{done}} de {{count}} passos fets",
-  "rune.steps.all": "Tots els passos fets"
+  "rune.steps.all": "Tots els passos fets",
+  "rune.live.paused": "En pausa"
 }

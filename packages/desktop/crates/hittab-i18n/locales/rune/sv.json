@@ -436,5 +436,6 @@
   "rune.steps.title": "Steg",
   "rune.steps.some.one": "{{done}} av {{count}} steg klart",
   "rune.steps.some.other": "{{done}} av {{count}} steg klara",
-  "rune.steps.all": "Alla steg klara"
+  "rune.steps.all": "Alla steg klara",
+  "rune.live.paused": "Pausad"
 }

@@ -648,5 +648,6 @@
   "rune.steps.title": "步骤",
   "rune.steps.some.one": "已完成 {{done}}/{{count}} 个步骤",
   "rune.steps.some.other": "已完成 {{done}}/{{count}} 个步骤",
-  "rune.steps.all": "所有步骤已完成"
+  "rune.steps.all": "所有步骤已完成",
+  "rune.live.paused": "已暂停"
 }

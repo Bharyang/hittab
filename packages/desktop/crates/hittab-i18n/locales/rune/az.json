@@ -436,5 +436,6 @@
   "rune.steps.title": "Addımlar",
   "rune.steps.some.one": "{{count}} addımdan {{done}} hazırdır",
   "rune.steps.some.other": "{{count}} addımdan {{done}} hazırdır",
-  "rune.steps.all": "Bütün addımlar hazırdır"
+  "rune.steps.all": "Bütün addımlar hazırdır",
+  "rune.live.paused": "Dayandırıldı"
 }

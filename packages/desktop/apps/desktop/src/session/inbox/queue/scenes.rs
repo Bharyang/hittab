@@ -415,6 +415,14 @@ rune_register::register!(crate::scenes::SCENE_LIST: crate::scenes::Scene = [
     ("goal-waiting", |s| goal_scene(s, 0, "waiting")),
     // A stopped chat's sleeping cat, and its Send again once there are words.
     ("paused", paused_scene),
+    // It goes on after two seconds, with no new prompt and before the AI's first answer. It moves
+    // as with a graphics card, so that a film shows how the words change.
+    ("paused-again", |s| {
+        paused_scene(s);
+        let crate::Route::Session { id, .. } = (*s.route).clone() else { return };
+        *s.fixture_run.playback = [(2.0, "session.execution.started".into(), json!({ "sessionID": id }))].into();
+        s.settings.smooth_timeline = Some(true);
+    }),
     ("paused-typing", |s| {
         paused_scene(s);
         s.composer.insert("Make the buttons bigger too");

@@ -436,5 +436,6 @@
   "rune.steps.title": "Schritte",
   "rune.steps.some.one": "{{done}} von {{count}} Schritt erledigt",
   "rune.steps.some.other": "{{done}} von {{count}} Schritten erledigt",
-  "rune.steps.all": "Alle Schritte erledigt"
+  "rune.steps.all": "Alle Schritte erledigt",
+  "rune.live.paused": "Pausiert"
 }

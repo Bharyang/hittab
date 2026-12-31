@@ -436,5 +436,6 @@
   "rune.steps.title": "ნაბიჯები",
   "rune.steps.some.one": "შესრულებულია {{done}} / {{count}} ნაბიჯი",
   "rune.steps.some.other": "შესრულებულია {{done}} / {{count}} ნაბიჯი",
-  "rune.steps.all": "ყველა ნაბიჯი შესრულებულია"
+  "rune.steps.all": "ყველა ნაბიჯი შესრულებულია",
+  "rune.live.paused": "შეჩერებული"
 }

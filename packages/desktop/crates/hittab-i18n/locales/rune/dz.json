@@ -276,5 +276,6 @@
   "rune.steps.title": "གོམ་པ་ཚུ།",
   "rune.steps.some.one": "གོམ་པ་ {{count}} ལས་ {{done}} ཚར་ཡོདཔ།",
   "rune.steps.some.other": "གོམ་པ་ {{count}} ལས་ {{done}} ཚར་ཡོདཔ།",
-  "rune.steps.all": "གོམ་པ་ཆ་མཉམ་ཚར་ཡོདཔ།"
+  "rune.steps.all": "གོམ་པ་ཆ་མཉམ་ཚར་ཡོདཔ།",
+  "rune.live.paused": "བར་བཞག་ཡོདཔ"
 }

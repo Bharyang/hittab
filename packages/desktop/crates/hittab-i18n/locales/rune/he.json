@@ -451,5 +451,6 @@
   "rune.steps.some.one": "הושלמו {{done}} מתוך {{count}} שלב",
   "rune.steps.some.two": "הושלמו {{done}} מתוך {{count}} שלבים",
   "rune.steps.some.other": "הושלמו {{done}} מתוך {{count}} שלבים",
-  "rune.steps.all": "כל השלבים הושלמו"
+  "rune.steps.all": "כל השלבים הושלמו",
+  "rune.live.paused": "מושהה"
 }

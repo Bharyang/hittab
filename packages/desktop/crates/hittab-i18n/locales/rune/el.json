@@ -436,5 +436,6 @@
   "rune.steps.title": "Βήματα",
   "rune.steps.some.one": "{{done}} από {{count}} βήμα ολοκληρώθηκε",
   "rune.steps.some.other": "{{done}} από {{count}} βήματα ολοκληρώθηκαν",
-  "rune.steps.all": "Όλα τα βήματα ολοκληρώθηκαν"
+  "rune.steps.all": "Όλα τα βήματα ολοκληρώθηκαν",
+  "rune.live.paused": "Σε παύση"
 }

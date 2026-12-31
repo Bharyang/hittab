@@ -436,5 +436,6 @@
   "rune.steps.title": "Langkah",
   "rune.steps.some.one": "{{done}} daripada {{count}} langkah selesai",
   "rune.steps.some.other": "{{done}} daripada {{count}} langkah selesai",
-  "rune.steps.all": "Semua langkah selesai"
+  "rune.steps.all": "Semua langkah selesai",
+  "rune.live.paused": "Dijeda"
 }

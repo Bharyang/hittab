@@ -436,5 +436,6 @@
   "rune.steps.title": "ขั้นตอน",
   "rune.steps.some.one": "เสร็จแล้ว {{done}} จาก {{count}} ขั้นตอน",
   "rune.steps.some.other": "เสร็จแล้ว {{done}} จาก {{count}} ขั้นตอน",
-  "rune.steps.all": "เสร็จทุกขั้นตอนแล้ว"
+  "rune.steps.all": "เสร็จทุกขั้นตอนแล้ว",
+  "rune.live.paused": "หยุดชั่วคราว"
 }

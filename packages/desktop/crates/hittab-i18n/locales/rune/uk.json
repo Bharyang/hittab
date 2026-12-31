@@ -466,5 +466,6 @@
   "rune.steps.some.few": "Виконано {{done}} з {{count}} кроків",
   "rune.steps.some.many": "Виконано {{done}} з {{count}} кроків",
   "rune.steps.some.other": "Виконано {{done}} з {{count}} кроку",
-  "rune.steps.all": "Усі кроки виконано"
+  "rune.steps.all": "Усі кроки виконано",
+  "rune.live.paused": "Призупинено"
 }

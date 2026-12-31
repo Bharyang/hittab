@@ -466,5 +466,6 @@
   "rune.steps.some.few": "Hotovo {{done}} z {{count}} kroků",
   "rune.steps.some.many": "Hotovo {{done}} z {{count}} kroků",
   "rune.steps.some.other": "Hotovo {{done}} z {{count}} kroků",
-  "rune.steps.all": "Všechny kroky jsou hotové"
+  "rune.steps.all": "Všechny kroky jsou hotové",
+  "rune.live.paused": "Pozastaveno"
 }

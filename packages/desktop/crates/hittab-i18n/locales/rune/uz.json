@@ -436,5 +436,6 @@
   "rune.steps.title": "Qadamlar",
   "rune.steps.some.one": "{{count}} ta qadamdan {{done}} tasi bajarildi",
   "rune.steps.some.other": "{{count}} ta qadamdan {{done}} tasi bajarildi",
-  "rune.steps.all": "Barcha qadamlar bajarildi"
+  "rune.steps.all": "Barcha qadamlar bajarildi",
+  "rune.live.paused": "Toʻxtatib turildi"
 }

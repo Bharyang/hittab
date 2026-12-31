@@ -436,5 +436,6 @@
   "rune.steps.title": "Skref",
   "rune.steps.some.one": "{{done}} af {{count}} skrefi lokið",
   "rune.steps.some.other": "{{done}} af {{count}} skrefum lokið",
-  "rune.steps.all": "Öllum skrefum lokið"
+  "rune.steps.all": "Öllum skrefum lokið",
+  "rune.live.paused": "Í bið"
 }

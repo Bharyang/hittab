@@ -167,6 +167,8 @@ pub(super) fn live_compaction(t: &Transcript, revert: Option<&str>) -> bool {
 
 /// Resolves `TurnTailState` across server state, Adaptive Drip drain, and `Handoff::Settling`
 /// without letting `settling && !raw_busy` pull an already-aborted or stopped turn back into `Live`.
+/// A goal carried on has no prompt to open another turn, so its run goes on in the stopped one,
+/// which says Working again until the first step arrives.
 pub(super) fn tail_state<S: TimelineHost>(
     s: &S,
     session: &str,
@@ -175,7 +177,9 @@ pub(super) fn tail_state<S: TimelineHost>(
     settling: bool,
     anchor_msg: &Message,
 ) -> TurnTailState {
-    match TurnTailState::of(run, raw_busy || settling, anchor_msg) {
+    let resumed = s.is_session_executing(session)
+        && s.inbox_for(session).is_none_or(|inbox| inbox.steering().next().is_none() && inbox.compaction.is_none());
+    match TurnTailState::of(run, raw_busy || settling, resumed, anchor_msg) {
         TurnTailState::Live(_) if settling && !raw_busy => {
             TurnTailState::Live(s.working_state().settling_activity(session).unwrap_or(LiveActivity::Working))
         }

@@ -436,5 +436,6 @@
   "rune.steps.title": "පියවර",
   "rune.steps.some.one": "පියවර {{count}} න් {{done}} ක් අවසන්",
   "rune.steps.some.other": "පියවර {{count}} න් {{done}} ක් අවසන්",
-  "rune.steps.all": "සියලු පියවර අවසන්"
+  "rune.steps.all": "සියලු පියවර අවසන්",
+  "rune.live.paused": "විරාම කර ඇත"
 }

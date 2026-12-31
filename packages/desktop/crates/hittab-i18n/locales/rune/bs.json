@@ -451,5 +451,6 @@
   "rune.steps.some.one": "Završeno {{done}} od {{count}} koraka",
   "rune.steps.some.few": "Završeno {{done}} od {{count}} koraka",
   "rune.steps.some.other": "Završeno {{done}} od {{count}} koraka",
-  "rune.steps.all": "Svi koraci su završeni"
+  "rune.steps.all": "Svi koraci su završeni",
+  "rune.live.paused": "Pauzirano"
 }

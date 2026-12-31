@@ -14,6 +14,10 @@ on:
         description: "The window's size"
         default: 1280x1000
         type: string
+      film:
+        description: "Film this part of the window (x,y,width,height) for 8 seconds instead. The pointer comes to its middle (or to a point named after it: ,x,y) at 4.5, clicks at 5.5 and leaves at 6.6"
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -36,6 +40,7 @@ jobs:
       JOB: ${{ matrix.job }}
       SCENES: ${{ inputs.scenes }}
       SIZE: ${{ inputs.size }}
+      FILM: ${{ inputs.film }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -88,13 +93,19 @@ jobs:
         working-directory: packages/desktop
         run: |
           mkdir -p "$RUNNER_TEMP/look"
+          IFS=, read -r x y w h px py <<< "${FILM:-0,0,0,0}"
+          export CROP="$x,$y,$w,$h"
+          at="\"x\":${px:-$((x + w / 2))},\"y\":${py:-$((y + h / 2))}"
+          echo "{\"events\":[{\"t\":4.5,\"type\":\"move\",$at},{\"t\":5.5,\"type\":\"click\",$at},{\"t\":6.6,\"type\":\"move\",\"x\":5,\"y\":5}]}" > "$RUNNER_TEMP/pointer.json"
           n=100
           for scene in $SCENES; do
             for theme in dark light; do n=$((n + 1)); echo "$n $scene $theme"; done
           done | xargs -P 3 -L 1 bash -c '
             at=1.0; case "$1" in *@*) at="${1#*@}";; esac
+            take=(--at "$at" --snap "$RUNNER_TEMP/look/$1-$2.png")
+            [ -z "$FILM" ] || take=(--script "$RUNNER_TEMP/pointer.json" --fps 30 --frames 240 --every 3 --cols 12 --crop "$CROP" --strip "$RUNNER_TEMP/look/$1-$2.png")
             timeout 300 xvfb-run -n "$0" target/debug/hittab-desktop --fixture apps/desktop/assets/fixture.json --scene "${1%@*}" \
-              --size "$SIZE" --scale 2 --theme "$2" --at "$at" --snap "$RUNNER_TEMP/look/$1-$2.png"'
+              --size "$SIZE" --scale 2 --theme "$2" "${take[@]}"'
       - if: ${{ !cancelled() && matrix.job == 'build' }}
         uses: actions/upload-artifact@v4
         with:

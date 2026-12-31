@@ -436,5 +436,6 @@
   "rune.steps.title": "ステップ",
   "rune.steps.some.one": "{{count}}ステップ中{{done}}ステップが完了",
   "rune.steps.some.other": "{{count}}ステップ中{{done}}ステップが完了",
-  "rune.steps.all": "すべてのステップが完了"
+  "rune.steps.all": "すべてのステップが完了",
+  "rune.live.paused": "一時停止中"
 }

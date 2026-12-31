@@ -466,5 +466,6 @@
   "rune.steps.some.two": "Opravljeno: {{done}} od {{count}} korakov",
   "rune.steps.some.few": "Opravljeno: {{done}} od {{count}} korakov",
   "rune.steps.some.other": "Opravljeno: {{done}} od {{count}} korakov",
-  "rune.steps.all": "Vsi koraki so opravljeni"
+  "rune.steps.all": "Vsi koraki so opravljeni",
+  "rune.live.paused": "Začasno ustavljeno"
 }

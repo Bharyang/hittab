@@ -436,5 +436,6 @@
   "rune.steps.title": "Hapat",
   "rune.steps.some.one": "{{done}} nga {{count}} hap i kryer",
   "rune.steps.some.other": "{{done}} nga {{count}} hapa të kryer",
-  "rune.steps.all": "Të gjithë hapat u kryen"
+  "rune.steps.all": "Të gjithë hapat u kryen",
+  "rune.live.paused": "Pezulluar"
 }

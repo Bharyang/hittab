@@ -436,5 +436,6 @@
   "rune.steps.title": "ជំហាន",
   "rune.steps.some.one": "បានធ្វើរួច {{done}} ក្នុងចំណោម {{count}} ជំហាន",
   "rune.steps.some.other": "បានធ្វើរួច {{done}} ក្នុងចំណោម {{count}} ជំហាន",
-  "rune.steps.all": "បានធ្វើរួចគ្រប់ជំហាន"
+  "rune.steps.all": "បានធ្វើរួចគ្រប់ជំហាន",
+  "rune.live.paused": "បានផ្អាក"
 }

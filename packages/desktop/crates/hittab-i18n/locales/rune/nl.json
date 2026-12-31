@@ -436,5 +436,6 @@
   "rune.steps.title": "Stappen",
   "rune.steps.some.one": "{{done}} van {{count}} stap voltooid",
   "rune.steps.some.other": "{{done}} van {{count}} stappen voltooid",
-  "rune.steps.all": "Alle stappen voltooid"
+  "rune.steps.all": "Alle stappen voltooid",
+  "rune.live.paused": "Gepauzeerd"
 }

@@ -436,5 +436,6 @@
   "rune.steps.title": "قدم",
   "rune.steps.some.one": "⁨{{count}}⁩ وچوں ⁨{{done}}⁩ قدم پورا ہویا",
   "rune.steps.some.other": "⁨{{count}}⁩ وچوں ⁨{{done}}⁩ قدم پورے ہوئے",
-  "rune.steps.all": "سارے قدم پورے ہوئے"
+  "rune.steps.all": "سارے قدم پورے ہوئے",
+  "rune.live.paused": "روکیا گیا"
 }

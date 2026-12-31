@@ -436,5 +436,6 @@
   "rune.steps.title": "ຂັ້ນຕອນ",
   "rune.steps.some.one": "ສຳເລັດ {{done}} ຈາກ {{count}} ຂັ້ນຕອນ",
   "rune.steps.some.other": "ສຳເລັດ {{done}} ຈາກ {{count}} ຂັ້ນຕອນ",
-  "rune.steps.all": "ສຳເລັດທຸກຂັ້ນຕອນແລ້ວ"
+  "rune.steps.all": "ສຳເລັດທຸກຂັ້ນຕອນແລ້ວ",
+  "rune.live.paused": "ຢຸດຊົ່ວຄາວແລ້ວ"
 }

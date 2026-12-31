@@ -311,5 +311,6 @@
   "rune.steps.title": "ފިޔަވަޅުތައް",
   "rune.steps.some.one": "⁨{{count}}⁩ ފިޔަވަޅުން ⁨{{done}}⁩ ނިމިއްޖެ",
   "rune.steps.some.other": "⁨{{count}}⁩ ފިޔަވަޅުން ⁨{{done}}⁩ ނިމިއްޖެ",
-  "rune.steps.all": "ހުރިހާ ފިޔަވަޅެއް ނިމިއްޖެ"
+  "rune.steps.all": "ހުރިހާ ފިޔަވަޅެއް ނިމިއްޖެ",
+  "rune.live.paused": "މެދުކަނޑާލާފައި"
 }

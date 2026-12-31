@@ -451,5 +451,6 @@
   "rune.steps.some.zero": "Pabeigti {{done}} no {{count}} soļiem",
   "rune.steps.some.one": "Pabeigts {{done}} no {{count}} soļa",
   "rune.steps.some.other": "Pabeigti {{done}} no {{count}} soļiem",
-  "rune.steps.all": "Visi soļi pabeigti"
+  "rune.steps.all": "Visi soļi pabeigti",
+  "rune.live.paused": "Pauzēts"
 }

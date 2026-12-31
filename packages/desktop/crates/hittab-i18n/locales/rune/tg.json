@@ -436,5 +436,6 @@
   "rune.steps.title": "Қадамҳо",
   "rune.steps.some.one": "{{done}} аз {{count}} қадам иҷро шуд",
   "rune.steps.some.other": "{{done}} аз {{count}} қадам иҷро шуд",
-  "rune.steps.all": "Ҳамаи қадамҳо иҷро шуданд"
+  "rune.steps.all": "Ҳамаи қадамҳо иҷро шуданд",
+  "rune.live.paused": "Таваққуфшуда"
 }

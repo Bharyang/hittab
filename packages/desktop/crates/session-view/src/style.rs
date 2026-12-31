@@ -778,7 +778,7 @@ pub fn markdown_with_highlights<S: TimelineHost>(
     )
 }
 
-/// A stopped turn's tail: Desktop's quiet Interrupted, leading the reply footer
+/// A stopped turn's tail: a quiet Paused beside the sleeping cat, leading the reply footer
 /// (`text-part-meta`: 12/18 at 440, tracking 0.05, faint; `message-part.css:608-623`). It rises
 /// out of Working's place as Working goes, so the stop reads as the run settling (Kit's).
 pub fn interrupted_label(p: &Pal) -> El {
@@ -789,7 +789,7 @@ pub fn interrupted_label(p: &Pal) -> El {
         .center_y()
         .transition(rune::Transition::none())
         .child(
-            text(hittab_i18n::t!("ui.message.interrupted"))
+            text(hittab_i18n::t!("rune.live.paused"))
                 .font(TextStyle::new(12.0, 440.0).lh(18.0).tracking(0.05))
                 .color(p.faint),
         )

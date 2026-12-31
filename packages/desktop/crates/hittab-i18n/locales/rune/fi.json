@@ -436,5 +436,6 @@
   "rune.steps.title": "Vaiheet",
   "rune.steps.some.one": "{{done}}/{{count}} vaihe valmis",
   "rune.steps.some.other": "{{done}}/{{count}} vaihetta valmiina",
-  "rune.steps.all": "Kaikki vaiheet valmiina"
+  "rune.steps.all": "Kaikki vaiheet valmiina",
+  "rune.live.paused": "Tauolla"
 }

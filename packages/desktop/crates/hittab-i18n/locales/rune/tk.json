@@ -436,5 +436,6 @@
   "rune.steps.title": "Ädimler",
   "rune.steps.some.one": "{{count}} ädimden {{done}} tamamlandy",
   "rune.steps.some.other": "{{count}} ädimden {{done}} tamamlandy",
-  "rune.steps.all": "Ähli ädimler tamamlandy"
+  "rune.steps.all": "Ähli ädimler tamamlandy",
+  "rune.live.paused": "Wagtlaýyn duruzyldy"
 }

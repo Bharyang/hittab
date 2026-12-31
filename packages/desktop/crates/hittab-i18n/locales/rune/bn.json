@@ -436,5 +436,6 @@
   "rune.steps.title": "ধাপ",
   "rune.steps.some.one": "{{count}}টির মধ্যে {{done}}টি ধাপ সম্পন্ন",
   "rune.steps.some.other": "{{count}}টির মধ্যে {{done}}টি ধাপ সম্পন্ন",
-  "rune.steps.all": "সব ধাপ সম্পন্ন"
+  "rune.steps.all": "সব ধাপ সম্পন্ন",
+  "rune.live.paused": "বিরতিতে আছে"
 }

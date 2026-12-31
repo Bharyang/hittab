@@ -29,7 +29,7 @@ use crate::palette::Pal;
 use crate::style::UI;
 
 fn interrupted_divider<S: TimelineHost>(s: &S, p: &Pal, run: crate::compaction::Run) -> El {
-    crate::compaction::divider_of(s, p, text(hittab_i18n::t!("ui.message.interrupted")).key("label").font(UI).color(p.faint), run)
+    crate::compaction::divider_of(s, p, text(hittab_i18n::t!("rune.live.paused")).key("label").font(UI).color(p.faint), run)
 }
 
 pub(super) fn hold_math_if<S: TimelineHost>(s: &S, has_math: bool) {

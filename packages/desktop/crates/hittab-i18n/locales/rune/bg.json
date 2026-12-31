@@ -436,5 +436,6 @@
   "rune.steps.title": "Стъпки",
   "rune.steps.some.one": "{{done}} от {{count}} стъпка изпълнена",
   "rune.steps.some.other": "{{done}} от {{count}} стъпки изпълнени",
-  "rune.steps.all": "Всички стъпки са изпълнени"
+  "rune.steps.all": "Всички стъпки са изпълнени",
+  "rune.live.paused": "На пауза"
 }

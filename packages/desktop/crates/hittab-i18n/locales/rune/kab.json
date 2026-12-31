@@ -877,5 +877,6 @@
   "rune.steps.title": "Isurifen",
   "rune.steps.some.one": "Asurif i ifukken: {{done}} seg {{count}}",
   "rune.steps.some.other": "Isurifen i ifukken: {{done}} seg {{count}}",
-  "rune.steps.all": "Fukken akk yisurifen"
+  "rune.steps.all": "Fukken akk yisurifen",
+  "rune.live.paused": "Teḥbes"
 }

@@ -436,5 +436,6 @@
   "rune.steps.title": "Trin",
   "rune.steps.some.one": "{{done}} af {{count}} trin udført",
   "rune.steps.some.other": "{{done}} af {{count}} trin udført",
-  "rune.steps.all": "Alle trin udført"
+  "rune.steps.all": "Alle trin udført",
+  "rune.live.paused": "Sat på pause"
 }

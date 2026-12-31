@@ -466,5 +466,6 @@
   "rune.steps.some.few": "Atlikta {{done}} iš {{count}} žingsnių",
   "rune.steps.some.many": "Atlikta {{done}} iš {{count}} žingsnio",
   "rune.steps.some.other": "Atlikta {{done}} iš {{count}} žingsnių",
-  "rune.steps.all": "Visi žingsniai atlikti"
+  "rune.steps.all": "Visi žingsniai atlikti",
+  "rune.live.paused": "Pristabdyta"
 }

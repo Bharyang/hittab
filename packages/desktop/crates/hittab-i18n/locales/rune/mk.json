@@ -436,5 +436,6 @@
   "rune.steps.title": "Чекори",
   "rune.steps.some.one": "Завршено: {{done}} од {{count}} чекор",
   "rune.steps.some.other": "Завршено: {{done}} од {{count}} чекори",
-  "rune.steps.all": "Сите чекори се завршени"
+  "rune.steps.all": "Сите чекори се завршени",
+  "rune.live.paused": "Паузирано"
 }

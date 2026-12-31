@@ -436,5 +436,6 @@
   "rune.steps.title": "단계",
   "rune.steps.some.one": "{{count}}단계 중 {{done}}단계 완료",
   "rune.steps.some.other": "{{count}}단계 중 {{done}}단계 완료",
-  "rune.steps.all": "모든 단계 완료"
+  "rune.steps.all": "모든 단계 완료",
+  "rune.live.paused": "일시 중지됨"
 }

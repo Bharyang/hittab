@@ -451,5 +451,6 @@
   "rune.steps.some.one": "{{done}} din {{count}} pas finalizat",
   "rune.steps.some.few": "{{done}} din {{count}} pași finalizați",
   "rune.steps.some.other": "{{done}} din {{count}} de pași finalizați",
-  "rune.steps.all": "Toți pașii sunt finalizați"
+  "rune.steps.all": "Toți pașii sunt finalizați",
+  "rune.live.paused": "În pauză"
 }

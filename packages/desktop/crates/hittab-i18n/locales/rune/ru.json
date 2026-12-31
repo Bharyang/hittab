@@ -466,5 +466,6 @@
   "rune.steps.some.few": "Выполнено {{done}} из {{count}} шагов",
   "rune.steps.some.many": "Выполнено {{done}} из {{count}} шагов",
   "rune.steps.some.other": "Выполнено {{done}} из {{count}} шага",
-  "rune.steps.all": "Все шаги выполнены"
+  "rune.steps.all": "Все шаги выполнены",
+  "rune.live.paused": "Приостановлено"
 }

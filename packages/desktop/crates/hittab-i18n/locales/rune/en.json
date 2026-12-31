@@ -1375,6 +1375,7 @@
   "rune.live.command": "Running a command",
   "rune.live.script": "Working through a few steps",
   "rune.live.more": "{{target}} and {{count}} more",
+  "rune.live.paused": "Paused",
   "rune.live.thinking.1": "arguing with itself",
   "rune.live.thinking.2": "staring at the code until it confesses",
   "rune.live.thinking.3": "connecting the dots",

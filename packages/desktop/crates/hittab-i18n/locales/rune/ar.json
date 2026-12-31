@@ -496,5 +496,6 @@
   "rune.steps.some.few": "الخطوات المكتملة: {{done}} من {{count}}",
   "rune.steps.some.many": "الخطوات المكتملة: {{done}} من {{count}}",
   "rune.steps.some.other": "الخطوات المكتملة: {{done}} من {{count}}",
-  "rune.steps.all": "اكتملت كل الخطوات"
+  "rune.steps.all": "اكتملت كل الخطوات",
+  "rune.live.paused": "متوقف مؤقتًا"
 }

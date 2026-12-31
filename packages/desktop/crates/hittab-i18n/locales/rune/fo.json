@@ -436,5 +436,6 @@
   "rune.steps.title": "Stig",
   "rune.steps.some.one": "{{done}} av {{count}} stigi liðugt",
   "rune.steps.some.other": "{{done}} av {{count}} stigum liðug",
-  "rune.steps.all": "Øll stig liðug"
+  "rune.steps.all": "Øll stig liðug",
+  "rune.live.paused": "Steðgað fyribils"
 }

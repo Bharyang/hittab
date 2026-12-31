@@ -436,5 +436,6 @@
   "rune.steps.title": "Các bước",
   "rune.steps.some.one": "Đã xong {{done}}/{{count}} bước",
   "rune.steps.some.other": "Đã xong {{done}}/{{count}} bước",
-  "rune.steps.all": "Đã xong tất cả các bước"
+  "rune.steps.all": "Đã xong tất cả các bước",
+  "rune.live.paused": "Đã tạm dừng"
 }

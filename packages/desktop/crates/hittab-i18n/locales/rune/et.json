@@ -436,5 +436,6 @@
   "rune.steps.title": "Sammud",
   "rune.steps.some.one": "{{done}}/{{count}} samm tehtud",
   "rune.steps.some.other": "{{done}}/{{count}} sammu tehtud",
-  "rune.steps.all": "Kõik sammud tehtud"
+  "rune.steps.all": "Kõik sammud tehtud",
+  "rune.live.paused": "Peatatud"
 }

@@ -468,5 +468,6 @@
   "rune.steps.some.few": "Ukończono {{done}} z {{count}} kroków",
   "rune.steps.some.many": "Ukończono {{done}} z {{count}} kroków",
   "rune.steps.some.other": "Ukończono {{done}} z {{count}} kroku",
-  "rune.steps.all": "Wszystkie kroki ukończone"
+  "rune.steps.all": "Wszystkie kroki ukończone",
+  "rune.live.paused": "Wstrzymano"
 }

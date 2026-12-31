@@ -451,5 +451,6 @@
   "rune.steps.some.one": "{{done}} étape sur {{count}} terminée",
   "rune.steps.some.many": "{{done}} étapes sur {{count}} terminées",
   "rune.steps.some.other": "{{done}} étapes sur {{count}} terminées",
-  "rune.steps.all": "Toutes les étapes sont terminées"
+  "rune.steps.all": "Toutes les étapes sont terminées",
+  "rune.live.paused": "En pause"
 }

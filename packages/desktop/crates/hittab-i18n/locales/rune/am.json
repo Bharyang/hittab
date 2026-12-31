@@ -436,5 +436,6 @@
   "rune.steps.title": "ደረጃዎች",
   "rune.steps.some.one": "ከ{{count}} ደረጃ {{done}} ተጠናቋል",
   "rune.steps.some.other": "ከ{{count}} ደረጃዎች {{done}} ተጠናቀዋል",
-  "rune.steps.all": "ሁሉም ደረጃዎች ተጠናቀዋል"
+  "rune.steps.all": "ሁሉም ደረጃዎች ተጠናቀዋል",
+  "rune.live.paused": "ለአፍታ ቆሟል"
 }

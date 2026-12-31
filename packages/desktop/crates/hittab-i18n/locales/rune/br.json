@@ -849,5 +849,6 @@
   "rune.steps.some.one": "{{done}} de {{count}} etapa concluída",
   "rune.steps.some.many": "{{done}} de {{count}} etapas concluídas",
   "rune.steps.some.other": "{{done}} de {{count}} etapas concluídas",
-  "rune.steps.all": "Todas as etapas concluídas"
+  "rune.steps.all": "Todas as etapas concluídas",
+  "rune.live.paused": "Em pausa"
 }

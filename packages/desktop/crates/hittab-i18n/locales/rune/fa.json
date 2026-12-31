@@ -436,5 +436,6 @@
   "rune.steps.title": "مراحل",
   "rune.steps.some.one": "⁨{{done}}⁩ از ⁨{{count}}⁩ مرحله انجام شد",
   "rune.steps.some.other": "⁨{{done}}⁩ از ⁨{{count}}⁩ مرحله انجام شد",
-  "rune.steps.all": "همهٔ مراحل انجام شد"
+  "rune.steps.all": "همهٔ مراحل انجام شد",
+  "rune.live.paused": "متوقف‌شده"
 }

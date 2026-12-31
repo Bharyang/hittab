@@ -436,5 +436,6 @@
   "rune.steps.title": "Lépések",
   "rune.steps.some.one": "{{count}} lépésből {{done}} kész",
   "rune.steps.some.other": "{{count}} lépésből {{done}} kész",
-  "rune.steps.all": "Minden lépés kész"
+  "rune.steps.all": "Minden lépés kész",
+  "rune.live.paused": "Szüneteltetve"
 }
